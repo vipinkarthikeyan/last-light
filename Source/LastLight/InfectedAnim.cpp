@@ -106,9 +106,40 @@ namespace
                 }
                 LastPose[Index.GetInt()] = Pose[Index];
             }
+            // Body build: widths by moving the clavicles and hip joints, girth by scaling across the bone.
+            {
+                const FBoneContainer& Bones = Pose.GetBoneContainer();
+                auto Find = [&](const TCHAR* Name)
+                {
+                    const int32 I = Bones.GetPoseBoneIndexForBoneName(FName(Name));
+                    return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
+                };
+                auto Move = [&](const TCHAR* Name, float K)
+                {
+                    const FCompactPoseBoneIndex I = Find(Name);
+                    if (I.IsValid() && K != 1) Pose[I].ScaleTranslation(K);
+                };
+                auto Girth = [&](const TCHAR* Name, float K)
+                {
+                    const FCompactPoseBoneIndex I = Find(Name);
+                    if (I.IsValid() && K != 1) Pose[I].SetScale3D(Pose[I].GetScale3D() * FVector(K, 1, K));
+                };
+                for (const TCHAR* Side : {TEXT("Left"), TEXT("Right")})
+                {
+                    Move(*FString::Printf(TEXT("%sShoulder"), Side), Motion.Shoulders);
+                    Move(*FString::Printf(TEXT("%sArm"), Side), Motion.Shoulders);
+                    Move(*FString::Printf(TEXT("%sUpLeg"), Side), Motion.Hips);
+                    Girth(*FString::Printf(TEXT("%sArm"), Side), Motion.Arms / Motion.Torso);
+                    Girth(*FString::Printf(TEXT("%sUpLeg"), Side), Motion.Legs);
+                }
+                Girth(TEXT("Spine1"), Motion.Torso);
+                Girth(TEXT("Neck"), 1 / Motion.Torso);
+                const FCompactPoseBoneIndex Head = Find(TEXT("Head"));
+                if (Head.IsValid() && Motion.HeadScale != 1) Pose[Head].SetScale3D(Pose[Head].GetScale3D() * Motion.HeadScale);
+            }
             Plant(Pose,TEXT("LeftFoot"),Motion.FootLift[0]);
             Plant(Pose,TEXT("RightFoot"),Motion.FootLift[1]);
-            Rotate(Pose, TEXT("Spine1"), Motion.Spine+FRotator(-16*Motion.Climb,0,0));
+            Rotate(Pose, TEXT("Spine1"), Motion.Spine+FRotator(-16*Motion.Climb-Motion.Stoop,0,0));
             if (Motion.Climb>.01f)
             {
                 Rotate(Pose,TEXT("LeftUpLeg"),FRotator(38*Motion.Climb,0,0));

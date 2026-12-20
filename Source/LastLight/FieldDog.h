@@ -24,6 +24,9 @@ public:
     bool Fetching() const { return Supply.IsValid(); }
     FString Duty() const;
     float Recovery = 0;
+    // Hold ground facing a threat in a fighting stance, growling (used by the trailer).
+    void Confront(const FVector& At) { bConfront = true; ConfrontAt = At; }
+    void StandDown() { bConfront = false; }
 private:
     void BuildModel();
     void Animate(float Dt, const FVector& Look, float StageSpeed = -1.f);
@@ -50,6 +53,8 @@ private:
     float RestTime = 0, Sit = 0, Lie = 0, Sniff = 0, SniffTime = 0, SniffTimer = 6, Alert = 0, Growl = 0;
     float Shake = 0, Exertion = 0, Wetness = 0;
     float BarkCooldown = 0, GrowlCooldown = 0, PantCooldown = 0;
-    bool bWasPaddling = false, bAlerted = false;
+    bool bWasPaddling = false, bAlerted = false, bConfront = false;
+    FVector ConfrontAt = FVector::ZeroVector;
+    float Crouch = 0;
     UPROPERTY() class UMaterialInstanceDynamic* Coat = nullptr;
 };

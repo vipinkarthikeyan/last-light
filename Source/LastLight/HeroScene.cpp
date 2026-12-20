@@ -1,4 +1,5 @@
 #include "HeroScene.h"
+#include "Fire.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -583,6 +584,12 @@ void Portico(UWorld* W)
     Stone.ExtrudeFront(Profile, Wall, -Half, Half);
     for (double Y = -Half + 20; Y < Half - 10; Y += 32)
         Stone.Box(FVector(2261, Y, 2018), FVector(7, 8, 14));
+    // The attic: a plain block over the portico, set just behind the cornice, with a base course and
+    // a coping. From the court it hides the lower drum; the dome rises from behind it.
+    Stone.Box(FVector((2236 + Wall) / 2, 0, (2134 + 2560) / 2), FVector((Wall - 2236) / 2, Half + 10, (2560 - 2134) / 2));
+    Stone.Box(FVector((2226 + Wall) / 2, 0, 2160), FVector((Wall - 2226) / 2, Half + 18, 26));
+    Stone.Box(FVector((2218 + Wall) / 2, 0, 2576), FVector((Wall - 2218) / 2, Half + 26, 16));
+    Stone.Box(FVector((2228 + Wall) / 2, 0, 2598), FVector((Wall - 2228) / 2, Half + 16, 8));
 
     Emit(Owner, Stone, Mat(TEXT("MI_DressedStone")), true);
     // No leaf-litter layer on the steps: its top-down projection smears down the risers.
@@ -772,11 +779,14 @@ void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
                 SM->SetCastShadow(false);
                 if (auto* Glow = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")), Flame))
                 {
-                    Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, .38f, .08f));
-                    Glow->SetScalarParameterValue(TEXT("Intensity"), 14.f);
+                    Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, .26f, .04f));
+                    Glow->SetScalarParameterValue(TEXT("Intensity"), 5.f);
                     SM->SetMaterial(0, Glow);
                 }
             }
+        // Flame, embers and smoke: camera-facing cards with the procedural M_Fire / M_Smoke
+        // (Tools/fx_materials.py, Fire.cpp); the barrel's own light above flickers with it.
+        if (auto* FX = W->SpawnActor<AFireFX>(P + FVector(0, 0, Top - 6), FRotator::ZeroRotator)) FX->InitFire(1.f, false);
     }
 
     // Cold drums from the queue's first nights, kicked over where people waited.

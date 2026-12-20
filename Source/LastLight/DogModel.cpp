@@ -89,9 +89,15 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
     const double Gallop=FMath::SmoothStep(420.f,650.f,Speed);
     const double Trot=FMath::SmoothStep(170.f,310.f,Speed);
     Gait=FMath::FInterpTo(Gait,bPaddling ? .72f : FMath::Min(1.f,Speed/160.f),Dt,15);
-    const double Span=(bHusky ? 15.0 : 17.0)+4*Trot+6*Gallop;
-    const double Rate=Speed/(2*Span*FMath::Max(.2f,Gait))*(.61-.11*Trot-.12*Gallop);
-    Stride=FMath::Fmod(Stride+Dt*(bPaddling ? 1.5 : FMath::Min(Rate,4.15)),1.);
+    const double Span=(bHusky ? 15.0 : 17.0)+4*Trot;
+    const double WalkRate=FMath::Min(Speed/(2*Span*FMath::Max(.2f,Gait))*(.61-.11*Trot),4.15);
+    // Gallop: strides lengthen with speed (about 3.3 m at full run) while the rate rises to ~3.2 Hz.
+    const double GallopRate=FMath::Clamp(1.7+Speed/560.,1.7,3.25)*(bHusky ? 1.06 : 1.);
+    Stride=FMath::Fmod(Stride+Dt*(bPaddling ? 1.5 : FMath::Lerp(WalkRate,GallopRate,Gallop)),1.);
+    // Leg reach available while a paw is planted, and the stance share that keeps it planted
+    // (the body travels Speed*Duty/Rate over a planted paw: never more than the leg can sweep).
+    const double LegReach=(bHusky ? 26. : 29.);
+    const double GallopDuty=FMath::Clamp(2*LegReach*GallopRate/FMath::Max(1.f,Speed),.17,.45);
 
     // Turning and braking: the body banks into a turn and dips its chest when it checks its speed.
     if (Dt>0)
@@ -108,11 +114,11 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
 
     // Breathing deepens and quickens with exertion; a hard run leaves the dog heaving.
     const double Breath=FMath::Sin(Time*(2.8+6.5*Exertion));
-    const double Bounce=FMath::Lerp(1.5*FMath::Cos(4*PI*Stride),3.2*FMath::Cos(2*PI*Stride),Gallop);
+    const double Bounce=FMath::Lerp(1.5*FMath::Cos(4*PI*Stride),4.6*FMath::Cos(2*PI*(Stride-.32))+1.2*FMath::Cos(4*PI*(Stride-.1)),Gallop);
     const FVector Shift(6*Spring,.85*Gait*FMath::Sin(2*PI*Stride),(.34+1.1*Exertion)*Breath+Gait*Bounce-2*Spring);
 
     // Torso: rocks fore and aft in the gallop, rolls with the diagonal trot, banks and brakes, sits and lies.
-    const double GaitPitch=5*Gallop*FMath::Sin(2*PI*Stride)+1.2*Trot*FMath::Sin(4*PI*Stride)
+    const double GaitPitch=-7*Crouch+7.5*Gallop*FMath::Cos(2*PI*(Stride-.08))+1.2*Trot*(1-Gallop)*FMath::Sin(4*PI*Stride)-2.5*Gallop
         +FMath::Clamp(Brake*.004f,-6.f,3.f)*Gait;
     const double GaitRoll=2.2*Trot*(1-Gallop)*FMath::Sin(2*PI*Stride)
         +FMath::Clamp(YawRate*.03f,-11.f,11.f)*FMath::Min(1.f,Speed/250.f)+24*ShakeEnv*ShakeWave;
@@ -122,7 +128,7 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
     const FVector Shoulders=(Rest[Legs[0].Upper].GetLocation()+Rest[Legs[1].Upper].GetLocation())*.5;
     const FVector Center=Rest[Torso].GetLocation();
     const double HipHeight=Rest[Legs[2].Upper].GetLocation().Z-Rest[Legs[2].Paw].GetLocation().Z;
-    const FVector Drop(0,0,-.52*HipHeight*L);
+    const FVector Drop(0,0,-.52*HipHeight*L-.12*HipHeight*Crouch);
     auto BodyPoint=[&](const FVector& P)
     {
         const FVector Seated=Shoulders+SitTurn.RotateVector(P-Shoulders);
@@ -142,9 +148,9 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
     // forward when it has a threat, and stays level while the body sits or lies.
     const float Aim=FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,(Look-GetActorLocation()).Rotation().Yaw);
     LookYaw=FMath::FInterpTo(LookYaw,FMath::Clamp(Aim,-45.f,45.f),Dt,7.f);
-    const double Nod=2.5*Gait*(1-Trot)*FMath::Sin(4*PI*Stride)-3*Gallop*FMath::Sin(2*PI*Stride);
+    const double Nod=2.5*Gait*(1-Trot)*FMath::Sin(4*PI*Stride)-6*Gallop*FMath::Cos(2*PI*(Stride-.08))-8*Gallop;
     const double Pitch=2+1.7*Breath+3*Attention-6*Gait-25*Spring-(bReturning ? 7 : 0)+Nod
-        -38*Sniff-6*Alert-20*S-4*L;
+        -38*Sniff-6*Alert-20*S-4*L-9*Crouch;
     const double Twitch=Sniff*3*FMath::Sin(Time*31.f);
     const double HeadRoll=2.5*FMath::Sin(Time*1.3)+34*ShakeEnv*FMath::Sin(2*PI*7.5f*Shake+.9f);
     const FQuat NeckTurn=Q*FRotator(Pitch*.48,LookYaw*.44,HeadRoll*.4).Quaternion();
@@ -192,13 +198,19 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
         const FLeg& Leg=Legs[I];
         const bool Front=I<2;
         const double L1=(At(Leg.Knee)-At(Leg.Upper)).Size(), L2=(At(Leg.Hock)-At(Leg.Knee)).Size(), L3=(At(Leg.Paw)-At(Leg.Hock)).Size();
-        const double Offset=FMath::Lerp(Front ? .5*(I%2) : .5*(1-I%2)-.25*(1-Trot),
-            (Front ? 0. : .5)+(I%2)*.12-(I==3 ? 1. : 0.),Gallop);
+        // Gallop footfalls (transverse, right lead): hind left, hind right, fore left, fore right.
+        const double GallopOffset=-((Front ? .44 : 0.)+(I%2)*.11);
+        const double Offset=FMath::Lerp(Front ? .5*(I%2) : .5*(1-I%2)-.25*(1-Trot),GallopOffset,Gallop);
         const double Cycle=FMath::Fmod(Stride+Offset+2.,1.);
-        const double Stance=.61-.11*Trot-.12*Gallop;
+        const double Stance=FMath::Lerp(.61-.11*Trot,GallopDuty,Gallop);
         const double Swing=FMath::Max(0.,(Cycle-Stance)/(1-Stance));
-        const double Reach=Span*Gait*(Swing>0 ? -FMath::Cos(PI*Swing) : 1-2*Cycle/Stance);
-        const double Lift=Gait*(9+6*Gallop)*FMath::Square(FMath::Sin(PI*Swing));
+        const double R=FMath::Lerp(Span*Gait,LegReach,Gallop);
+        // Swing: the paw comes forward past the hip (overreach in the gallop) on an eased arc.
+        const double Ease=Swing*Swing*(3-2*Swing);
+        const double Reach=Swing>0 ? FMath::Lerp(-R,R*(1+.25*Gallop),Ease) : R*(1-2*Cycle/Stance);
+        // Forelegs tuck high under the chest; hind legs fold and sweep forward under the belly.
+        const double Arc=FMath::Sin(PI*FMath::Pow(Swing,Front ? .8 : 1.1));
+        const double Lift=Gait*((9+6*Trot)*(1-Gallop)+(Front ? 21. : 15.)*Gallop)*Arc*Arc;
         FVector Paw=At(Leg.Paw)+FVector(Reach,0,0);
         double Ground=At(Leg.Paw).Z;
         if (!bPaddling)
@@ -210,7 +222,7 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
                 Ground+=FMath::Clamp(Hit.ImpactPoint.Z-World.Z,-11.,11.);
         }
         Paw.Z=Ground+Lift;
-        FVector Hock=Paw+(At(Leg.Hock)-At(Leg.Paw))+FVector(-Reach*(Front ? .1 : .27)+Lift*(Front ? .3 : -.3),0,0);
+        FVector Hock=Paw+(At(Leg.Hock)-At(Leg.Paw))+FVector(-Reach*(Front ? .1 : .27)+Lift*(Front ? .3+.45*Gallop : -.3-.2*Gallop),0,0);
         const FVector Hip=BodyPoint(At(Leg.Upper));
         // Seated: hind paws tuck forward under the hips with the hocks flat on the ground.
         // Lying: forelegs stretch out in front with the forearms down; hind legs folded as when seated.

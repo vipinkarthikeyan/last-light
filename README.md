@@ -332,3 +332,109 @@ Coats (`Tools/dog_coat.py`, run through the Python commandlet with `-AllowComman
 The bark, growl and pant are synthesized in `Tools/build_court_audio.py`.
 Capture the dogs at rest with `-Explore -ShotDogs -HeroShot=... -ShotTime=7` (sitting) or `-ShotTime=18` (lying).
 
+
+## Trailer
+
+`Docs/Trailer/LastLight_Trailer.mp4` is a 59 s, 4K (2.39:1) trailer. It uses sound effects only, with no music.
+
+1. Render the shots (Trailer.cpp directs them):
+   `UnrealEditor-Cmd LastLight.uproject "/Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode" -game -Trailer -RenderOffscreen -windowed -ResX=3840 -ResY=2160 -benchmark -fps=30 -unattended -nosound`
+   - Frames go to `Saved/Trailer/Frames` and the cue to `Saved/Trailer/shots.txt`.
+   - `Saved/Trailer/events.txt` logs every sound the game played during the render, with its frame, gain, distance from the lens and pan.
+2. To re-render a few shots, add `-TrailerFrom=N -TrailerCount=K -TrailerFrameBase=B`. Pick a frame base that doesn't overlap the full render. The cue goes to `shots_partial_N.txt` and overrides the full render's cue.
+3. Run `python Tools/make_trailer.py` to grade, letterbox and title the frames, mix the sound and encode the result. `--audio` builds only the mix.
+
+The structure is story first:
+1. A prologue in day stamps:
+   - Day 1 over MIT;
+   - Day 3, the jam on Memorial Drive;
+   - Day 9, the last evacuation flight;
+   - Day 41 at the sailing pavilion;
+   - the silent Dome;
+   - a barrel someone still feeds.
+2. The reveal.
+3. The fight, with speed ramps: slow motion through each impact.
+4. The dogs: they run, charge down the dock, square up, take an infected down and fetch the kit.
+5. The fuel-drum blasts and the last stand.
+6. A flash-cut montage and the title.
+
+Gameplay sounds are placed by event:
+- Each gunshot, impact, bark, growl, explosion and thunderclap is placed on the frame the game produced it.
+- Each is panned and attenuated by its distance from the lens.
+- Each uses real recordings layered with the game's own sound.
+
+Credits:
+- Fonts: Cinzel and Bebas Neue (SIL OFL), in `SourceAssets/Fonts`.
+- Sound effects: the Sonniss GDC 2026 Game Audio Bundle (royalty-free). The raw recordings are kept out of git and must not be redistributed. `make_trailer.py` lists the files it uses, which are extracted into `SourceAssets/Sonniss/GDC2026`.
+
+MIT is not affiliated with this project and has not endorsed it.
+
+## Fire, explosions and wrecks
+
+- **Fire (Fire.cpp, Tools/fx_materials.py).**
+  - Flames, smoke, fireballs and dust are procedural materials on cards that turn to face the camera every frame.
+  - Their 3D noise evolves over time, so they boil rather than slide.
+  - Embers rise on the updraft, and each fire has a flickering shadow-casting light.
+  - Burn barrels, the road flares at the Dome checkpoint and burning wrecks all use it.
+- **Fuel drums (Blast.cpp).**
+  - Shoot one and it explodes into a fireball that cools into black smoke, with a ground-level dust ring and sparks.
+  - Torn drum debris is simulated by Chaos physics.
+  - Every infected within 7 m is thrown and scorched, loose physics props are knocked away, and a nearby drum goes up a beat later.
+  - The wreck keeps burning for 45 s.
+- **Traffic (Wrecks.cpp).** The evacuation jam on Memorial Drive and the Harvard Bridge:
+  - cars abandoned with doors open, rear-ended, nosed into the median, flipped, or burnt out to the shell;
+  - one lane is left clear, the way people walked out.
+
+## The infected crowd (Variety.cpp)
+
+Each infected gets its own:
+- build: female or male proportions, gaunt or heavy, an elderly stoop;
+- age: grey hair, creases and spots for the old;
+- skin tone, hair colour and stubble;
+- muted, re-dyed jacket and trousers;
+- veins, wounds, and a cadence, so a crowd never walks in step.
+
+The face texture is never streamed at a lower resolution. Pores and fine creases are procedural, so faces stay sharp in close-ups.
+
+## Dogs at a gallop
+
+The run is a transverse gallop:
+- footfalls go hind-left, hind-right, fore-left, fore-right;
+- the stride lengthens to about 3.3 m at 3 strides a second;
+- each planted paw stays planted, with the stance sized to the leg's reach;
+- in swing, the forelegs tuck high and overreach;
+- the body rocks nose-up over the hind drive, with a flight phase.
+
+A shepherd's bite takes an infected down.
+
+## The Great Dome (rebuilt against roof-level and court photographs)
+
+- **Rise:** the dome rises 0.56 of its diameter above Building 10's roof, in this order:
+  - a plinth band with a ring of small square windows;
+  - the plain main drum carrying the MCMXVI tablet;
+  - a frieze of upright panels and a projecting cornice;
+  - the set-back upper drum;
+  - five lead stepped rings;
+  - the stone saucer and its oculus.
+- **Survey prism removed:** the Cambridge GIS model's faceted 12-sided drum prism was skipped, because it showed as a pale pedestal under the dome.
+- **Attic:** a plain attic sits over the portico between the inscribed entablature and the drum. From the court, it hides the lower drum, as in the photographs.
+- **Campus survey:**
+  - each survey building gets its own facade: limestone for the Maclaurin group, otherwise brick, concrete or buff;
+  - each gets its own roof: tar, dark membrane or light membrane;
+  - roofs carry plant: AC units, penthouses, vent stacks, skylights and masts.
+- **Night:** in the trailer's final shot, survivors run the Dome's floodlights off a generator. It is the last light in a dark city.
+
+## MetaHuman infected (in progress)
+
+- **Setup:** MetaHuman Creator, with its Core Data, is enabled in the project.
+- **Builder:** `Tools/metahuman_infected.py` turns a cross-section of the presets (men and women, young to old) into infected candidates:
+  - it duplicates each preset;
+  - it rigs it (Epic cloud);
+  - it fetches texture sources (Epic cloud);
+  - it assembles it with the optimized pipeline.
+- **Status:** rigging and texture download work from a commandlet. The bake needs a full editor session for the Texture Graph engine.
+- **Remaining work:**
+  - retarget the infected animations to the MetaHuman skeleton;
+  - map `InfectedAnim`'s bones to the MetaHuman names;
+  - adapt the infected skin materials.
+- **Licence:** generated MetaHuman content stays in `Content/MetaHumans` (git-ignored; Unreal Engine use only).

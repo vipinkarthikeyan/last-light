@@ -17,6 +17,8 @@ struct FInfectedMotion
     float BlendSeconds = .2f;
     FRotator Spine = FRotator::ZeroRotator;
     FRotator Head = FRotator::ZeroRotator;
+    // Build (Variety.cpp): shoulder and hip width, limb and torso girth, head size.
+    float Shoulders = 1, Hips = 1, Arms = 1, Legs = 1, Torso = 1, HeadScale = 1, Stoop = 0;
 };
 
 UCLASS(Transient)

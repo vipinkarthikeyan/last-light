@@ -1,4 +1,5 @@
 #include "CharlesWeather.h"
+#include "CampusGame.h"
 #include "HeroScene.h"
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -131,10 +132,14 @@ void ACharlesWeather::Tick(float Dt)
     {
         NextFlash=Random.FRandRange(13,32);
         FlashTime=.32f;
+        if (auto* GM=Cast<ACampusGameMode>(UGameplayStatics::GetGameMode(this))) GM->TrailerEvent(TEXT("Lightning"),GetActorLocation(),1,1);
         ThunderDelay=Random.FRandRange(.68,2.8);
     }
     if (ThunderDelay>0 && (ThunderDelay-=Dt)<=0)
+    {
         UGameplayStatics::PlaySound2D(this,Thunder,.66f,Random.FRandRange(.85,1.14));
+        if (auto* GM=Cast<ACampusGameMode>(UGameplayStatics::GetGameMode(this))) GM->TrailerEvent(TEXT("Thunder"),GetActorLocation(),1,1);
+    }
     FlashTime=FMath::Max(0.f,FlashTime-Dt);
     if (Moon) Moon->SetIntensity((1-Day)*.67f + 21*FlashTime*FMath::Square(FMath::Sin(FlashTime*19.f)));
     if ((LightTimer-=Dt)<=0)

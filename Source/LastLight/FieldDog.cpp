@@ -225,8 +225,9 @@ void AFieldDog::Tick(float Dt)
             UStaticMesh* ItemMesh=Supply->Mesh->GetStaticMesh();
             Cargo->SetStaticMesh(ItemMesh);
             const float Size=13.f/FMath::Max(1.,ItemMesh->GetBounds().BoxExtent.GetMax());
-            const FQuat Flat=Supply->GetActorQuat();
-            Cargo->SetRelativeTransform(FTransform(Flat,FVector(4,0,-6)-Flat.RotateVector(ItemMesh->GetBounds().Origin*Size),FVector(Size)));
+            // Held crosswise between the jaws, the way a dog carries a bag by its middle.
+            const FQuat Across=FRotator(0,90,0).Quaternion();
+            Cargo->SetRelativeTransform(FTransform(Across,FVector(-3,0,-1)-Across.RotateVector(ItemMesh->GetBounds().Origin*Size),FVector(Size)));
         }
         if (bReturning && FVector::Dist(Here,P)<165 && Clear(Here,P,nullptr))
         {
@@ -252,6 +253,26 @@ void AFieldDog::Tick(float Dt)
     // Rest only once in place beside the handler, never piled up where they arrived.
     const bool Resting=!Fetching() && !Target && !AtHeel && Player->GetVelocity().Size2D()<20 && Dist<110;
     Mood(Dt,Rules,Player,Target,Resting);
+    if (bConfront)
+    {
+        // Stand ground square to the threat: weight forward, head low, ears up, growling.
+        const float FaceYaw=(ConfrontAt-Here).Rotation().Yaw;
+        SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,FaceYaw,0),Dt,7.f));
+        Move->StopMovementImmediately();
+        Alert=1.f;
+        Growl=1.f;
+        Sit=FMath::FInterpTo(Sit,0.f,Dt,10.f);
+        Lie=FMath::FInterpTo(Lie,0.f,Dt,10.f);
+        Crouch=FMath::FInterpTo(Crouch,1.f,Dt,5.f);
+        if (GrowlCooldown<=0)
+        {
+            Rules->Sound(TEXT("DogGrowl"),Here+FVector(0,0,40),.6f,bHusky ? 1.1f : .95f);
+            GrowlCooldown=2.2f;
+        }
+        Animate(Dt,ConfrontAt);
+        return;
+    }
+    Crouch=FMath::FInterpTo(Crouch,0.f,Dt,5.f);
     const bool Travel=!Resting && Shake<=0 && Dist>(Target ? 79 : 44);
     const FVector Look=Travel || Target ? Goal : P;
     const float Yaw=(Look-Here).Rotation().Yaw;
@@ -295,6 +316,8 @@ void AFieldDog::Tick(float Dt)
         {
             const FVector Shin=Goal-FVector(0,0,Target->Kind==EZombieKind::Crawler ? 0 : 46);
             Target->TakeHit(1.4f,Here,Shin,false,false,false);
+            if (Target->IsAlive() && Target->Strain!=EStrain::Brute && !Target->bDowned && Target->Kind!=EZombieKind::Crawler)
+                Target->GoDown((Goal-Here).GetSafeNormal2D());
         }
     }
     Animate(Dt,Look);

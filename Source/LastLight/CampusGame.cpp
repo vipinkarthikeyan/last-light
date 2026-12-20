@@ -494,7 +494,7 @@ void AStudentCharacter::Tick(float Dt)
     const FVector Bob(Thrust * 27.f - Recoil * (S.bAuto ? 3.f : 6.f),
                       FMath::Sin(BobTime) * 1.2f * (.25f + SpeedFactor) * Calm - Sway.X * Calm,
                       FMath::Abs(FMath::Cos(BobTime)) * -1.4f * (.25f + SpeedFactor) * Calm + Sway.Y * Calm);
-    Arms->SetRelativeLocation(ArmsBase + Hip * (1.f - AimAlpha) + Bob);
+    Arms->SetRelativeLocation(ArmsBase + Hip * (1.f - AimAlpha) + Bob + ArmsNudge);
     Arms->SetRelativeRotation(FRotator(Recoil * 2.5f + Thrust * 8, -90.f + Sway.X * .8f * Calm, -Thrust * 14));
     TickWater(Dt);
     if (GetActorLocation().Z < -900 && Health>0 && !bGodMode)
@@ -609,7 +609,9 @@ void AStudentCharacter::Attack()
         else if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
         {
             End = Hit.ImpactPoint;
-            if (auto* Z = Cast<ACampusZombie>(Hit.GetActor()))
+            if (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(TEXT("Explosive")))
+                GM->DetonateDrum(Hit.GetComponent());
+            else if (auto* Z = Cast<ACampusZombie>(Hit.GetActor()))
             {
                 if (Z->IsAlive())
                 {
@@ -763,7 +765,7 @@ void ACampusZombie::Play(UAnimSequence* Anim, bool bLoop, float Rate)
         Motion.Travel = Anim == Walk ? .71f : Anim == Run ? 1.28f : Anim == Crawl ? 1.16f : Anim == CrawlRun ? .75f : 0;
         Motion.Time = bLoop ? FMath::FRandRange(0.f, Anim->GetPlayLength()) : 0.f;
         if (bFeeder) Motion.Time = FMath::FRandRange(1.3f, 4.45f);
-        Motion.Rate = Rate;
+        Motion.Rate = Rate * Cadence;
         Motion.BlendSeconds = bFeeder || State == EState::Emerging ? .34f : bLoop ? .21f : .14f;
         ++Motion.Revision;
     }
@@ -771,7 +773,7 @@ void ACampusZombie::Play(UAnimSequence* Anim, bool bLoop, float Rate)
 
 void ACampusZombie::SetRate(float Rate)
 {
-    if (auto* Node = Cast<UInfectedAnim>(GetMesh()->GetAnimInstance())) Node->Motion.Rate = Rate;
+    if (auto* Node = Cast<UInfectedAnim>(GetMesh()->GetAnimInstance())) Node->Motion.Rate = Rate * Cadence;
 }
 
 void ACampusZombie::Setup(EZombieKind InKind, int32 Wave, FRandomStream& R)
@@ -933,7 +935,7 @@ void ACampusZombie::TakeHit(float Damage, const FVector& From, const FVector& Po
     if (!bAware) Alert(false);
     if (Health <= 0)
     {
-        const bool bSever = bHead || (bBlade && FMath::FRand() < .65f) || (bHeavy && Damage >= 3.f && FMath::FRand() < .5f);
+        const bool bSever = !(GM && GM->bLowGore) && (bHead || (bBlade && FMath::FRand() < .65f) || (bHeavy && Damage >= 3.f && FMath::FRand() < .5f));
         Die(Dir * (bHeavy ? 520.f : 330.f) + FVector(0, 0, bHeavy ? 220.f : 120.f), bSever);
         return;
     }
@@ -1453,7 +1455,7 @@ void ACampusGameMode::StartPlay()
     Rand.Initialize(1225);
     bCapture = FParse::Value(FCommandLine::Get(), TEXT("HeroShot="), ShotPath);
     if ((bCapture && !FParse::Param(FCommandLine::Get(),TEXT("StoryHUD"))) || FParse::Param(FCommandLine::Get(),TEXT("Waves")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyInfected"))
-        || FParse::Param(FCommandLine::Get(),TEXT("VerifyCourtPhysics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyCinematics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyRagdoll")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyWater"))) Run=ERun::Waves;
+        || FParse::Param(FCommandLine::Get(),TEXT("VerifyCourtPhysics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyCinematics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyRagdoll")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyWater")) || FParse::Param(FCommandLine::Get(),TEXT("Trailer"))) Run=ERun::Waves;
     if (FParse::Param(FCommandLine::Get(),TEXT("Explore"))) Run=ERun::Explore;
     for (const TCHAR* Name : {TEXT("Heavy"),TEXT("Hollow"),TEXT("Caller")})
         Variants.Add(LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Characters/Zombie/SK_%s.SK_%s"),Name,Name)));
@@ -1464,8 +1466,25 @@ void ACampusGameMode::StartPlay()
 
 void ACampusGameMode::Sound(FName Name, const FVector& At, float Gain, float Pitch)
 {
+    TrailerEvent(Name, At, Gain, Pitch);
     if (auto* Sample = Effects.FindRef(Name))
         UGameplayStatics::PlaySoundAtLocation(this, Sample, At, Gain, Pitch, 0, Falloff);
+}
+
+void ACampusGameMode::TrailerEvent(FName Name, const FVector& At, float Gain, float Pitch)
+{
+    static const bool bTrailer = FParse::Param(FCommandLine::Get(), TEXT("Trailer"));
+    if (!bTrailer) return;
+    // Engine frame, name, gain, pitch, distance from the lens and left/right pan (-1..1).
+    FVector Eye = At, Right = FVector::RightVector;
+    if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+    {
+        Eye = PC->PlayerCameraManager->GetCameraLocation();
+        Right = PC->PlayerCameraManager->GetCameraRotation().Quaternion().GetRightVector();
+    }
+    const FVector To = At - Eye;
+    TrailerEvents += FString::Printf(TEXT("%llu %s %.3f %.3f %.0f %.2f\n"), (unsigned long long)GFrameCounter, *Name.ToString(),
+        Gain, Pitch, To.Size(), To.Size() > 1 ? FVector::DotProduct(To.GetSafeNormal(), Right) : 0.f);
 }
 
 bool ACampusGameMode::Frozen() const { return (bCapture && !bCaptureLive) || (Run == ERun::Story && InCinematic()); }
@@ -1485,38 +1504,179 @@ void ACampusGameMode::BuildCampus()
     Architecture->SetRootComponent(Shell);
     Shell->RegisterComponent();
     Shell->bUseComplexAsSimpleCollision = true;
-    TArray<FVector> V, N;
-    TArray<int32> Faces;
-    TArray<FVector2D> UV;
     struct FWall { FVector A, B, C, Normal; };
     TArray<FWall> Walls;
+    // Split the survey into its buildings (connected pieces of the GIS mesh) so each gets its own
+    // facade and roof: the limestone Maclaurin group around the court, then brick, concrete and
+    // buff blocks; tar, dark and light membrane roofs.
+    constexpr int32 NumPos = UE_ARRAY_COUNT(Positions);
+    TArray<int32> Parent;
+    Parent.SetNum(NumPos);
+    for (int32 I = 0; I < NumPos; ++I) Parent[I] = I;
+    auto Root = [&](int32 X) { while (Parent[X] != X) { Parent[X] = Parent[Parent[X]]; X = Parent[X]; } return X; };
+    {
+        TMap<FIntVector, int32> Seen;
+        for (int32 I = 0; I < NumPos; ++I)
+        {
+            const FIntVector Key(FMath::RoundToInt(Positions[I].X), FMath::RoundToInt(Positions[I].Y), FMath::RoundToInt(Positions[I].Z));
+            if (const int32* J = Seen.Find(Key)) Parent[Root(I)] = Root(*J); else Seen.Add(Key, I);
+        }
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Triangles); I += 3)
+        {
+            Parent[Root(Triangles[I + 1])] = Root(Triangles[I]);
+            Parent[Root(Triangles[I + 2])] = Root(Triangles[I]);
+        }
+    }
+    struct FBuilding { FBox Box = FBox(ForceInit); int32 Facade = 0, Roof = 0; };
+    TMap<int32, FBuilding> Buildings;
+    for (int32 I = 0; I < UE_ARRAY_COUNT(Triangles); I += 3)
+        for (int32 J = 0; J < 3; ++J) Buildings.FindOrAdd(Root(Triangles[I])).Box += Positions[Triangles[I + J]];
+    for (auto& Pair : Buildings)
+    {
+        FBuilding& B = Pair.Value;
+        const FVector C = B.Box.GetCenter();
+        const uint32 H = HashCombine(GetTypeHash(Pair.Key), 0x9e3779b9u);
+        const bool bMaclaurin = C.X > -11000 && C.X < 9500 && FMath::Abs(C.Y) < 7500;
+        B.Facade = bMaclaurin ? 0 : (H % 100 < 45 ? 1 : H % 100 < 80 ? 2 : 3);
+        B.Roof = (H / 100) % 10 < 4 ? 0 : (H / 100) % 10 < 7 ? 1 : 2;
+    }
+    // Sections: walls 0 limestone (court), 1 brick, 2 concrete, 3 buff; roofs 4 tar, 5 dark, 6 light.
+    TArray<FVector> SV[7], SN[7];
+    TArray<int32> SF[7];
+    TArray<FVector2D> SUV[7];
+    struct FRoofTri { FVector A, B, C; double Area; };
+    TMap<int32, TArray<FRoofTri>> Roofs;
     for (int32 I = 0; I < UE_ARRAY_COUNT(Triangles); I += 3)
     {
         const FVector A = Positions[Triangles[I]], B = Positions[Triangles[I+1]], C = Positions[Triangles[I+2]];
         const FVector Mid = (A + B + C) / 3;
-        if (FVector2D(Mid.X - 6500, Mid.Y).Size() < 1950 && Mid.Z > 3650) continue;
+        // The survey's faceted drum is replaced by the hand-built round one below.
+        if (FVector2D(Mid.X - 6500, Mid.Y).Size() < 2000 && Mid.Z > 2475) continue;
         const FVector Normal = FVector::CrossProduct(C - A, B - A).GetSafeNormal();
-        if (FMath::Abs(Normal.Z) < .15f && FVector::CrossProduct(B - A, C - A).Size() * .5 > 160000.0)
+        const int32 Id = Root(Triangles[I]);
+        const FBuilding& Bld = Buildings[Id];
+        const bool bRoof = FMath::Abs(Normal.Z) > .7f;
+        if (!bRoof && FMath::Abs(Normal.Z) < .15f && FVector::CrossProduct(B - A, C - A).Size() * .5 > 160000.0 && Bld.Facade == 0)
             Walls.Add({A, B, C, Normal});
+        if (bRoof && Mid.Z > 600)
+            Roofs.FindOrAdd(Id).Add({A, B, C, FVector::CrossProduct(B - A, C - A).Size() * .5});
+        const int32 Sec = bRoof ? 4 + Bld.Roof : Bld.Facade;
         for (const FVector& P : {A, B, C})
         {
-            Faces.Add(V.Add(P)); N.Add(Normal);
-            UV.Add(FVector2D(0, 0));
+            SF[Sec].Add(SV[Sec].Add(P)); SN[Sec].Add(Normal);
+            SUV[Sec].Add(FVector2D(0, 0));
         }
     }
-    Shell->CreateMeshSection_LinearColor(0, V, Faces, N, UV, {}, {}, true);
-    Shell->SetMaterial(0, Hero::Mat(TEXT("MI_Ashlar")));
+    const TCHAR* SectionMats[] = {TEXT("MI_Ashlar"), TEXT("MI_FacadeBrick"), TEXT("MI_FacadeModern"), TEXT("MI_FacadeLimestone"), TEXT("MI_Asphalt")};
+    for (int32 K = 0; K < 7; ++K)
+    {
+        if (!SV[K].Num()) continue;
+        Shell->CreateMeshSection_LinearColor(K, SV[K], SF[K], SN[K], SUV[K], {}, {}, true);
+        Shell->SetMaterial(K, K < 5 ? Hero::Mat(SectionMats[K])
+            : Hero::Paint(Architecture, K == 5 ? FLinearColor(.045f, .045f, .048f) : FLinearColor(.36f, .36f, .35f), 0.f, K == 5 ? .7f : .9f));
+    }
+    // Rooftop plant: the AC units, penthouses, vent stacks, skylights and masts every flat roof carries.
+    // The Dome and the story's rooftop helipad stay clear.
+    {
+        Hero::FMeshData Plant, Grille, Pent, Sky, Mast;
+        FRandomStream Rr(1861);
+        const FVector2D Keep[] = {{6500, 0}, {-14200, -13700}, {-23180, -19060}};
+        for (auto& Pair : Roofs)
+        {
+            const TArray<FRoofTri>& List = Pair.Value;
+            double Total = 0;
+            for (const FRoofTri& T : List) Total += T.Area;
+            if (Total < 150000.0) continue;
+            const int32 Count = FMath::Clamp(int32(Total / 350000.0), 1, 90);
+            for (int32 Unit = 0; Unit < Count; ++Unit)
+            {
+                double Pick = Rr.FRand() * Total;
+                const FRoofTri* T = &List[0];
+                for (const FRoofTri& Cand : List) { T = &Cand; if ((Pick -= Cand.Area) <= 0) break; }
+                float U = Rr.FRand(), Vv = Rr.FRand();
+                if (U + Vv > 1) { U = 1 - U; Vv = 1 - Vv; }
+                const FVector Centre = (T->A + T->B + T->C) / 3;
+                const FVector P = FMath::Lerp(Centre, T->A + (T->B - T->A) * U + (T->C - T->A) * Vv, .8);
+                bool bClear = false;
+                for (const FVector2D& K : Keep) bClear |= FVector2D::Distance(FVector2D(P), K) < (K.X == 6500 ? 2300 : 1600);
+                if (bClear) continue;
+                const float Roll = Rr.FRand();
+                if (Roll < .5f)
+                {
+                    const FVector Half(Rr.FRandRange(55.f, 110.f), Rr.FRandRange(40.f, 70.f), Rr.FRandRange(45.f, 70.f));
+                    Plant.Box(P + FVector(0, 0, Half.Z + 8), Half);
+                    Plant.Box(P + FVector(0, 0, 4), FVector(Half.X + 6, Half.Y + 6, 4));
+                    if (Half.X > 80)
+                        for (int32 F : {-1, 1})
+                            Grille.Tube(P + FVector(F * Half.X * .5f, 0, Half.Z * 2 + 8), P + FVector(F * Half.X * .5f, 0, Half.Z * 2 + 12), 32, 32, 14, true);
+                    else
+                        Grille.Tube(P + FVector(0, 0, Half.Z * 2 + 8), P + FVector(0, 0, Half.Z * 2 + 12), 34, 34, 14, true);
+                }
+                else if (Roll < .65f && Total > 2500000.0)
+                {
+                    const FVector Half(Rr.FRandRange(220.f, 380.f), Rr.FRandRange(160.f, 260.f), Rr.FRandRange(130.f, 190.f));
+                    Pent.Box(P + FVector(0, 0, Half.Z), Half);
+                    Pent.Box(P + FVector(0, 0, Half.Z * 2 + 6), FVector(Half.X + 12, Half.Y + 12, 6));
+                    Grille.Box(P + FVector(Half.X + 2, 0, Half.Z * 1.2f), FVector(2, Half.Y * .6f, Half.Z * .45f));
+                }
+                else if (Roll < .82f)
+                {
+                    for (int32 K = 0; K < 3; ++K)
+                    {
+                        const FVector B = P + FVector(Rr.FRandRange(-90.f, 90.f), Rr.FRandRange(-90.f, 90.f), 0);
+                        const float Hgt = Rr.FRandRange(80.f, 190.f), R = Rr.FRandRange(9.f, 20.f);
+                        Plant.Tube(B, B + FVector(0, 0, Hgt), R, R, 10, true);
+                        Grille.Tube(B + FVector(0, 0, Hgt), B + FVector(0, 0, Hgt + 14), R * 1.6f, R * 1.2f, 10, true);
+                    }
+                }
+                else if (Roll < .95f)
+                {
+                    // A row of sawtooth skylights.
+                    for (int32 K = 0; K < 4; ++K)
+                    {
+                        const FVector B = P + FVector(K * 150.f - 225.f, 0, 0);
+                        Sky.Box(B + FVector(0, 0, 32), FVector(62, 170, 30));
+                        Plant.Box(B + FVector(64, 0, 34), FVector(5, 174, 34));
+                    }
+                }
+                else
+                {
+                    Mast.Tube(P, P + FVector(0, 0, Rr.FRandRange(450.f, 900.f)), 7, 4, 8, true);
+                    Mast.Box(P + FVector(0, 0, 300), FVector(55, 3, 3));
+                    Mast.Box(P + FVector(0, 0, 420), FVector(3, 40, 3));
+                }
+            }
+        }
+        AActor* Roofline = Hero::NewActor(W);
+        Hero::Emit(Roofline, Plant, Hero::Paint(Roofline, FLinearColor(.2f, .205f, .21f), .45f, .55f), false);
+        Hero::Emit(Roofline, Grille, Hero::Paint(Roofline, FLinearColor(.03f, .03f, .032f), .3f, .6f), false);
+        Hero::Emit(Roofline, Pent, Hero::Paint(Roofline, FLinearColor(.22f, .21f, .2f), 0.f, .9f), false);
+        Hero::Emit(Roofline, Sky, Hero::Mat(TEXT("M_Glass")), false);
+        Hero::Emit(Roofline, Mast, Hero::Paint(Roofline, FLinearColor(.08f, .08f, .085f), .7f, .4f), false);
+    }
     // The Great Dome, proportioned from photographs of Building 10 (drum radius R = 17.8 m; the
     // dome rises 0.8 R above the drum's base). From the bottom: a plain ashlar drum with the MCMXVI
     // tablet, a frieze of upright panels, a projecting cornice, a set-back upper drum, a lead and
     // copper lip, five stepped rings, the shallow stone saucer and the green-rimmed oculus.
     {
-        const FVector DomeO(6500, 0, 3520);
-        Hero::FMeshData Ashlar, Lead, Copper;
+        // Seated 5.6 m above Building 10's roof (2459 cm): from roof to oculus the dome rises 0.56 of its
+        // diameter, as measured from photographs taken at roof level.
+        const FVector DomeO(6500, 0, 3019);
+        Hero::FMeshData Ashlar, Lead, Copper, Openings;
         const FVector2D Drum[] = {{1795,0},{1795,30},{1780,30},{1780,410},{1790,415},{1790,425},{1782,425},
             {1782,585},{1795,590},{1800,605},{1830,625},{1848,650},{1852,690},{1840,700},{1600,700},{1570,705},
             {1565,710},{1565,915}};
         Ashlar.Lathe(DomeO, Drum, 160);
+        // Below it, down to the roof: a plinth band pierced by a ring of small square windows, a ledge,
+        // and the lower part of the plain drum. (The city survey's faceted 12-sided drum is skipped above.)
+        const FVector2D Lower[] = {{1840, -560}, {1840, -235}, {1852, -230}, {1852, -214}, {1806, -210}, {1800, -200}, {1800, -20}, {1795, 0}};
+        Ashlar.Lathe(DomeO, Lower, 160);
+        for (int32 K = 0; K < 40; ++K)
+        {
+            const double A = 2 * PI * (K + .5) / 40;
+            const FVector Out(FMath::Cos(A), FMath::Sin(A), 0);
+            Openings.Box(DomeO + Out * 1838 + FVector(0, 0, -400), FVector(FMath::Abs(Out.Y) * 36 + FMath::Abs(Out.X) * 5, FMath::Abs(Out.X) * 36 + FMath::Abs(Out.Y) * 5, 42));
+        }
         TArray<FVector2D> Steps = {{1565,915},{1600,915},{1612,935},{1612,952},{1545,962}};
         for (int32 K = 0; K < 5; ++K)
         {
@@ -1564,6 +1724,7 @@ void ACampusGameMode::BuildCampus()
         Hero::Emit(Architecture, Ashlar, Hero::Mat(TEXT("MI_DressedStone")), true);
         Hero::Emit(Architecture, Lead, Hero::Paint(Architecture, FLinearColor(.095f, .108f, .1f), .35f, .58f), true);
         Hero::Emit(Architecture, Copper, Hero::Paint(Architecture, FLinearColor(.17f, .3f, .25f), .25f, .62f), true);
+        Hero::Emit(Architecture, Openings, Hero::Paint(Architecture, FLinearColor(.012f, .013f, .014f), .2f, .3f), false);
         auto Carve = [&](const FVector& At, const FString& Text, float Size, float Spacing)
         {
             auto* Type = NewObject<UTextRenderComponent>(Architecture);
@@ -1788,19 +1949,8 @@ void ACampusGameMode::BuildCampus()
     }
     Hero::Emit(Architecture, Bronze, Hero::Paint(Architecture, FLinearColor(.075f, .055f, .038f), .85f, .42f), true);
     Hero::Emit(Architecture, Void, Hero::Paint(Architecture, FLinearColor(.004f, .004f, .004f), 0.f, 1.f), false);
-    // A bedsheet hung from the entablature between the centre columns, and spray paint on the piers.
+    // Spray paint on the piers (road flares burn at the checkpoint lane below: Blast.cpp).
     {
-        Hero::FMeshData Sheet;
-        const int32 NU = 8, NV = 10;
-        for (int32 Row = 0; Row <= NV; ++Row)
-            for (int32 U = 0; U <= NU; ++U)
-            {
-                const float A = float(U) / NU, B = float(Row) / NV;
-                const double Sag = 18 * FMath::Sin(PI * A) * B + 6 * FMath::Sin(A * 9.f + B * 4.f) * B;
-                const int32 I = Sheet.Vert(FVector(2262 - Sag, -150 + 300 * A, 1696 - 410 * B - 22 * FMath::Sin(PI * A) * B), FVector(-1, 0, 0));
-                if (U && Row) Sheet.Quad(I - NU - 2, I - 1, I, I - NU - 1);
-            }
-        Hero::Emit(Architecture, Sheet, Hero::Paint(Architecture, FLinearColor(.27f, .25f, .21f), 0.f, .95f), false);
         auto Daub = [&](const FVector& At, const FString& Text, float Size, float Roll, FColor Color)
         {
             auto* Type = NewObject<UTextRenderComponent>(Architecture);
@@ -1815,8 +1965,6 @@ void ACampusGameMode::BuildCampus()
             Type->SetText(FText::FromString(Text));
             Type->RegisterComponent();
         };
-        Daub(FVector(2228, 0, 1500), TEXT("HELP"), 150.f, -4.f, FColor(96, 12, 9));
-        Daub(FVector(2228, 6, 1385), TEXT("DAY 41"), 52.f, 2.f, FColor(96, 12, 9));
         Daub(FVector(2955, -1440, 190), TEXT("THEY'RE IN\nTHE TUNNELS"), 36.f, -3.f, FColor(125, 16, 11));
         Daub(FVector(2955, 1440, 230), TEXT("NO ENTRY\n>> BRIDGE"), 32.f, 2.f, FColor(205, 200, 188));
         // Blood smeared down the door glass where people tried to get in.
@@ -1845,7 +1993,7 @@ void ACampusGameMode::BuildCampus()
             const double A = Grow.FRandRange(0.f, 2 * PI);
             const double R = Grow.FRandRange(1610.f, 1820.f);
             Weeds->AddInstance(FTransform(FRotator(0, Grow.FRandRange(0.f, 360.f), 0),
-                FVector(6500 + FMath::Cos(A) * R, FMath::Sin(A) * R, 3520 + 700), FVector(Grow.FRandRange(.6f, 1.1f))), true);
+                FVector(6500 + FMath::Cos(A) * R, FMath::Sin(A) * R, 3019 + 700), FVector(Grow.FRandRange(.6f, 1.1f))), true);
         }
     }
     Hero::Emit(Architecture, Trim, Hero::Mat(TEXT("MI_DressedStone")), false);
@@ -1913,6 +2061,9 @@ void ACampusGameMode::BuildCampus()
     Hero::Trees(W);
     Hero::Props(W, FlickerLights);
     Hero::Apocalypse(W, FlickerLights);
+    PlaceFuelDrums();
+    PlaceFlares();
+    PlaceWrecks();
     for (UPointLightComponent* L : FlickerLights) FlickerBase.Add(L ? L->Intensity : 0.f);
     Hero::River(W);
     Hero::Stations(W);
@@ -2295,14 +2446,16 @@ void ACampusGameMode::SpawnZombie(const FVector& At, EZombieKind Kind, EStrain S
     if (auto* Z = GetWorld()->SpawnActor<ACampusZombie>(At, Facing, Params))
     {
         Z->Strain=Strain;
+        // Strains keep their tell-tale bodies; the rest of the crowd draws from every body.
         const int32 Body=Strain==EStrain::Brute ? 0 : Strain==EStrain::Screamer ? 2 :
-            Strain==EStrain::Stalker || Strain==EStrain::Sleeper ? 1 : -1;
+            Strain==EStrain::Stalker || Strain==EStrain::Sleeper ? 1 : Rand.RandRange(-1, Variants.Num()-1);
         if (Variants.IsValidIndex(Body) && Variants[Body])
         {
             Z->GetMesh()->SetSkeletalMesh(Variants[Body]);
             if (Z->Skin) Z->GetMesh()->SetMaterial(0,Z->Skin);
         }
         Z->Setup(Kind, FMath::Max(1, Wave), Rand);
+        Z->Dress(Rand);
         Zombies.Add(Z);
     }
 }
@@ -2657,6 +2810,7 @@ void ACampusGameMode::Tick(float Dt)
     const float RealDt = Dt / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), .001f);
     TickCinematic(RealDt);
     if (!InCinematic()) CineGrace = FMath::Max(0.f, CineGrace - RealDt);
+    if (FParse::Param(FCommandLine::Get(), TEXT("Trailer"))) TickTrailer(RealDt);
     if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCinematics")))
     {
         VerifyCinematics(RealDt);
@@ -2875,6 +3029,7 @@ void ACampusGameMode::Tick(float Dt)
 // ================================================================== gore and impact feedback
 void ACampusGameMode::Spray(const FVector& At, const FVector& Dir, int32 Count, float Speed, bool bSnow)
 {
+    if (bLowGore && !bSnow) Count = Count / 4;
     const FVector Base = Dir.GetSafeNormal();
     for (int32 I = 0; I < Count && Droplets.Num() < 700; ++I)
     {
@@ -2902,6 +3057,7 @@ void ACampusGameMode::Splash(const FVector& At, float Strength)
 
 void ACampusGameMode::Splat(const FVector& At, const FVector& Normal, float Size, float Wet)
 {
+    if (bLowGore && FMath::FRand() < .7f) return;
     if (!DecalMaterial) return;
     // Project onto whatever is below / behind the point.
     FHitResult Hit;
@@ -2933,6 +3089,7 @@ void ACampusGameMode::Splat(const FVector& At, const FVector& Normal, float Size
 
 void ACampusGameMode::Pool(const FVector& At, float Size)
 {
+    if (bLowGore) Size *= .45f;
     const int32 Before = Decals.Num();
     UMaterialInterface* Procedural = DecalMaterial;
     if (MegaBlood.Num()) DecalMaterial = MegaBlood[FMath::RandRange(0, MegaBlood.Num() - 1)];
@@ -2949,6 +3106,7 @@ void ACampusGameMode::Pool(const FVector& At, float Size)
 
 void ACampusGameMode::Fountain(USkeletalMeshComponent* Mesh, FName Bone, float Seconds)
 {
+    if (bLowGore) return;
     Jets.Add({Mesh, Bone, Seconds});
 }
 

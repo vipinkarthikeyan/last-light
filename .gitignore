@@ -14,3 +14,13 @@ SourceAssets/Megascans/*
 SourceAssets/PolyHaven/*
 !SourceAssets/PolyHaven/CREDITS.txt
 SourceAssets/Zombies/*.zip
+
+# Sonniss GDC bundles: licensed for use, not for redistribution. Keep raw sounds out of git.
+SourceAssets/Sonniss/
+
+# MetaHuman assets: licensed for Unreal Engine projects, not for redistribution in a public repo.
+Content/MetaHumans/
+
+__pycache__/
+# Rendered trailer video (hundreds of MB; GitHub limit is 100 MB). Stills are committed.
+Docs/Trailer/*.mp4

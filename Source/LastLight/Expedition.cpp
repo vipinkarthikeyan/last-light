@@ -331,6 +331,22 @@ static void RescueAircraft(UWorld* W,AActor*& Body,AActor*& Rotor,UProceduralMes
     Tail->SetRelativeLocation({-835,48,163});
 }
 
+void ACampusGameMode::SpawnHelicopter()
+{
+    if (!IsValid(Aircraft)) RescueAircraft(GetWorld(),Aircraft,Blades,TailRotor,Beacon);
+}
+
+void ACampusGameMode::FlyHelicopter(const FVector& At, const FRotator& Attitude)
+{
+    if (!IsValid(Aircraft) || !IsValid(Blades)) return;
+    Aircraft->SetActorLocationAndRotation(At,Attitude);
+    const auto Pose=Aircraft->GetActorTransform();
+    Blades->SetActorLocationAndRotation(Pose.TransformPosition({0,0,194}),
+        Pose.GetRotation()*FQuat(FVector::UpVector,Elapsed*31.7));
+    TailRotor->SetRelativeRotation(FRotator(Elapsed*7140,0,0));
+    Beacon->SetScalarParameterValue("Intensity",FMath::Fmod(Elapsed,1.15f)<.125f ? 2400.f : .6f);
+}
+
 void ACampusGameMode::PoseAircraft(float Approach, float Departure)
 {
     if (!IsValid(Aircraft) || !IsValid(Blades)) return;

@@ -17,6 +17,14 @@ mat = (u.load_asset(path) if u.EditorAssetLibrary.does_asset_exist(path)
 mat.set_editor_property("used_with_skeletal_mesh", True)
 lib.delete_all_material_expressions(mat)
 g = hero.Graph(mat)
+for tex_name in ("T_Zombie_BaseColor", "T_Zombie_Normal"):
+    tex = u.load_asset(dest + "/" + tex_name)
+    tex.set_editor_property("never_stream", True)
+    tex.set_editor_property("max_texture_size", 0)
+    tex.set_editor_property("lod_bias", 0)
+    tex.set_editor_property("lod_group", u.TextureGroup.TEXTUREGROUP_CHARACTER)
+    tex.set_editor_property("filter", u.TextureFilter.TF_DEFAULT)
+    u.EditorAssetLibrary.save_loaded_asset(tex, False)
 albedo = g.node(u.MaterialExpressionTextureSample, texture=u.load_asset(dest + "/T_Zombie_BaseColor"))
 normal = g.node(u.MaterialExpressionTextureSample, texture=u.load_asset(dest + "/T_Zombie_Normal"),
                 sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
@@ -30,10 +38,45 @@ detail = g.node(u.MaterialExpressionTextureSample, texture=u.load_asset(dest + "
 uv = g.node(u.MaterialExpressionTextureCoordinate, u_tiling=9.0, v_tiling=9.0)
 assert lib.connect_material_expressions(uv, "", detail, "UVs")
 skin_normal = g.custom("Fine surface relief", """
+struct FNoise3
+{
+    float H(float3 c) { return frac(sin(dot(c, float3(127.1, 311.7, 74.7))) * 43758.5453); }
+    float N(float3 p)
+    {
+        float3 c = floor(p), f = frac(p);
+        f = f * f * (3 - 2 * f);
+        float a = lerp(lerp(H(c), H(c + float3(1, 0, 0)), f.x), lerp(H(c + float3(0, 1, 0)), H(c + float3(1, 1, 0)), f.x), f.y);
+        float b = lerp(lerp(H(c + float3(0, 0, 1)), H(c + float3(1, 0, 1)), f.x), lerp(H(c + float3(0, 1, 1)), H(c + float3(1, 1, 1)), f.x), f.y);
+        return lerp(a, b, f.z);
+    }
+};
+FNoise3 Ns;
+
 float weight = smoothstep(145,154,P.z) * (1-smoothstep(172,177,P.z));
-return normalize(N.rgb+float3(Detail.xy*.25*weight,0));
-""", hero.F3, P=interp, N=normal, Detail=detail)
+// Pores and fine creases: gradient of small-scale noise on the rest pose.
+float3 q = P * 3.1 + Seed;
+float e = .07;
+float n0 = Ns.N(q), nx = Ns.N(q + float3(e,0,0)), nz = Ns.N(q + float3(0,0,e));
+float3 w = P * .9 + Seed * 2;
+float c0 = Ns.N(w), cx = Ns.N(w + float3(e,0,0)), cz = Ns.N(w + float3(0,0,e));
+float2 grad = float2(nx - n0, nz - n0) * 2.2 + float2(cx - c0, cz - c0) * 1.4;
+return normalize(N.rgb + float3(Detail.xy*.25*weight + grad*weight, 0));
+""", hero.F3, P=interp, N=normal, Detail=detail, Seed=g.scalar("Seed", 0))
 surface = g.custom("Cornea, bruising and wet blood", """
+struct FNoise3
+{
+    float H(float3 c) { return frac(sin(dot(c, float3(127.1, 311.7, 74.7))) * 43758.5453); }
+    float N(float3 p)
+    {
+        float3 c = floor(p), f = frac(p);
+        f = f * f * (3 - 2 * f);
+        float a = lerp(lerp(H(c), H(c + float3(1, 0, 0)), f.x), lerp(H(c + float3(0, 1, 0)), H(c + float3(1, 1, 0)), f.x), f.y);
+        float b = lerp(lerp(H(c + float3(0, 0, 1)), H(c + float3(1, 0, 1)), f.x), lerp(H(c + float3(0, 1, 1)), H(c + float3(1, 1, 1)), f.x), f.y);
+        return lerp(a, b, f.z);
+    }
+};
+FNoise3 Ns;
+
 float3 c = C.rgb;
 float lum = dot(c,float3(.30,.59,.11));
 float y = abs(P.y);
@@ -45,7 +88,40 @@ float eye = socket * smoothstep(.08,.25,lum) * (1-smoothstep(.94,1.51,length(orb
 float bruise = socket*(1-eye);
 float skin = face * (1-eye) * (1-smoothstep(172,177,P.z));
 float jacket = smoothstep(91,101,P.z)*(1-smoothstep(137,150,P.z)) * smoothstep(6,12,abs(P.x));
-c = lerp(c,lum*float3(.78,.89,.82),Pallor) * TintIn.rgb * lerp(1,Jacket.rgb,jacket);
+float hair = smoothstep(163,169,P.z) * saturate((.3-lum)*5);
+float pants = smoothstep(24,31,P.z) * (1-smoothstep(88,95,P.z));
+float skinTone = (1-jacket) * (1-pants) * (1-hair) * smoothstep(.05,.2,C.r-C.b*.8) * smoothstep(30,36,P.z);
+c = lerp(c,lum*float3(.78,.89,.82),Pallor);
+c *= lerp(float3(1,1,1), TintIn.rgb, saturate(skinTone*1.4 + face));
+// Clothing is re-dyed by luminance (white stays white), keeping the scan's folds, wear and dirt.
+float jm = jacket * (1 - smoothstep(58,66,abs(P.x))) * saturate(abs(Jacket.r + Jacket.g + Jacket.b - 3) * 4) * .85;
+float pm = pants * saturate(abs(Pants.r + Pants.g + Pants.b - 3) * 4) * .85;
+c = lerp(c, Jacket.rgb * saturate(lum * 5.5) * (.75 + .25 * C.rgb / max(lum, .02)), jm);
+c = lerp(c, Pants.rgb * saturate(lum * 5.5) * (.75 + .25 * C.rgb / max(lum, .02)), pm);
+c = lerp(c, lum * Hair.rgb * 2.6, hair * saturate(3 - (Hair.r + Hair.g + Hair.b)));
+// Mottled lividity, veins and stubble in the skin.
+float skinMask = saturate(face + skinTone*.8) * (1-hair);
+float mott = Ns.N(P * .35 + Seed * 3);
+c *= lerp(float3(1,1,1), float3(.82,.78,.9), skinMask * smoothstep(.45,.85,mott) * .8);
+float vn = Ns.N(P * float3(.55,.55,.22) + Seed * 5);
+float vein = (1 - smoothstep(.0,.035,abs(vn - .5))) * skinMask * Veins;
+c = lerp(c, float3(.16,.11,.2) * (.4+lum), vein * .55);
+// Age: creases across forehead and around the eyes and mouth, and liver spots.
+float crease = 1 - smoothstep(.0, .06, abs(Ns.N(P * float3(.7, .7, 2.6) + Seed * 7) - .5));
+float spots = smoothstep(.72, .8, Ns.N(P * 1.6 + Seed * 9));
+c *= 1 - skinMask * Age * (crease * .32 + spots * .22);
+c = lerp(c, c * float3(1.05, .98, .92), skinMask * Age * .5);
+float pore = Ns.N(P * 3.1 + Seed);
+c *= 1 - skinMask * (pore - .5) * .18;
+float jawZone = face * smoothstep(149,152,P.z) * (1-smoothstep(158.5,160.5,P.z)) * (1-smoothstep(6.5,8.5,abs(P.x)));
+float dots = smoothstep(.55,.7,Ns.N(P * 5.3 + Seed));
+c *= 1 - jawZone * Stubble * (.25 + .35*dots);
+// A seeded gash across cheek, brow or neck.
+float3 wc = float3(sin(Seed*1.7)*5.5, 0, 152 + 9*frac(Seed*.37));
+float2 wd = float2(P.x - wc.x, P.z - wc.z);
+float2 wdir = normalize(float2(cos(Seed*2.3), sin(Seed*2.3)*.5));
+float along = dot(wd, wdir), across = abs(dot(wd, float2(-wdir.y, wdir.x)));
+float gash = face * Wound * (1-smoothstep(.15,.55+.25*Ns.N(P*1.9),across)) * (1-smoothstep(1.6,2.8,abs(along)));
 c *= 1 - Grime * saturate(.56-lum);
 c *= lerp(float3(1,1,1),float3(.71,.46,.6),bruise);
 float wound = saturate((C.r-max(C.g,C.b)*1.24)*9);
@@ -54,7 +130,7 @@ float spatter = smoothstep(.62,.83,.5+.23*sin(P.x*2.3+P.z*.4+Seed)+.23*cos(P.y*3
 float side = sign(sin(Seed+.01));
 float drip = abs(P.x*side - 4.98 - .18*sin(P.z*1.3) + .28*N.x);
 float trail = face*(1-smoothstep(.06,.31,drip))*smoothstep(156,163,P.z)*(1-smoothstep(162,164,P.z));
-float stain = saturate(wound*.61 + mouth*(.29+spatter) + Blood*spatter*(.65+mouth)+trail*.85);
+float stain = saturate(wound*.61 + mouth*(.29+spatter) + Blood*spatter*(.65+mouth)+trail*.85+gash);
 float wet = stain * (1-eye);
 c *= 1-face*float3(.13,.33,.24)*spatter*(1-eye);
 c = lerp(c, float3(.14,.005,.003)*(.33+lum*2), wet*.79);
@@ -78,10 +154,15 @@ float3 cornea = lerp(sclera,cloudy,iris)*lid;
 float glint = 1-smoothstep(.018,.108,length(q-float2(sign(P.x)*.23,.28)));
 c = lerp(c,cornea + glint*.56,eye);
 float rough = lerp(lerp(.76,.52,face),.23,wet);
-return float4(saturate(c*1.35),lerp(rough,.115,eye));
+// Muted, desaturated look: drain colour from everything but blood.
+float gl = dot(c, float3(.3,.59,.11));
+c = lerp(float3(gl,gl,gl), c, .55 + .45 * wet);
+return float4(saturate(c*1.12),lerp(rough,.115,eye));
 """, hero.F4, P=interp, C=albedo, N=normal, Detail=detail, TintIn=g.vector("Tint", (1,1,1)),
                    Jacket=g.vector("Jacket", (1,1,1)), Pallor=g.scalar("Pallor", .25),
-                   Grime=g.scalar("Grime", .22), Blood=g.scalar("Blood", .15), Seed=g.scalar("Seed", 0))
+                   Grime=g.scalar("Grime", .22), Blood=g.scalar("Blood", .15), Seed=g.scalar("Seed", 0),
+                   Hair=g.vector("Hair", (1,1,1)), Pants=g.vector("Pants", (1,1,1)), Stubble=g.scalar("Stubble", 0),
+                   Veins=g.scalar("Veins", .3), Wound=g.scalar("Wound", 0), Age=g.scalar("Age", 0))
 rough = g.node(u.MaterialExpressionComponentMask, r=False, g=False, b=False, a=True)
 assert lib.connect_material_expressions(surface, "", rough, "")
 # Weight drops off toward the hinge below the ears, preserving the maxilla.

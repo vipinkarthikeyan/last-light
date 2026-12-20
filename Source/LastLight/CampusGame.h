@@ -107,6 +107,7 @@ public:
     UPROPERTY() USpotLightComponent* Flashlight;
     UPROPERTY() USkeletalMeshComponent* Arms;     // first-person mannequin arms (UE5 template)
     UPROPERTY() USkeletalMeshComponent* Gun;      // template pistol / rifle
+    FVector ArmsNudge = FVector::ZeroVector;     // extra camera-space offset for the arms (trailer framing)
     UPROPERTY() UStaticMeshComponent* Weapon;     // melee weapon held in the hand
     UPROPERTY() UPointLightComponent* Muzzle;
     UPROPERTY() UStaticMeshComponent* Tracer;
@@ -179,6 +180,11 @@ public:
     // impact point while motors pull it back to the animated pose.
     void PhysicalHit(const FVector& Point, const FVector& Dir, float Kick, float Length);
     void GoDown(const FVector& Dir);              // legs shot out: collapses and keeps crawling
+    void Blast(const FVector& Fling);             // caught in an explosion: thrown, scorched, dead (Blast.cpp)
+    // Individual looks (Variety.cpp): build, skin tone, hair, clothing colours and accessories.
+    void Dress(FRandomStream& Rand);
+    bool bFemale = false;
+    float Cadence = 1.f;           // per-infected cadence, so a crowd never walks in step
     void TickReact(float Dt);
     void UseRagdollBodies();
     UPROPERTY() class UPhysicalAnimationComponent* Physical = nullptr;
@@ -301,6 +307,8 @@ public:
     void StoryTick(float Dt,AStudentCharacter* Player);
     void VerifyStory(AStudentCharacter* Player);
     void PoseAircraft(float Approach, float Departure = 0);
+    void SpawnHelicopter();
+    void FlyHelicopter(const FVector& At, const FRotator& Attitude);
     void CallPack(const FVector& At);
     UPROPERTY() TArray<AActor*> Crew;
     UPROPERTY() AActor* Aircraft;
@@ -325,7 +333,17 @@ public:
     void Pool(const FVector& At, float Size);
     void Fountain(USkeletalMeshComponent* Mesh, FName Bone, float Seconds);
     void HitStop(float Seconds);
+    // Explosions (Blast.cpp): a fireball that throws and kills the infected in Radius.
+    void Explode(const FVector& At, float Radius = 720.f, float Scale = 1.f);
+    AActor* SpawnFuelDrum(const FVector& At, float Yaw = 0.f);
+    void DetonateDrum(UPrimitiveComponent* Drum);
+    void PlaceFuelDrums();
+    void PlaceFlares();
+    void PlaceWrecks();   // abandoned and burnt-out traffic (Wrecks.cpp)
+    UPROPERTY() TArray<AActor*> FuelDrums;
     void Sound(FName Name, const FVector& At, float Gain = 1, float Pitch = 1);
+    // Trailer renders log every sound with its engine frame, so the mix can place real recordings on the exact frame.
+    void TrailerEvent(FName Name, const FVector& At, float Gain = 1, float Pitch = 1);
     void AlertNear(const FVector& At, float Radius);
     void LaunchFlare(const FVector& Origin, const FVector& Aim);
     float FlareTime = 0;
@@ -369,6 +387,7 @@ public:
     bool HoldsForCinematic(const class ACampusZombie* Z) const { return InCinematic() && !CineCast.Contains(const_cast<class ACampusZombie*>(Z)); }
     bool AttacksAllowed() const { return !InCinematic() && CineGrace <= 0.f; }
     float CineGrace = 0.f;
+    bool bLowGore = false;   // -LowGore / trailer: no severing, a fraction of the blood
     TWeakObjectPtr<class ACampusZombie> CineWatcher;
     FVector CineWatchFrom = FVector::ZeroVector;
     static int32 WaveSize(int32 W) { return 6 + 3 * W; }                       // 9 .. 24 infected
@@ -439,6 +458,18 @@ private:
     bool bShotStruck = false;
     int32 SplashShots = 0;
     UPROPERTY() class ACameraActor* DogShotCamera = nullptr;
+    // -Trailer (Trailer.cpp): renders the trailer's game footage as a PNG sequence.
+    void TickTrailer(float RealDt);
+    UPROPERTY() class ACameraActor* TrailerCamera = nullptr;
+    TArray<TWeakObjectPtr<class ACampusZombie>> TrailerCast;
+    int32 TrailerShot = 0, TrailerFrame = 0, TrailerShotFirst = 0;
+    float TrailerClock = 0.f;
+    bool bTrailerStruck = false;
+    FString TrailerEvents;
+    UPROPERTY() AActor* TrailerBlastDrum = nullptr;
+    bool bTrailerDomeLit = false;
+    float TrailerDockZ = -120.f;
+    FString TrailerCue;
 public:
     class UPhysicsAsset* RagdollFor(class USkeletalMeshComponent* Mesh);
     void TrimCorpses();
