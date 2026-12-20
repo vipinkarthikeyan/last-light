@@ -19,7 +19,10 @@ PROBE = os.environ.get("MHI_PROBE") == "1"
 SRC = "/MetaHumanCharacter/Optional/Presets"
 DEST = "/Game/MetaHumans/Infected"
 BUILD = DEST + "/Build"
-LOG = open("D:/project_19/Saved/mh_log.txt", "a", encoding="utf-8")
+from pathlib import Path
+import unreal
+PROJECT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))  # the project folder
+LOG = open(PROJECT / "Saved/mh_log.txt", "a", encoding="utf-8")
 
 
 def log(m):

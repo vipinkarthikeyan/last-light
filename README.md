@@ -3,16 +3,41 @@
 An Unreal Engine 5.9 C++ zombie-survival game set at a post-apocalyptic MIT: late fall,
 sunrise, 41 days after the outbreak.
 
+## Requirements
+
+- Windows 10/11, a DirectX 12 GPU with hardware ray tracing (developed on an RTX 4090 laptop GPU).
+- **Unreal Engine 5.9** from the Epic Games Launcher (or a source build registered with UnrealVersionSelector).
+- **Visual Studio 2022** with the *Game development with C++* workload (MSVC v143, Windows 10/11 SDK).
+- **Git LFS** before cloning (`git lfs install`): meshes, textures and `.uasset` files are stored in LFS.
+- Optional, only for the content tools in `Tools/`: Python 3.10+ with `pip install -r Tools/requirements.txt`.
+  Scripts that start with `import unreal` run inside the editor
+  (`UnrealEditor-Cmd LastLight.uproject -run=pythonscript -script=<path>`), not in your own Python.
+
+The scripts find the engine by itself: `-EngineRoot <folder>`, else the `UE_ROOT` environment variable,
+else the engine registered for version 5.9 (Epic Games Launcher or UnrealVersionSelector). In the
+commands below, `$UE` means the folder that contains `Engine\`
+(e.g. `$UE = 'C:\Program Files\Epic Games\UE_5.9'`), and they run from the project folder.
+
+### Content you may need to fetch
+
+Third-party sources that may not be redistributed are kept out of git (see [Assets and licences](#assets-and-licences)).
+The game builds and runs without them, falling back to its own procedural or synthesized versions:
+
+- **Field audio** (Sonniss GDC 2026 bundle, free from sonniss.com): extract into `SourceAssets/Sonniss/GDC2026`,
+  then see [Field audio](#field-audio). Without it the game uses its own synthesized Court sounds.
+- **Raw Megascans and Poly Haven downloads** for re-importing: the listings are in
+  `SourceAssets/Megascans/CREDITS.txt` and `SourceAssets/PolyHaven/CREDITS.txt`.
+
 ## Current state
 
-UE 5.9 is installed at `D:\UE_5.9`. Rendering: DX12 SM6, Lumen GI and reflections with
+Rendering: DX12 SM6, Lumen GI and reflections with
 hardware ray tracing, virtual shadow maps, TSR, Nanite for scanned props. The game is
 verified through headless in-game captures (`Docs/*.png`); hands-on playtesting is still needed.
 See [the environment brief](Docs/Environment.md) for the original scope and source data.
 
 ## Build and play
 
-Double-click `PlayLastLight.cmd` to run the current Windows build on this machine.
+Double-click `PlayLastLight.cmd` to build (first run) and play.
 The launcher builds the Unreal module if it is missing. After editing C++, use the
 PowerShell script below to recompile.
 
@@ -23,7 +48,7 @@ external compilation. From this folder in PowerShell:
 .\BuildAndPlay.ps1
 ```
 
-The default engine path is `D:\UE_5.9`. Use `-EngineRoot 'D:\another\UE_5.9'` if needed.
+The engine is found as described under [Requirements](#requirements); use `-EngineRoot '<folder>'` to override it.
 Add `-BuildOnly` to compile without launching, or `-Editor` to open the editor instead.
 The world is generated when Play starts (the editor viewport is initially empty).
 
@@ -175,11 +200,19 @@ The test moves between objectives automatically and takes the rescue branch.
 ## Assets and licences
 
 - Poly Haven (CC0): `SourceAssets/PolyHaven/CREDITS.txt`.
-- Quixel Megascans via Fab (free, Fab Standard License, owner's account):
+- Quixel Megascans via Fab (free, Fab Standard License):
   `SourceAssets/Megascans/CREDITS.txt`.
 - Zombie model and animations (CC0): `SourceAssets/Zombies/import_report.json`.
 - City buildings (City of Cambridge GIS) and streets (© OpenStreetMap contributors, ODbL —
   attribution required in a shipped game): `SourceAssets/OSM/CREDITS.txt`.
+- Wrecked cars: photoscans under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via the
+  Objaverse index. All four were cropped (ground and debris removed), levelled, scaled to real size,
+  decimated and given a lit material (`Tools/wreck_prep.py`, `Tools/import_wrecks.py`):
+  - "Destroyed Car 1 (raw scan)", "Destroyed Car 03 (raw scan)" and "Gutted Car (free raw scan)" by
+    Renafox (sketchfab.com/3d-models/destroyed-car-1-raw-scan-31b37f29fa824bff9f49a8691b962042,
+    …/destroyed-car-03-raw-scan-483fe7f26336463fba66638ca4200c5a,
+    …/gutted-car-free-raw-scan-b64174d7bea644a7b86f8d1aa980dc51)
+  - "Wrecked 2003 BMW M5" by Sircher (sketchfab.com/3d-models/wrecked-2003-bmw-m5-3d7710b71a0f4bf6b9fa49477411680a)
 
 Rebuild order (Unreal commands: `UnrealEditor-Cmd <project> -run=pythonscript -script=<file>`,
 or `-ExecutePythonScript=<file>` where noted):
@@ -191,7 +224,7 @@ or `-ExecutePythonScript=<file>` where noted):
 3. Outside Unreal: `python -I Tools/build_campus_world.py` and `python -I Tools/build_roads.py`
 
 Review capture (waits for shaders, then saves 1920×1080):
-`UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode -game -RenderOffscreen -benchmark -HeroShot=D:/path/shot.png [-ShotX= -ShotY= -ShotZ= -ShotYaw= -ShotPitch=] [-ShotWeapon=4] [-ShotCombat]`
+`UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode -game -RenderOffscreen -benchmark -HeroShot=<folder>/shot.png [-ShotX= -ShotY= -ShotZ= -ShotYaw= -ShotPitch=] [-ShotWeapon=4] [-ShotCombat]`
 
 Use `-ShotDuel` for a single close attacker or `-ShotLure` to throw a flare after
 the camera settles. Run `-game -VerifyInfected -benchmark -nullrhi` on the same
@@ -329,11 +362,72 @@ Coats (`Tools/dog_coat.py`, run through the Python commandlet with `-AllowComman
 - the scans are desaturated and dusty, with mud on the legs and belly;
 - the coat stays dark and slick for a few minutes after a swim.
 
-The bark, growl and pant are synthesized in `Tools/build_court_audio.py`.
+The dogs use the field recordings described below when available. `Tools/build_court_audio.py`
+provides the original synthetic sounds as a fallback.
 Capture the dogs at rest with `-Explore -ShotDogs -HeroShot=... -ShotTime=7` (sitting) or `-ShotTime=18` (lying).
 
 
-## Trailer
+## Field audio
+
+The game and the Room Four trailer share the local Sonniss GDC 2026 library. The game
+uses 43 edits, including alternate dog calls, infected voices, weapons, impacts and
+swim strokes. Wind, rain, water and fire loop across their edits. The original
+Court bank remains available on machines without the recordings.
+
+To rebuild, extract the files listed in `Tools/make_trailer.py` into
+`SourceAssets/Sonniss/GDC2026`. Keep the source recordings and imported Field bank local.
+Run these commands from the project root with NumPy, Pillow and imageio-ffmpeg installed.
+
+```powershell
+python Tools/field_audio.py
+& "$UE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/LastLight.uproject" -run=pythonscript -script="$PWD/Tools/field_audio.py" -AllowCommandletRendering -RenderOffscreen -unattended -nosound -nop4
+```
+
+## The narrated film (Last Light, about 75 s)
+
+A survivor's voice over Day 41, told at night: the B2 lab by torchlight, the Dome at dawn, the evacuation
+jam burning on Memorial Drive, a brute in the Room Four doorway, the dogs by firelight, the infected coming
+up the float behind a flare, the fight, silence, and the Dome's floods coming on one by one.
+
+1. Takes, 2.39:1 at 4K: `UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode -game -Trailer -Film -TrailerOut=Trailer/Film -RenderOffscreen -windowed -ResX=3840 -ResY=1608 -benchmark -fps=30 -unattended -nosound`
+   (use `-TrailerOut=Trailer/FilmTest -ResX=1280 -ResY=536` and `python Tools/film_sheet.py Saved/Trailer/FilmTest` to review a pass).
+2. Narration: `Tools/narrator_models.py` (Chatterbox, MIT; packages in `Saved/TTSTools`, weights in `Saved/TTSModels`,
+   output `Saved/Trailer/Narration2`), with the Kokoro set from `Tools/narrator.py` as the fallback.
+3. `python Tools/film.py` writes `Docs/Trailer/LastLight_Film.mp4` and `Docs/Trailer/LastLight_Film.srt`
+   (`--test` for a quick 720p cut of the review takes).
+
+Sound: Sonniss GDC 2026 recordings (licensed, not redistributed), the game's own sounds on their frames,
+a sparse synthesized piano. Fonts: Cinzel (SIL OFL). Car scans: see Assets and licences.
+
+## Room Four trailer
+
+[Play the 33.3-second cut](Docs/Trailer/LastLight_RoomFour.mp4) ·
+[Music only](Docs/Trailer/RoomFour_Score.wav) ·
+[English captions](Docs/Trailer/LastLight_RoomFour.srt)
+
+Jo's radio call leads from the classroom to the dogs and back. The 1920 × 804,
+30 fps cut combines six new Unreal takes with selections from the original 4K shoot.
+`Tools/room_score.py` synthesizes the piano, strings and percussion against the
+cut points in `Tools/room_four.py`. The music falls silent for the last transmission.
+The standalone stereo WAV starts at frame zero and runs the full length of the cut.
+
+1. Keep the original numbered frames from the render below. To regenerate the new
+   takes, run the following command. It writes frames starting at 4000.
+
+   ```powershell
+   & "$UE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/LastLight.uproject" '/Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode' -game -Trailer -RoomFour -TrailerFrom=27 -TrailerCount=7 -TrailerFrameBase=4000 -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -benchmark -fps=30 -unattended -nosound -nosplash
+   ```
+
+2. Jo uses the stock Kokoro `af_nicole` voice. Install it locally with
+   `python -m pip install --target Saved/VoiceTools kokoro-onnx==0.6.1`.
+   Place `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the
+   [Kokoro ONNX model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+   in `Saved`. Run `python Tools/jo_radio.py` to perform the lines.
+3. With the Sonniss sources, fonts, NumPy, SciPy, Pillow, OpenCV and imageio-ffmpeg
+   available, run `python Tools/room_four.py` to export the film, captions and score.
+   The `--audio` option rebuilds the WAVs and captions without updating the MP4.
+
+## Original trailer
 
 `Docs/Trailer/LastLight_Trailer.mp4` is a 59 s, 4K (2.39:1) trailer. It uses sound effects only, with no music.
 
@@ -365,6 +459,8 @@ Gameplay sounds are placed by event:
 
 Credits:
 - Fonts: Cinzel and Bebas Neue (SIL OFL), in `SourceAssets/Fonts`.
+- Music: "Dangerous" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0
+  (`SourceAssets/Music/CREDITS.txt`).
 - Sound effects: the Sonniss GDC 2026 Game Audio Bundle (royalty-free). The raw recordings are kept out of git and must not be redistributed. `make_trailer.py` lists the files it uses, which are extracted into `SourceAssets/Sonniss/GDC2026`.
 
 MIT is not affiliated with this project and has not endorsed it.

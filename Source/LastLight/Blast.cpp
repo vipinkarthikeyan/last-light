@@ -63,9 +63,7 @@ void ACampusGameMode::Explode(const FVector& At, float Radius, float Scale)
     const FVector Base = W->LineTraceSingleByChannel(Floor, At + FVector(0, 0, 60), At - FVector(0, 0, 400), ECC_Visibility, Q)
         ? Floor.ImpactPoint : At;
     if (auto* Fire = W->SpawnActor<AFireFX>(Base, FRotator::ZeroRotator)) Fire->InitFire(.85f * Scale, true, 45.f);
-    TrailerEvent(TEXT("Explosion"), At, Scale, 1.f);
-    if (auto* Boom = Effects.FindRef(TEXT("Impact")))
-        UGameplayStatics::PlaySoundAtLocation(this, Boom, At, 1.6f, .32f, 0, Falloff);
+    Sound(TEXT("Explosion"), At, Scale, 1.f);
 
     for (ACampusZombie* Z : Zombies)
     {

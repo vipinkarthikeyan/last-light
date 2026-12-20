@@ -4,7 +4,8 @@ import json
 import struct
 import unreal
 
-ROOT = Path("D:/project_19")
+PROJECT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))  # the project folder
+ROOT = PROJECT
 SOURCE = ROOT / "SourceAssets/Zombies/ScaryZombie"
 DEST = "/Game/Characters/Zombie"
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()

@@ -44,7 +44,8 @@ void Stations(UWorld* W)
         Shell.Box({-14200.+S*815,12000,328},{15,1040,49});
         for (int I=-5;I<=5;++I)
             Shell.Box({-14200.+S*815,12000.+202*I,192},{15,12,90});
-        Glass.Box({-14200.+S*815,12000,191},{2,1010,88});
+        if (S < 0) Glass.Box({-14200.+S*815,12000,191},{2,1010,88});
+        else Shell.Box({-14200.+S*815,12000,191},{14,1010,88});
         for (int J : {-1,1})
         {
             Shell.Box({-14200.+J*494,12000.+S*1030,182},{329,13,189});
@@ -53,21 +54,9 @@ void Stations(UWorld* W)
         Shell.Box({-14200,12000.+S*1030,312},{196,16,60});
         Trim.Box({-14200,12000.+S*1048,319},{288,5,38});
         Sign(A,{-14200,12000.+S*1056,319},90*S,TEXT("FIELD SCHOOL    /    04"),38);
-        for (int I=-2;I<=2;++I)
-        {
-            FVector Desk(-14200.+S*435,12000.+305*I,70);
-            Benches.Box(Desk,{185,39,5});
-            for (int J : {-1,1}) Trim.Box(Desk+FVector(J*159,0,-40),{5,31,39});
-            Trim.Box(Desk+FVector(0,96,-28),{125,26,4});
-            Trim.Box(Desk+FVector(0,120,-9),{125,4,23});
-            Trim.Box(Desk+FVector(0,96,-52),{85,6,27});
-        }
     }
     Shell.Box({-14200,12000,388},{872,1090,18});
-    Strip({-14200,12510,352});
-    Strip({-14200,11490,352});
-    Trim.Box({-13428,12000,172},{9,320,116});
-    Sign(A,{-13439,12000,172},180,TEXT("LAST BUS   /   06:10\nMEET AT THE BRIDGE"),38);
+    Classroom(W);
     // Underground utility laboratory below the verge. Both end ramps are accessible.
     for (int S : {-1,1})
     {

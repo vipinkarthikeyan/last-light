@@ -124,22 +124,70 @@ return saturate(.055 + .06*Storm + .05*saturate(footprint/600) + .55*F);
     return dict(NORMAL=n,BASE_COLOR=col,WORLD_POSITION_OFFSET=swell,ROUGHNESS=rough,
                 SPECULAR=g.scalar("Specular",.5))
 
+def scan(g, p, folder, scale, label):
+    code = folder.split("_")[-1]
+    def sample(kind):
+        tex = u.load_asset(f"/Game/Megascans/{folder}/T_T_{code}_4K_{kind}")
+        obj = g.texobj(label + kind, tex, normal=kind == "N")
+        return g.custom(label + kind, f"return Texture2DSample(Tex, TexSampler, P.xy/{scale}.0);",
+                        hero.F4, Tex=obj, P=p)
+    return sample("B"), sample("N"), sample("ORM")
+
+
 def asphalt(g,m,p,t,rain):
-    tex = g.texobj("RoadGrain",u.load_asset(hero.DEST+"/Textures/T_asphalt_snow_Diffuse_2k"))
-    grain = g.custom("Aggregate","""
-float3 c=Texture2DSample(Tex,TexSampler,P.xy/355).rgb;
-float macro=Texture2DSample(Tex,TexSampler,P.xy/1550).g;
-return saturate((c.r*.65+macro*.35)*7);
-""",hero.F1,P=p,Tex=tex)
-    wet = g.custom("Puddles","""
-float2 v=P.xy*.009;
-float lo=sin(v.x*.29+cos(v.y*.86))*.19 + cos(v.y*.77+sin(v.x))*.18 + .5;
-return Storm*smoothstep(.25,.68,lo+.16*sin(v.x*2.5+v.y*1.8)-G*.22);
-""",hero.F1,P=p,G=grain,Storm=rain)
-    col = g.custom("Wet aggregate","return (.048+.12*G)*float3(.85,.88,.91)*(1-.43*Storm-.29*W);",hero.F3,G=grain,W=wet,Storm=rain)
-    n = g.custom("Rain on pavement",rings+"return normalize(float3(.063*ring*W,1));",hero.F3,P=p,T=t,Storm=rain,W=wet)
-    rough = g.custom("Wet sheen","return lerp(.78-.32*Storm,.13,W);",hero.F1,W=wet,Storm=rain)
+    base, normal, orm = scan(g, p, "cracked_asphalt_sivodcfa", 385, "Road")
+    texture = g.texobj("RoadGrain", u.load_asset("/Game/Megascans/cracked_asphalt_sivodcfa/T_T_sivodcfa_4K_B"))
+    wet = g.custom("Ruts and pools", """
+float2 q=P.xy;
+float a=Texture2DSample(Tex,TexSampler,q/1730).g;
+float b=Texture2DSample(Tex,TexSampler,float2(q.y,-q.x)/670+.18).r;
+float road=step(-20000,P.x);
+float axle=lerp(abs(P.y+18200),abs(P.x+16300),road);
+float track=abs(frac(axle/lerp(380,505,road))-.5)*lerp(380,505,road);
+float rut=1-smoothstep(8,38,abs(track-74));
+float pool=smoothstep(.03,.11,.18-1.15*a-.52*b-.23*B.r+.055*rut);
+return float3(Storm*pool,rut,saturate(a*4+b*2));
+""",hero.F3,P=p,Tex=texture,B=base,Storm=rain)
+    col = g.custom("Aggregate", """
+return B.rgb*float3(.71,.72,.73)*(.78+.42*W.z)*(1-.16*W.y)*(1-.32*Storm-.2*W.x);
+""",hero.F3,B=base,W=wet,Storm=rain)
+    n = g.custom("Rain on pavement",rings+"""
+float2 grit=(G.xy*2-1)*(1.15-.95*W.x);
+return normalize(float3(grit+.083*ring*W.x,1));
+""",hero.F3,P=p,T=t,Storm=rain,W=wet,G=normal)
+    rough = g.custom("Wet sheen","return lerp(clamp(R.g*.91+.13-.27*Storm-.08*W.y,.36,.95),.16,W.x);",
+                     hero.F1,W=wet,Storm=rain,R=orm)
     return dict(BASE_COLOR=col,NORMAL=n,ROUGHNESS=rough)
+
+
+def lawn(g,m,p,t,rain):
+    # R is the edge of the walk, G the foot traffic, B the drifting leaf litter.
+    vc = g.node(u.MaterialExpressionVertexColor)
+    vn = g.node(u.MaterialExpressionVertexNormalWS)
+    layers = [scan(g,p,*args) for args in (
+        ("concrete_pavement_wjvnbdv",300,"Walk"), ("sand_grass_pjwde0",210,"Grass"),
+        ("wet_soil_ground_shqnchva",244,"Soil"), ("forest_floor_sfjmafua",308,"Leaves"))]
+    mask = g.custom("Worn paths and leaf drifts", """
+float noise=clamp((G.g-L.g)*1.5,-.25,.25);
+float turf=smoothstep(.2,.77,V.r+noise);
+float dirt=smoothstep(.15,.86,V.g+noise);
+float litter=smoothstep(.23,.79,V.b-noise)*(1-dirt);
+return float4(1-turf,turf*(1-dirt-litter),turf*dirt,turf*litter);
+""",hero.F4,V=vc,G=layers[1][0],L=layers[3][0])
+    def blend(label,i,expr):
+        a,b,c,d = [s[i] for s in layers]
+        return g.custom(label,expr,hero.F3,W=mask,A=a,B=b,C=c,D=d,N=vn,Storm=rain)
+    col = blend("Turf",0,"""
+return (W.x*A.rgb*.79+W.y*B.rgb*float3(.47,.55,.38)+W.z*C.rgb*.86+W.w*D.rgb*.76)*(1-.28*Storm);
+""")
+    n = blend("Relief",1,"""
+float2 xy=(W.x*A.xy+W.y*B.xy+W.z*C.xy+W.w*D.xy)*2-1;
+return normalize(N+float3(xy*1.15,0));
+""")
+    orm = blend("Surface",2,"return W.x*A.rgb+W.y*B.rgb+W.z*C.rgb+W.w*D.rgb;")
+    rough = g.custom("Dampness","return clamp(G.g-.24*Storm,.29,.95);",hero.F1,G=orm,Storm=rain)
+    return dict(BASE_COLOR=col,NORMAL=n,ROUGHNESS=rough)
+
 
 def drops(g,m,p,t,rain):
     m.set_editor_property("used_with_instanced_static_meshes",True)
@@ -148,6 +196,9 @@ def drops(g,m,p,t,rain):
     return dict(EMISSIVE_COLOR=g.vector("Sky",(1.5,1.76,2.0)),
                 OPACITY=g.custom("Exposure","return Storm*.21;",hero.F1,Storm=rain))
 
-for name,build in [('M_Charles',basin),('M_WetRoad',asphalt),('M_Rain',drops)]:
+surfaces = [('M_WetRoad',asphalt), ('M_CourtGround',lawn)]
+if "SurfacesOnly" not in u.SystemLibrary.get_command_line():
+    surfaces += [('M_Charles',basin), ('M_Rain',drops)]
+for name,build in surfaces:
     material(name,build)
 u.log("River materials saved")

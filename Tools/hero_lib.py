@@ -3,7 +3,9 @@ import json
 from pathlib import Path
 import unreal as u
 
-ROOT = Path("D:/project_19")
+import unreal
+PROJECT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))  # the project folder
+ROOT = PROJECT
 SRC = ROOT / "SourceAssets/PolyHaven"
 DEST = "/Game/Environment/Hero"
 TEX = DEST + "/Textures"

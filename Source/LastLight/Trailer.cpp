@@ -3,7 +3,7 @@
 // Run with a fixed step so every frame is deterministic:
 //   UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode
 //     -game -Trailer -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -benchmark -fps=30 -unattended -nosound
-// Frames go to Saved/Trailer/Frames; Saved/Trailer/shots.txt lists the first frame and length of each
+// Frames go to Saved/Trailer/Frames (or Saved/<-TrailerOut=dir>); Saved/Trailer/shots.txt lists the first frame and length of each
 // shot. Tools/make_trailer.py adds letterbox, grade, titles and the music, and encodes the MP4.
 //
 // Each shot stages real gameplay (infected AI, ragdolls, gore, the dogs' own behaviour) with a lead-in
@@ -12,11 +12,17 @@
 #include "CampusGame.h"
 #include "CharlesWeather.h"
 #include "FieldDog.h"
+#include "HeroScene.h"
+#include "Fire.h"
+#include "EngineUtils.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/HUD.h"
 #include "Components/BoxComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/SpotLight.h"
@@ -40,6 +46,14 @@ namespace
         TFunction<void()> Setup;
         TFunction<void(float T, float A)> Tick;   // T: seconds since recording began (negative in the lead-in), A: 0..1
     };
+
+    // The Great Dome's floodlights (created once), with each lamp's full intensity, so the film can
+    // bring them up one by one.
+    TArray<TWeakObjectPtr<USpotLightComponent>> DomeFloods;
+    TArray<float> DomeFloodPower;
+    // Lights the film switched off for a shot (restored when the next shot starts).
+    TArray<TWeakObjectPtr<ULightComponent>> FilmDarkened;
+    float FilmSkyBoost = -1.f;     // the weather's own skylight boost, restored after each film shot
 }
 
 void ACampusGameMode::TickTrailer(float RealDt)
@@ -80,11 +94,19 @@ void ACampusGameMode::TickTrailer(float RealDt)
             Key->SetLightColor(Off.X > -200 ? FLinearColor(1.f, .9f, .8f) : FLinearColor(.75f, .84f, 1.f));
             Key->SetCastShadows(false);
             Key->SetLightingChannels(false, true, false);
+            Key->ComponentTags.Add(TEXT("Key"));
+            if (Off.X <= -200) Key->ComponentTags.Add(TEXT("Fill"));
             Key->RegisterComponent();
         }
-        IFileManager::Get().MakeDirectory(*(FPaths::ProjectSavedDir() / TEXT("Trailer/Frames")), true);
+        FString Dir = TEXT("Trailer/Frames");
+        FParse::Value(FCommandLine::Get(), TEXT("TrailerOut="), Dir);
+        IFileManager::Get().MakeDirectory(*(FPaths::ProjectSavedDir() / Dir), true);
     }
     UCameraComponent* Lens = TrailerCamera->GetCameraComponent();
+    // -TrailerOut=Trailer/Film keeps a cut's frames and cue files in their own folder.
+    FString OutDir = TEXT("Trailer/Frames");
+    const bool bOwnDir = FParse::Value(FCommandLine::Get(), TEXT("TrailerOut="), OutDir);
+    const FString CueDir = bOwnDir ? OutDir : FString(TEXT("Trailer"));
     float TrailerNightEV = 3.f;
     FParse::Value(FCommandLine::Get(), TEXT("NightEV="), TrailerNightEV);
 
@@ -182,6 +204,176 @@ void ACampusGameMode::TickTrailer(float RealDt)
         Player->Equip(W);
         Player->Clips[int32(W)] = W == EWeapon::Rifle ? 30 : 12;
         Player->bAiming = W == EWeapon::Pistol || W == EWeapon::Rifle;
+    };
+
+    // The Dome floods: eight ringing the roof wash the drum; four more reach the rings and saucer.
+    // The film lights the whole drum evenly (wider beams); the original cut keeps its narrow pools.
+    const bool FilmCone = FParse::Param(FCommandLine::Get(), TEXT("Film"));
+    auto LightDome = [&]()
+    {
+        if (bTrailerDomeLit) return;
+        bTrailerDomeLit = true;
+        DomeFloods.Reset();
+        DomeFloodPower.Reset();
+        auto Flood = [&](const FVector& From, const FVector& Target, float Intensity, float Radius, float Cone)
+        {
+            auto* Spot = GetWorld()->SpawnActor<ASpotLight>(From, (Target - From).Rotation());
+            auto* L = CastChecked<USpotLightComponent>(Spot->GetLightComponent());
+            L->SetMobility(EComponentMobility::Movable);
+            L->SetLightColor(FLinearColor(1.f, .78f, .52f));
+            L->SetIntensityUnits(ELightUnits::Candelas);
+            L->SetIntensity(Intensity);
+            L->SetAttenuationRadius(Radius);
+            L->SetOuterConeAngle(Cone);
+            L->SetInnerConeAngle(Cone * .55f);
+            L->SetCastShadows(false);
+            L->SetVolumetricScatteringIntensity(Radius < 4000.f ? 0.f : .4f);
+            L->SetSpecularScale(0.f);
+            L->SetSourceRadius(0.f);
+            DomeFloods.Add(L);
+            DomeFloodPower.Add(Intensity);
+        };
+        for (int32 K = 0; K < 8; ++K)
+        {
+            const double Ang = PI / 8 + K * PI / 4;
+            const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0);
+            Flood(FVector(6500, 0, 2750) + Dir * 5200, FVector(6500, 0, 3300) + Dir * 1500, 900000.f, 9000.f, 11.f);
+        }
+        // The film adds a soft ring of uplights round the drum to fill between the floods' pools.
+        if (FilmCone)
+            for (int32 K = 0; K < 16; ++K)
+            {
+                const double Ang = K * PI / 8;
+                const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0);
+                Flood(FVector(6500, 0, 3200) + Dir * 3000, FVector(6500, 0, 4100) + Dir * 1450, 9000.f, 3800.f, 32.f);
+            }
+        for (int32 K = 0; K < 4; ++K)
+        {
+            const double Ang = K * PI / 2;
+            const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0);
+            Flood(FVector(6500, 0, 3050) + Dir * 5600, FVector(6500, 0, 4150) + Dir * 600, 700000.f, 10000.f, 10.f);
+        }
+        Flood(FVector(1200, 0, 60), FVector(6500, 0, 4200), 250000.f, 14000.f, 10.f);
+    };
+    // Power to the floods: P 0..1 brings them up in sequence, each one catching with a generator stutter.
+    auto DomePower = [&](float P, float Gain = 1.f)
+    {
+        for (int32 I = 0; I < DomeFloods.Num(); ++I)
+            if (USpotLightComponent* L = DomeFloods[I].Get())
+            {
+                const float On = FMath::Clamp((P * 1.35f - I * .028f) * 5.f, 0.f, 1.f);
+                const float Stutter = On > 0 && On < 1 && FMath::PerlinNoise1D(P * 60.f + I * 3.1f) > .1f ? .15f : 1.f;
+                L->SetIntensity(DomeFloodPower[I] * On * Stutter * Gain);
+            }
+    };
+    // A camera operator's hands: slow drift and a little breath, never a mechanical wobble.
+    auto Hand = [&](float T, float Amp)
+    {
+        const float S = T + 7.3f * TrailerShot;
+        TrailerCamera->AddActorLocalRotation(FRotator(
+            Amp * (.7f * FMath::PerlinNoise1D(S * .83f) + .3f * FMath::PerlinNoise1D(S * 2.9f + 4.f)),
+            Amp * (.8f * FMath::PerlinNoise1D(S * .61f + 9.f) + .2f * FMath::PerlinNoise1D(S * 2.3f + 2.f)),
+            Amp * .45f * FMath::PerlinNoise1D(S * .47f + 17.f)));
+    };
+    // A torch held just off the lens, its beam carried by the fog.
+    auto Torch = [&](float Intensity, const FVector& Offset, float Cone)
+    {
+        USpotLightComponent* L = nullptr;
+        for (UActorComponent* C : TrailerCamera->GetComponentsByTag(USpotLightComponent::StaticClass(), TEXT("FilmTorch")))
+            L = Cast<USpotLightComponent>(C);
+        if (!L)
+        {
+            L = NewObject<USpotLightComponent>(TrailerCamera);
+            L->SetupAttachment(TrailerCamera->GetRootComponent());
+            L->SetIntensityUnits(ELightUnits::Candelas);
+            L->SetLightColor(FLinearColor(1.f, .91f, .8f));
+            L->SetSourceRadius(1.5f);
+            L->SetCastShadows(true);
+            L->SetVolumetricScatteringIntensity(3.f);
+            L->ComponentTags.Add(TEXT("FilmTorch"));
+            L->RegisterComponent();
+        }
+        L->SetRelativeLocationAndRotation(Offset, FRotator(0, -Offset.Y * .02f, 0));
+        L->SetIntensity(Intensity);
+        L->SetAttenuationRadius(4000.f);
+        L->SetInnerConeAngle(Cone * .4f);
+        L->SetOuterConeAngle(Cone);
+    };
+    // The camera's character key and fill: down for silhouettes, off when a practical carries the shot.
+    auto Keys = [&](float Scale)
+    {
+        for (UActorComponent* C : TrailerCamera->GetComponentsByTag(UPointLightComponent::StaticClass(), TEXT("Key")))
+            if (auto* L = Cast<UPointLightComponent>(C)) L->SetIntensity((C->ComponentTags.Contains(TEXT("Fill")) ? 700.f : 1100.f) * Scale);
+    };
+    // Fixed exposure for the night and practical-lit shots (auto exposure would lift the dark to grey).
+    auto Expose = [&](float Bias)
+    {
+        for (FPostProcessSettings* PP : {&Lens->PostProcessSettings, &Player->Camera->PostProcessSettings})
+        {
+            PP->bOverride_AutoExposureMethod = PP->bOverride_AutoExposureBias = PP->bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+            PP->AutoExposureMethod = AEM_Manual;
+            PP->AutoExposureApplyPhysicalCameraExposure = false;
+            PP->AutoExposureBias = Bias;
+        }
+    };
+    auto Keep = [&](AActor* A) { if (A) TrailerProps.Add(A); return A; };
+    auto PlantFlare = [&](const FVector& At) { if (auto* F = GetWorld()->SpawnActor<AFireFX>(At, FRotator(0, 35, 0))) { F->InitFlare(); Keep(F); } };
+    auto Blaze = [&](const FVector& At, float Scale) { if (auto* F = GetWorld()->SpawnActor<AFireFX>(At, FRotator::ZeroRotator)) { F->InitFire(Scale, true); Keep(F); } };
+    // Field School's room lights (lamps and the ceiling panels) for the dark-room shots.
+    // Every light inside Box off for this shot (fires and flares excepted).
+    auto LightsOff = [&](const FBox& Box)
+    {
+        for (TObjectIterator<UPointLightComponent> It; It; ++It)
+            if (It->GetWorld() == GetWorld() && Box.IsInside(It->GetComponentLocation()) && It->IsVisible()
+                && !(It->GetOwner() && It->GetOwner()->IsA<AFireFX>()))
+            {
+                It->SetVisibility(false);
+                FilmDarkened.Add(*It);
+            }
+    };
+    // The grid is down: every window in the campus and the city dark.
+    auto Blackout = [&]()
+    {
+        bTrailerBlackout = true;
+        if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), 0.f);
+    };
+    // The dogs only appear in their own shots; elsewhere they are hidden and held still.
+    auto ShowDogs = [&](bool bShow)
+    {
+        for (auto* D : Dogs) if (IsValid(D))
+        {
+            D->SetActorHiddenInGame(!bShow);
+            D->SetActorEnableCollision(bShow);
+            D->SetActorTickEnabled(bShow);
+            D->GetCharacterMovement()->SetComponentTickEnabled(bShow);
+        }
+    };
+    // A car fire: several small flames spread over an engine bay or a seat, not one tall column.
+    auto BlazeCluster = [&](const FVector& At, int32 Count)
+    {
+        FRandomStream R(int32(At.X * 7 + At.Y));
+        for (int32 I = 0; I < Count; ++I)
+            if (auto* F = GetWorld()->SpawnActor<AFireFX>(At + FVector(R.FRandRange(-55.f, 55.f), R.FRandRange(-45.f, 45.f), R.FRandRange(-8.f, 12.f)), FRotator::ZeroRotator))
+            {
+                F->InitFire(R.FRandRange(.36f, .52f), I == 0);
+                Keep(F);
+            }
+    };
+    auto RoomLights = [&](bool bOn)
+    {
+        bTrailerRoomDark = !bOn;
+        for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+            if (FVector::Dist2D(It->GetActorLocation(), FVector(-14200, 12000, 0)) < 30.f)
+            {
+                TInlineComponentArray<UPointLightComponent*> Lamps(*It);
+                for (auto* L : Lamps) L->SetVisibility(bOn);
+                TInlineComponentArray<UProceduralMeshComponent*> Meshes(*It);
+                for (auto* M : Meshes)
+                    for (int32 I = 0; I < M->GetNumMaterials(); ++I)
+                        if (auto* D = Cast<UMaterialInstanceDynamic>(M->GetMaterial(I)))
+                            if (D->Parent && D->Parent->GetName() == TEXT("M_Light"))
+                                D->SetScalarParameterValue(TEXT("Intensity"), bOn ? 8.f : 0.f);
+            }
     };
 
     // ---------------------------------------------------------------- the cut (trailer seconds 0-30.4)
@@ -451,40 +643,7 @@ void ACampusGameMode::TickTrailer(float RealDt)
         // floods off a generator as a beacon). The title comes up over this shot.
         Shots.Add({TEXT("DomeNight"), 4.5f, 2.f,
             [&]{ SetSky(1, 0.f, 610.f); Place({-7600, 0, 120}, 0); bHeel = true;
-                 if (!bTrailerDomeLit)
-                 {
-                     bTrailerDomeLit = true;
-                     auto Flood = [&](const FVector& From, const FVector& Target, float Intensity, float Radius, float Cone)
-                     {
-                         auto* Spot = GetWorld()->SpawnActor<ASpotLight>(From, (Target - From).Rotation());
-                         auto* L = CastChecked<USpotLightComponent>(Spot->GetLightComponent());
-                         L->SetMobility(EComponentMobility::Movable);
-                         L->SetLightColor(FLinearColor(1.f, .78f, .52f));
-                         L->SetIntensityUnits(ELightUnits::Candelas);
-                         L->SetIntensity(Intensity);
-                         L->SetAttenuationRadius(Radius);
-                         L->SetOuterConeAngle(Cone);
-                         L->SetInnerConeAngle(Cone * .55f);
-                         L->SetCastShadows(false);
-                         L->SetVolumetricScatteringIntensity(.4f);
-                         L->SetSpecularScale(0.f);
-                         L->SetSourceRadius(0.f);
-                     };
-                     // Eight floods ringing the roof wash the drum; four more reach the rings and saucer.
-                     for (int32 K = 0; K < 8; ++K)
-                     {
-                         const double Ang = PI / 8 + K * PI / 4;
-                         const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0);
-                         Flood(FVector(6500, 0, 2750) + Dir * 5200, FVector(6500, 0, 3300) + Dir * 1500, 900000.f, 9000.f, 11.f);
-                     }
-                     for (int32 K = 0; K < 4; ++K)
-                     {
-                         const double Ang = K * PI / 2;
-                         const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0);
-                         Flood(FVector(6500, 0, 3050) + Dir * 5600, FVector(6500, 0, 4150) + Dir * 600, 700000.f, 10000.f, 10.f);
-                     }
-                     Flood(FVector(1200, 0, 60), FVector(6500, 0, 4200), 250000.f, 14000.f, 10.f);
-                 } },
+                 LightDome(); },
             [&](float T, float A)
             {
                 Cam({-2600, -6800, 6800}, {-900, -5300, 5800}, {6500, 0, 3500}, {6500, 0, 3400}, A, 44, 8.f);
@@ -496,6 +655,367 @@ void ACampusGameMode::TickTrailer(float RealDt)
                 PP.AutoExposureBias = TrailerNightEV;
                 // Every window dark but the Dome: the campus grid is down.
                 if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), 0.f);
+            }});
+    }
+
+    // Separate unit for the Room Four cut. Append only on request to preserve the original shot list.
+    if (FParse::Param(FCommandLine::Get(),TEXT("RoomFour")))
+    {
+        Shots.Add({TEXT("Receiver"),3.5f,2.f,
+            [&]{ SetSky(2,1,80); Place({-14200,13500,110},-90); bHeel=true; },
+            [&](float T,float A)
+            {
+                const FVector Dial(-13955,11488,81);
+                Cam(Dial+FVector(-43,83,22),Dial+FVector(-15,66,10),Dial+FVector(6,0,3),Dial,A,40,4.0f);
+            }});
+        Shots.Add({TEXT("RoomFour"),3.8f,1.6f,
+            [&]{ SetSky(2,1,80); Place({-14200,13500,110},-90); },
+            [&](float T,float A)
+            {
+                Cam({-14440,12767,119},{-14180,12530,145},{-14035,11000,158},{-14220,11000,150},A,63,4);
+            }});
+        Shots.Add({TEXT("Trail"),2.4f,1.6f,
+            [&]{ SetSky(2,1,80); Place({-14200,13500,110},-90); },
+            [&](float T,float A)
+            {
+                Cam({-14252,11960,42},{-14154,11830,23},{-14084,11787,-4},{-14033,11650,-4},A,37,2.2f);
+            }});
+        Shots.Add({TEXT("Listen"),2.8f,1.6f,
+            [&]{
+                SetSky(1,0,380); Place({-1800,740,120},0); bHeel=true;
+                auto* Bounce=NewObject<UPointLightComponent>(TrailerCamera);
+                Bounce->SetupAttachment(TrailerCamera->GetRootComponent());
+                Bounce->SetRelativeLocation({-20,105,75});
+                Bounce->SetIntensityUnits(ELightUnits::Candelas);
+                Bounce->SetIntensity(48);
+                Bounce->SetAttenuationRadius(430);
+                Bounce->SetLightColor({1.f,.68f,.41f});
+                Bounce->SetSourceRadius(49.f);
+                Bounce->SetCastShadows(false);
+                Bounce->RegisterComponent();
+                Bounce->ComponentTags.Add("DogBounce");
+                for(auto* D:Dogs) if(IsValid(D))
+                {
+                    PlaceDog(D,D->IsHusky()?FVector(-1610,880,0):FVector(-1550,700,0),0);
+                    D->Confront({-850,900,100});
+                }
+            },
+            [&](float T,float A)
+            {
+                for(auto* D:Dogs) if(IsValid(D)) D->Confront({-850,900.-680*FMath::SmoothStep(.65f,1.35f,T),115});
+                FVector H(-1493,700,56);
+                if (auto* Dog=Shepherd())
+                    if(auto* Body=Dog->FindComponentByClass<UPoseableMeshComponent>())
+                        H=Body->GetBoneLocation(TEXT("Skull"));
+                Cam(H+FVector(95,-132,5),H+FVector(88,-85,-3),H+FVector(7,0,2),H+FVector(5,-4,1),A,33,3.2f);
+            }});
+        Shots.Add({TEXT("Below"),2.9f,1.6f,
+            [&]{
+                SetSky(2,1,80); Place({-14200,-6650,-360},90); bHeel=true;
+                for(int K=0;K<3;++K) Spawn({-14270.+85*K,-4650.+K*140,-360},EZombieKind::Walker);
+            },
+            [&](float T,float A)
+            {
+                Cam({-14385,-6070,-355},{-14310,-5950,-340},{-14200,-4750,-339},{-14200,-4980,-319},A,37,3.2f);
+            }});
+        Shots.Add({TEXT("Knock"),3.5f,1.8f,
+            [&]{
+                SetSky(2,1,80); Place({-14200,12450,100},-90); bHeel=true;
+                if(auto* Z=Spawn({-14200,10550,100},EZombieKind::Walker,EStrain::Brute)) Z->Alert(false);
+            },
+            [&](float T,float A)
+            {
+                Cam({-14155,12110,86},{-14200,11885,101},{-14200,10970,119},{-14200,10970,135},A,27,2.8f);
+            }});
+        Shots.Add({TEXT("Rush"),2.2f,1.5f,
+            [&]{
+                SetSky(2,1,80); Place({-14200,12350,110},-90);
+                if(auto* Z=Spawn({-14200,10820,100},EZombieKind::Runner,EStrain::Hunter)) Z->Alert(false);
+            },
+            [&](float T,float A)
+            {
+                Cam({-14232,11880,79},{-14260,11975,99},{-14200,11350,127},{-14200,11810,131},A,46,4);
+            }});
+    }
+
+    // ---------------------------------------------------------------- the film (-Film)
+    // The narrated cut: night and practical light (torch, flares, burning wrecks, the Dome's floods),
+    // handheld long lenses, fog to carry the beams. Replaces the shot list above; Tools/film.py cuts
+    // these takes to the narration. -FilmEV=x shifts every fixed exposure.
+    if (FParse::Param(FCommandLine::Get(), TEXT("Film")))
+    {
+        Shots.Reset();
+        static float FilmEV = 0.f;
+        FParse::Value(FCommandLine::Get(), TEXT("FilmEV="), FilmEV);
+        const float Night = 610.f, Blue = 418.f, Dawn = -45.f;
+        auto Fog = [&](float Extra) { if (Weather) Weather->FogExtra = Extra; };
+        auto Fixed = [&](float Bias) { Expose(Bias + FilmEV); };
+        auto Deck = [&]()
+        {
+            FHitResult Hit;
+            FCollisionQueryParams Q(SCENE_QUERY_STAT(TrailerDock), false);
+            TrailerDockZ = GetWorld()->LineTraceSingleByChannel(Hit, {-21370, 26400, 400}, {-21370, 26400, -600}, ECC_Visibility, Q)
+                ? float(Hit.ImpactPoint.Z) : -136.f;
+            for (auto* S : DockSupplies) if (IsValid(S)) S->SetActorHiddenInGame(true);
+        };
+        auto FocusOn = [&](AActor* Who, float Fallback)
+        {
+            return Who ? float(FVector::Dist(TrailerCamera->GetActorLocation(), Who->GetActorLocation() + FVector(0, 0, 40))) : Fallback;
+        };
+        auto Cast0 = [&]() -> ACampusZombie* { return TrailerCast.Num() && TrailerCast[0].IsValid() ? TrailerCast[0].Get() : nullptr; };
+
+        // B2, by torchlight: three of them standing in the dark at the end of the beam.
+        Shots.Add({TEXT("Basement"), 4.6f, 1.6f,
+            [&]{ SetSky(1, 0, Night); Place({-14200, -6650, -360}, 90); bHeel = true; Keys(0); Fixed(0.f); Fog(.04f);
+                 LightsOff(FBox(FVector(-14700, -7000, -500), FVector(-13700, -3800, 0)));
+                 Torch(2600.f, {-15, 24, -20}, 19.f);
+                 for (int32 K = 0; K < 3; ++K)
+                     if (ACampusZombie* Z = Spawn({-14290.f + 95.f * K, -4500.f + K * 160.f, -360.f}, EZombieKind::Walker))
+                     { Z->SetActorRotation(FRotator(0, -90, 0)); Z->MakeLurker(); Z->GetCharacterMovement()->DisableMovement(); } },
+            [&](float T, float A)
+            {
+                Cam({-14330, -6150, -350}, {-14300, -5930, -345}, {-14480, -4900, -350}, {-14220, -4800, -342}, A, 38, 2.2f);
+                Hand(T, .55f);
+            }});
+        // Dawn mist over Killian Court: the Great Dome through the bare trees.
+        Shots.Add({TEXT("DawnDome"), 5.6f, 1.5f,
+            [&]{ SetSky(1, 0, Dawn); Place({-7600, 0, 120}, 0); bHeel = true; Keys(.6f); Fog(.022f); },
+            [&](float T, float A){ Cam({-9300, -760, 240}, {-8350, -380, 380}, {4200, 0, 2300}, {4200, 0, 2600}, A, 30, 5.6f); Hand(T, .16f); }});
+        // What's left of it: high over the campus in the mist.
+        Shots.Add({TEXT("Aerial"), 4.2f, 1.5f,
+            [&]{ SetSky(1, 0, Dawn + 5.f); Place({-19000, -11000, 120}, 90); bHeel = true; Fog(.012f); },
+            [&](float T, float A){ Cam({-17500, -12500, 7800}, {-12800, -8200, 6500}, {2500, 0, 900}, {4800, 0, 1700}, A, 46, 11); Hand(T, .07f); }});
+        // Memorial Drive at last light: low down the empty lane through the jam, wrecks burning, the
+        // infected coming on between the cars.
+        Shots.Add({TEXT("Jam"), 5.2f, 2.f,
+            [&]{ SetSky(1, 0, Blue); Place({-16560, -7200, 120}, -90); bHeel = true; Keys(.15f); Expose(-.7f + FilmEV); Fog(.02f);
+                 Keep(SpawnWreck({-16760, -11650, -12}, -78, 2, .3f));
+                 BlazeCluster({-16730, -11520, 30}, 4);
+                 Keep(SpawnWreck({-16380, -12650, -12}, -118, 3));
+                 for (int32 I = 0; I < 5; ++I) Spawn({-16560.f + (I % 3 - 1) * 260.f, -13400.f - I * 380.f, 100.f}, EZombieKind::Walker); },
+            [&](float T, float A){ Cam({-16600, -9150, 48}, {-16590, -9750, 58}, {-16520, -14000, 70}, {-16540, -14000, 80}, A, 32, 2.8f); Hand(T, .3f); Blackout(); }});
+        // A car left with its doors open, sliding past at walking pace.
+        Shots.Add({TEXT("Doors"), 4.2f, 1.5f,
+            [&]{ SetSky(1, 0, Blue); Place({-16560, -6500, 120}, -90); bHeel = true; Keys(.1f); Expose(-1.1f + FilmEV); Fog(.022f);
+                 Keep(SpawnWreck({-16620, -10600, -12}, -92, 3));
+                 Keep(SpawnWreck({-17700, -11300, -12}, -60, 2, .6f));
+                 BlazeCluster({-17680, -11290, 45}, 5);
+                 for (int32 I = 0; I < 3; ++I) Spawn({-17520.f - I * 160.f, -11700.f - I * 420.f, 100.f}, EZombieKind::Walker); },
+            [&](float T, float A)
+            {
+                // Rack from the wreck to the walkers crossing beyond it.
+                const float Focus = FMath::Lerp(390.f, 1150.f, FMath::SmoothStep(.35f, .75f, A));
+                Cam({-16230, -10380, 118}, {-16230, -10760, 122}, {-16900, -10560, 105}, {-16900, -10900, 108}, A, 34, 2.f, Focus);
+                Hand(T, .25f);
+                Blackout();
+            }});
+        // Night: a burnt-out car still burning, the infected moving behind it.
+        Shots.Add({TEXT("Burning"), 3.2f, 2.f,
+            [&]{ SetSky(1, 0, Night); Place({-16560, -6000, 120}, -90); bHeel = true; Keys(0); Fixed(-.2f); Fog(.025f);
+                 Keep(SpawnWreck({-16560, -9800, -12}, -70, 0, .75f));
+                 BlazeCluster({-16515, -9925, 55}, 4);
+                 BlazeCluster({-16590, -9730, 45}, 2);
+                 Spawn({-16900, -11800, 100}, EZombieKind::Walker); Spawn({-16300, -12300, 100}, EZombieKind::Walker); },
+            [&](float T, float A){ Cam({-16300, -8950, 70}, {-16340, -9150, 75}, {-16540, -9900, 90}, {-16540, -9900, 95}, A, 34, 2.4f); Hand(T, .3f); Blackout(); }});
+        // Room Four in the dark: the torch finds a brute in the doorway.
+        Shots.Add({TEXT("Doorway"), 4.6f, 1.8f,
+            [&]{ SetSky(1, 0, Night); RoomLights(false); Place({-14200, 12450, 100}, -90); bHeel = true; Keys(0); Fixed(.3f); Fog(.03f);
+                 Torch(650.f, {-10, 20, -22}, 15.f);
+                 if (ACampusZombie* Z = Spawn({-14200, 10550, 100}, EZombieKind::Walker, EStrain::Brute)) Z->Alert(false); },
+            [&](float T, float A){ Cam({-14155, 12110, 86}, {-14195, 11900, 100}, {-14240, 10970, 125}, {-14200, 10970, 135}, A, 27, 2.8f); Hand(T, .45f); Blackout(); }});
+        // The dogs hear them first: the Shepherd by firelight, ears up, turning to the dark.
+        Shots.Add({TEXT("Listen"), 3.6f, 1.6f,
+            [&]{ SetSky(1, 0, Night); Place({-1800, 740, 120}, 0); bHeel = true; Keys(.05f); Fixed(-1.1f); Fog(.02f);
+                 Blaze({-1180, 430, 0}, .55f);
+                 for (auto* D : Dogs) if (IsValid(D))
+                 {
+                     PlaceDog(D, D->IsHusky() ? FVector(-1610, 880, 0) : FVector(-1550, 700, 0), 0);
+                     D->Confront({-850, 900, 100});
+                 } },
+            [&](float T, float A)
+            {
+                for (auto* D : Dogs) if (IsValid(D)) D->Confront({-850, 900. - 680 * FMath::SmoothStep(.65f, 1.35f, T), 115});
+                FVector H(-1493, 700, 56);
+                if (auto* Dog = Shepherd())
+                    if (auto* Body = Dog->FindComponentByClass<UPoseableMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
+                Cam(H + FVector(95, -132, 5), H + FVector(88, -85, -3), H + FVector(7, 0, 2), H + FVector(5, -4, 1), A, 33, 2.4f);
+                Hand(T, .2f);
+                Blackout();
+            }});
+        // The Husky, low, growling into the dark.
+        Shots.Add({TEXT("Husky"), 2.2f, 1.6f,
+            [&]{ SetSky(1, 0, Night); Place({-1800, 740, 120}, 0); bHeel = true; Keys(.05f); Fixed(-1.1f); Fog(.02f);
+                 Blaze({-1180, 1180, 0}, .55f);
+                 for (auto* D : Dogs) if (IsValid(D))
+                 {
+                     PlaceDog(D, D->IsHusky() ? FVector(-1550, 880, 0) : FVector(-1640, 640, 0), 0);
+                     D->Confront({-700, 1000, 100});
+                 } },
+            [&](float T, float A)
+            {
+                for (auto* D : Dogs) if (IsValid(D)) D->Confront({-700, 1000, 100});
+                FVector H(-1493, 880, 56);
+                for (auto* D : Dogs)
+                    if (IsValid(D) && D->IsHusky())
+                        if (auto* Body = D->FindComponentByClass<UPoseableMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
+                Cam(H + FVector(70, 115, 0), H + FVector(62, 92, -4), H + FVector(6, 0, 0), H + FVector(6, 0, 0), A, 30, 2.f);
+                Hand(T, .25f);
+                Blackout();
+            }});
+        // The river at night: they come up the float out of the dark, backlit by a flare.
+        Shots.Add({TEXT("Dock"), 5.f, 2.5f,
+            [&]{ SetSky(1, 0, Night); Place({-21280, 24000, 60}, 90); bHeel = true; Keys(0); Fixed(.5f); Fog(.03f); Deck();
+                 const float D = TrailerDockZ + 100.f;
+                 PlantFlare({-21420, 27700, TrailerDockZ + 3.f});
+                 Spawn({-21280, 26300, D}, EZombieKind::Crawler);
+                 Spawn({-21330, 26700, D}, EZombieKind::Walker, EStrain::Brute);
+                 Spawn({-21230, 27100, D}, EZombieKind::Walker);
+                 Spawn({-21300, 28250, D}, EZombieKind::Runner); },
+            [&](float T, float A)
+            {
+                const float Z = TrailerDockZ;
+                Cam({-21300, 24950, Z + 40}, {-21310, 25150, Z + 48}, {-21380, 26600, Z + 120}, {-21380, 26450, Z + 115}, A, 34, 2.4f);
+                Hand(T, .3f);
+            }});
+        // A crawler dragging itself along the planks toward the lens.
+        Shots.Add({TEXT("Crawler"), 2.6f, 2.f,
+            [&]{ SetSky(1, 0, Night); Place({-21300, 24500, 60}, 90); bHeel = true; Keys(.05f); Fixed(.5f); Fog(.03f); Deck();
+                 PlantFlare({-21180, 26900, TrailerDockZ + 3.f});
+                 Spawn({-21300, 26050, TrailerDockZ + 100.f}, EZombieKind::Crawler); },
+            [&](float T, float A)
+            {
+                const float Z = TrailerDockZ;
+                Cam({-21330, 25150, Z + 20}, {-21330, 25230, Z + 22}, {-21300, 26000, Z + 30}, {-21300, 25700, Z + 26}, A, 30, 2.f,
+                    FocusOn(Cast0(), 700.f));
+                Hand(T, .35f);
+            }});
+        // Runners out of the dark across the court, a flare burning between them, slowed.
+        Shots.Add({TEXT("Runners"), 2.2f, 2.4f,
+            [&]{ SetSky(1, 0, Night); Place({-7200, 0, 120}, 0); bHeel = true; Keys(.06f); Fixed(-.2f); Fog(.024f);
+                 for (int32 I = 0; I < 5; ++I) Spawn({-300.f + 140.f * (I % 2), -560.f + I * 280.f, 100.f}, EZombieKind::Runner, EStrain::Hunter); },
+            [&](float T, float A)
+            {
+                UGameplayStatics::SetGlobalTimeDilation(GetWorld(), T > .6f && T < 1.7f ? .3f : 1.f);
+                Cam({-3100, -260, 34}, {-3050, -140, 48}, {-1300, 0, 110}, {-1900, 0, 120}, A, 32, 2.4f);
+                Hand(T, .4f);
+                Blackout();
+            }});
+        // First person: the pistol and the flashlight, rounds into the dark.
+        Shots.Add({TEXT("Pistol"), 1.8f, 2.2f,
+            [&]{ SetSky(1, 0, Night); Place({-5200, 0, 120}, 0); Gun(EWeapon::Pistol); Keys(0); Fixed(-.5f); Fog(.022f);
+                 if (Player->Flashlight) Player->Flashlight->SetVisibility(true);
+                 PlantFlare({-3700, 380, 5});
+                 for (int32 I = 0; I < 4; ++I) Spawn({-4250.f + 160.f * I, -330.f + I * 210.f, 100.f}, I % 2 ? EZombieKind::Runner : EZombieKind::Walker); },
+            [&](float T, float A)
+            {
+                Pov();
+                Blackout();
+                UGameplayStatics::SetGlobalTimeDilation(GetWorld(), T > .5f && T < 1.1f ? .28f : 1.f);
+                if (T >= .25f) { AimAt(Nearest(2500), -1); if (FMath::Fmod(T, .4f) < 1.f / Fps) Player->Attack(); }
+            }});
+        // The stand-off: low behind the dogs, the infected coming on backlit by a burning wreck.
+        Shots.Add({TEXT("DogsAttack"), 2.2f, 2.f,
+            [&]{ SetSky(1, 0, Blue); Place({-1450, 930, 120}, 180); bHeel = true; Keys(.35f); Expose(.5f + FilmEV); Fog(.024f);
+                 Keep(SpawnWreck({-4300, 1150, -6}, 25, 2, .5f));
+                 BlazeCluster({-4300, 1150, 40}, 5);
+                 int32 K = 0;
+                 for (auto* D : Dogs) if (IsValid(D)) { PlaceDog(D, K ? FVector(-2175, 1000, 0) : FVector(-2150, 860, 0), 180.f); ++K; }
+                 Spawn({-3100, 800, 100}, EZombieKind::Walker); Spawn({-2950, 1150, 100}, EZombieKind::Walker);
+                 Spawn({-3400, 960, 100}, EZombieKind::Walker, EStrain::Brute); },
+            [&](float T, float A)
+            {
+                if (ACampusZombie* Z = Nearest(6000)) for (auto* D : Dogs) if (IsValid(D)) D->Confront(Z->GetActorLocation());
+                UGameplayStatics::SetGlobalTimeDilation(GetWorld(), T > 1.1f ? .4f : 1.f);
+                const FVector From(-1650, 805, 62), To(-1840, 850, 50);
+                const float E = FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(A, 0.f, 1.f), 2.f);
+                const float Focus = float(FVector::Dist(FMath::Lerp(From, To, E), DogMid() + FVector(0, 0, 45)));
+                Cam(From, To, {-3250, 1000, 108}, {-3150, 1000, 96}, A, 44, 2.8f, Focus);
+                Hand(T, .3f);
+                Blackout();
+            }});
+        // The jam goes up in slow motion and throws them between the scanned wrecks.
+        Shots.Add({TEXT("Blast"), 2.8f, 2.f,
+            [&]{ SetSky(1, 0, Blue); Place({-16300, -6500, 120}, -90); bHeel = true; Keys(.2f); Expose(-1.f + FilmEV); Fog(.02f);
+                 TrailerBlastDrum = SpawnFuelDrum({-16420, -10350, -12}, 0.f);
+                 for (int32 I = 0; I < 7; ++I) Spawn({-16650.f + (I % 4) * 230.f, -10900.f + (I / 4) * 260.f + I * 40.f, 100.f}, EZombieKind::Walker); },
+            [&](float T, float A)
+            {
+                UGameplayStatics::SetGlobalTimeDilation(GetWorld(), T > .3f ? .32f : 1.f);
+                if (T >= .25f && !bTrailerStruck && IsValid(TrailerBlastDrum))
+                {
+                    bTrailerStruck = true;
+                    if (auto* Box = TrailerBlastDrum->FindComponentByClass<UBoxComponent>()) DetonateDrum(Box);
+                }
+                Cam({-15680, -9050, 70}, {-15700, -9200, 82}, {-16420, -10400, 170}, {-16420, -10400, 230}, A, 44, 4.f);
+                Hand(T, .3f);
+            }});
+        // Harvard Bridge in the storm: the carbine against the crowd between the wrecks.
+        Shots.Add({TEXT("Bridge"), 2.3f, 3.f,
+            [&]{ SetSky(2, 1.f, 120.f); Place({-36000, -18200, 900}, 180); Gun(EWeapon::Rifle); Keys(.5f); Fog(.01f);
+                 for (int32 I = 0; I < 7; ++I) Spawn({-36950.f - 120.f * I, -18200.f + (I % 3 - 1) * 330.f, 900.f}, I % 3 ? EZombieKind::Walker : EZombieKind::Runner); },
+            [&](float T, float A)
+            {
+                Pov();
+                if (T < 0) return;
+                UGameplayStatics::SetGlobalTimeDilation(GetWorld(), T > 1.1f && T < 1.8f ? .35f : 1.f);
+                AimAt(Nearest(4000), 50);
+                Player->bTrigger = true;
+                if (Player->Clips[int32(EWeapon::Rifle)] < 3) Player->Clips[int32(EWeapon::Rifle)] = 30;
+            }});
+        // A screamer, face to face in the torch beam.
+        Shots.Add({TEXT("Scream"), .9f, .5f,
+            [&]{ Player->bTrigger = false; SetSky(1, 0, Night); Place({-5600, 0, 120}, 0); Keys(.05f); Fixed(-.4f); Fog(.02f);
+                 Torch(170.f, {-30, 30, -25}, 26.f);
+                 if (ACampusZombie* Z = Spawn({-4700, 0, 100}, EZombieKind::Walker, EStrain::Screamer))
+                 { Z->SetActorRotation(FRotator(0, 180, 0)); Z->MakeLurker(); } },
+            [&](float T, float A)
+            {
+                ACampusZombie* Z = Cast0();
+                if (Z && T > -.45f && !bTrailerStruck) { bTrailerStruck = true; Z->Alert(true); }
+                const FVector H = Z ? Z->HeadLocation() : FVector(-4700, 0, 160);
+                Cam(H + FVector(-115, -45, -12), H + FVector(-95, -35, -8), H, H, A, 30, 2.f);
+                Hand(T, .5f);
+                Blackout();
+            }});
+        // So I'm leaving the light on: from the dark court, the Dome's floods come up one by one.
+        Shots.Add({TEXT("LightsOn"), 5.6f, 1.6f,
+            [&]{ SetSky(1, 0, Night); Place({-7600, 0, 120}, 0); bHeel = true; Keys(0); Fixed(TrailerNightEV - .8f); Fog(.012f);
+                 if (Weather) { Weather->SkyBoost = .3f; Weather->MoonScale = .3f; }
+                 LightDome(); DomePower(0.f); },
+            [&](float T, float A)
+            {
+                DomePower(FMath::Clamp((T - .7f) / 2.8f, 0.f, 1.f), 3.f);
+                Cam({-9300, -760, 240}, {-9000, -620, 1900}, {4200, 0, 2350}, {5800, 0, 3450}, A, 30, 5.6f);
+                Hand(T, .16f);
+                Blackout();
+            }});
+        // The last light: the floodlit Dome in a dead city. The title comes up over it.
+        Shots.Add({TEXT("DomeNight"), 5.6f, 2.f,
+            [&]{ SetSky(1, 0, Night); Place({-7600, 0, 120}, 0); bHeel = true; Keys(0); Fixed(TrailerNightEV - .9f); Fog(0.f);
+                 if (Weather) { Weather->SkyBoost = .3f; Weather->MoonScale = .2f; }
+                 LightDome(); DomePower(1.f); },
+            [&](float T, float A)
+            {
+                DomePower(1.f, 1.6f);
+                Cam({-2600, -6800, 6800}, {-700, -5100, 5700}, {6500, 0, 3500}, {6500, 0, 3400}, A, 44, 8.f);
+                Hand(T, .06f);
+                Blackout();
+            }});
+        // After the title: the torch swings round onto a face right beside the lens.
+        Shots.Add({TEXT("Sting"), 1.6f, .6f,
+            [&]{ SetSky(1, 0, Night); Place({-5600, 0, 120}, 0); Keys(0); Fixed(-.4f); Fog(.025f);
+                 Torch(210.f, {-30, 26, -25}, 22.f);
+                 if (ACampusZombie* Z = Spawn({-4750, 0, 100}, EZombieKind::Walker, EStrain::Screamer))
+                 { Z->SetActorRotation(FRotator(0, 180, 0)); Z->MakeLurker(); } },
+            [&](float T, float A)
+            {
+                ACampusZombie* Z = Cast0();
+                if (Z && T > .45f && !bTrailerStruck) { bTrailerStruck = true; Z->Alert(true); }
+                const FVector H = Z ? Z->HeadLocation() : FVector(-4750, 0, 160);
+                const float Swing = FMath::SmoothStep(.3f, .62f, T);
+                Cam(H + FVector(-125, -50, -12), H + FVector(-108, -42, -9), H + FVector(40, -330, -40), H, Swing, 30, 2.f);
+                Hand(T, .7f);
+                Blackout();
             }});
     }
 
@@ -516,8 +1036,8 @@ void ACampusGameMode::TickTrailer(float RealDt)
         if (TrailerShot == Shots.Num())
         {
             ++TrailerShot;
-            FFileHelper::SaveStringToFile(TrailerCue, *(FPaths::ProjectSavedDir() / (bPartial ? FString::Printf(TEXT("Trailer/shots_partial_%d.txt"), From) : FString(TEXT("Trailer/shots.txt")))));
-            FFileHelper::SaveStringToFile(TrailerEvents, *(FPaths::ProjectSavedDir() / (bPartial ? FString::Printf(TEXT("Trailer/events_partial_%d.txt"), From) : FString(TEXT("Trailer/events.txt")))));
+            FFileHelper::SaveStringToFile(TrailerCue, *(FPaths::ProjectSavedDir() / CueDir / (bPartial ? FString::Printf(TEXT("shots_partial_%d.txt"), From) : FString(TEXT("shots.txt")))));
+            FFileHelper::SaveStringToFile(TrailerEvents, *(FPaths::ProjectSavedDir() / CueDir / (bPartial ? FString::Printf(TEXT("events_partial_%d.txt"), From) : FString(TEXT("events.txt")))));
             UE_LOG(LogTemp, Display, TEXT("Trailer frames complete: %d"), TrailerFrame);
             FPlatformMisc::RequestExit(false);
         }
@@ -527,6 +1047,8 @@ void ACampusGameMode::TickTrailer(float RealDt)
     if (TrailerClock == 0.f)
     {
         // New shot: clear the previous cast, stage this one.
+        for(auto* L:TrailerCamera->GetComponentsByTag(UPointLightComponent::StaticClass(),TEXT("DogBounce")))
+            L->DestroyComponent();
         for (auto& W : TrailerCast) if (W.IsValid()) W->Destroy();
         TrailerCast.Reset();
         for (auto* Z : Zombies) if (IsValid(Z) && !Z->bCorpse) Z->Destroy();
@@ -535,9 +1057,38 @@ void ACampusGameMode::TickTrailer(float RealDt)
         Player->bTrigger = false;
         bTrailerStruck = false;
         Lens->PostProcessSettings.bOverride_AutoExposureMethod = Lens->PostProcessSettings.bOverride_AutoExposureBias = Lens->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = false;
+        for (FPostProcessSettings* PP : {&Lens->PostProcessSettings, &Player->Camera->PostProcessSettings})
+            PP->bOverride_AutoExposureMethod = PP->bOverride_AutoExposureBias = PP->bOverride_AutoExposureApplyPhysicalCameraExposure = false;
+        // Film staging: props, the torch, fog, keys and the dark room go back to normal.
+        for (auto& P : TrailerProps) if (P.IsValid()) P->Destroy();
+        TrailerProps.Reset();
+        for (UActorComponent* C : TrailerCamera->GetComponentsByTag(USpotLightComponent::StaticClass(), TEXT("FilmTorch"))) C->DestroyComponent();
+        Keys(1.f);
+        if (Weather) Weather->FogExtra = 0.f;
+        if (bTrailerRoomDark) RoomLights(true);
+        bTrailerBlackout = false;
+        if (Weather)
+        {
+            if (FilmSkyBoost < 0) FilmSkyBoost = Weather->SkyBoost;
+            Weather->SkyBoost = FilmSkyBoost;
+            Weather->MoonScale = 1.f;
+        }
+        for (auto& L : FilmDarkened) if (L.IsValid()) L->SetVisibility(true);
+        FilmDarkened.Reset();
+        if (FParse::Param(FCommandLine::Get(), TEXT("Film")) && Player->Flashlight) Player->Flashlight->SetVisibility(false);
         for (auto* D : Dogs) if (IsValid(D)) D->StandDown();
         UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.f);
         S.Setup();
+        // The film shows the dogs only in their own shots.
+        if (FParse::Param(FCommandLine::Get(), TEXT("Film")))
+            for (FPostProcessSettings* PP : {&Lens->PostProcessSettings, &Player->Camera->PostProcessSettings})
+            {
+                // Full contrast for the film: no local-exposure compression of the night and the practicals.
+                PP->bOverride_LocalExposureShadowContrastScale = PP->bOverride_LocalExposureHighlightContrastScale = true;
+                PP->LocalExposureShadowContrastScale = PP->LocalExposureHighlightContrastScale = 1.f;
+            }
+        if (FParse::Param(FCommandLine::Get(), TEXT("Film")))
+            ShowDogs(FCString::Strcmp(S.Name, TEXT("Listen")) == 0 || FCString::Strcmp(S.Name, TEXT("Husky")) == 0 || FCString::Strcmp(S.Name, TEXT("DogsAttack")) == 0);
         TrailerShotFirst = TrailerFrame;
         UE_LOG(LogTemp, Display, TEXT("Trailer shot %s from frame %d"), S.Name, TrailerFrame);
     }
@@ -548,7 +1099,7 @@ void ACampusGameMode::TickTrailer(float RealDt)
     S.Tick(T, FMath::Clamp(T / S.Length, 0.f, 1.f));
     if (T >= 0)
     {
-        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Trailer/Frames/f_%05d.png"), TrailerFrame), false, false);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / OutDir / FString::Printf(TEXT("f_%05d.png"), TrailerFrame), false, false);
         TrailerEvents += FString::Printf(TEXT("%llu @frame %d\n"), (unsigned long long)GFrameCounter, TrailerFrame);
         ++TrailerFrame;
         if (TrailerFrame - TrailerShotFirst >= FMath::RoundToInt(S.Length * Fps))

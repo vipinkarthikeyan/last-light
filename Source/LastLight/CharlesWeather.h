@@ -19,6 +19,8 @@ public:
     float Clock = 0;
     float Daylight = 1;   // 0 night .. 1 full day, for lights that should read against the sky
     float SkyBoost = 2.2f;   // skylight multiplier (open shade at sunrise is lit by the blue sky)
+    float FogExtra = 0;      // trailer: extra fog density so beams, flares and floods carry
+    float MoonScale = 1;     // trailer: dims the moon so a practical (the Dome's floods) carries the night
     int32 Preset = 0;
 private:
     float Music=0;

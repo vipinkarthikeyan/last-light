@@ -253,9 +253,7 @@ UBoxComponent* SpawnProp(UWorld* W, UStaticMesh* Mesh, const FTransform& T, bool
 // ------------------------------------------------------------------ lighting
 void Atmosphere(UWorld* W)
 {
-    // Christmas Eve, ~4:35 pm, civil twilight: the sun has just set in the west-south-west. The sky still
-    // glows but nothing on the ground is in direct sun; lamps, windows and string lights carry the court.
-    // Late-fall sunrise, ~7:10 am: the sun is ~6 degrees up in the east-south-east, raking gold light
+    // Late-fall sunrise, raking gold light
     // across the court through the trees and morning mist.
     auto* SunActor = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 3000), FRotator(-14.f, -38.f, 0));
     auto* Sun = CastChecked<UDirectionalLightComponent>(SunActor->GetLightComponent());
@@ -263,7 +261,7 @@ void Atmosphere(UWorld* W)
     Sun->SetAtmosphereSunLight(true);
     Sun->SetIntensity(11.f);
     Sun->SetLightColor(FLinearColor(1.f, .97f, .93f));
-    Sun->SetLightSourceAngle(.55f);
+    Sun->SetLightSourceAngle(1.15f);
     Sun->SetVolumetricScatteringIntensity(1.4f);
 
 
@@ -316,26 +314,28 @@ void Atmosphere(UWorld* W)
     S.bOverride_AutoExposureSpeedUp = true;     S.AutoExposureSpeedUp = 6.f;
     S.bOverride_AutoExposureSpeedDown = true;   S.AutoExposureSpeedDown = 4.f;
     S.bOverride_BloomIntensity = true;          S.BloomIntensity = .45f;
-    S.bOverride_VignetteIntensity = true;       S.VignetteIntensity = .32f;
+    S.bOverride_VignetteIntensity = true;       S.VignetteIntensity = .22f;
     S.bOverride_FilmGrainIntensity = true;      S.FilmGrainIntensity = .06f;
     S.bOverride_ColorSaturation = true;         S.ColorSaturation = FVector4(.97f, .97f, 1.f, .96f);
-    S.bOverride_ColorContrast = true;           S.ColorContrast = FVector4(1.f, 1.f, 1.f, 1.06f);
+    S.bOverride_ColorContrast = true;           S.ColorContrast = FVector4(1.f, 1.f, 1.f, .98f);
+    S.bOverride_LocalExposureShadowContrastScale = true; S.LocalExposureShadowContrastScale = .72f;
+    S.bOverride_LocalExposureHighlightContrastScale = true; S.LocalExposureHighlightContrastScale = .81f;
     S.bOverride_LumenFinalGatherQuality = true; S.LumenFinalGatherQuality = 2.f;
     S.bOverride_LumenReflectionQuality = true;  S.LumenReflectionQuality = 2.f;
     S.bOverride_LumenSceneDetail = true;        S.LumenSceneDetail = 2.f;
     S.bOverride_LumenSceneLightingQuality = true; S.LumenSceneLightingQuality = 2.f;
 }
 
-// ------------------------------------------------------------------ snow terrain
+// ------------------------------------------------------------------ court terrain
 void Ground(UWorld* W)
 {
     const double X0 = -13150, X1 = 2960, Y0 = -5600, Y1 = 5600, Step = 50;
     const int32 NX = int32((X1 - X0) / Step) + 1, NY = int32((Y1 - Y0) / Step) + 1;
     auto Noise = [](double X, double Y) { return (double)FMath::PerlinNoise2D(FVector2D(X, Y)); };
     TArray<double> H;
-    TArray<float> Snow;
+    TArray<FLinearColor> Cover;
     H.SetNumUninitialized(NX * NY);
-    Snow.SetNumUninitialized(NX * NY);
+    Cover.SetNumUninitialized(NX * NY);
     for (int32 IX = 0; IX < NX; ++IX)
         for (int32 IY = 0; IY < NY; ++IY)
         {
@@ -345,11 +345,11 @@ void Ground(UWorld* W)
             double Path = 0, Bank = 0;
             for (int32 Side : {-1, 1})
             {
-                // Plowed walks along both tree allees, with the plowed snow heaped at the edges.
+                // Edges of the worn walks between the trees.
                 const double Edge = 160 + 22 * Noise(X / 260, Side * 3.1);
                 const double D = FMath::Abs(Y - Side * 1680.0);
                 Path = FMath::Max(Path, 1 - FMath::SmoothStep(Edge - 10, Edge + 14, D));
-                Bank += 14 * FMath::Exp(-FMath::Square((D - Edge - 50) / 42)) * (.7 + .3 * Noise(X / 400, Side));
+                Bank += 3 * FMath::Exp(-FMath::Square((D - Edge - 50) / 42)) * (.7 + .3 * Noise(X / 400, Side));
             }
             Path = FMath::Max(Path, FMath::SmoothStep(1380.0, 1460.0, X + 30 * Noise(Y / 300, 1.7)));   // forecourt
             Path = FMath::Max(Path, 1 - FMath::SmoothStep(-12720.0, -12640.0, X));                     // south walk
@@ -358,13 +358,16 @@ void Ground(UWorld* W)
             if (X > -4700 && X < 1400)
             {
                 const double TY = 130 * FMath::Sin(X / 1650) + 45 * FMath::Sin(X / 530);
-                Trail = (1 - FMath::SmoothStep(22.0, 62.0, FMath::Abs(Y - TY))) * FMath::SmoothStep(-4700.0, -4350.0, X)
+                Trail = (1 - FMath::SmoothStep(53.0, 157.0, FMath::Abs(Y - TY))) * FMath::SmoothStep(-4700.0, -4350.0, X)
                     * (.75 + .25 * Noise(X / 45, Y / 45));
             }
             const double Paved = -11.5 + .4 * Noise(X / 120, Y / 120);
             double Z = FMath::Lerp(Lawn + Bank, Paved, Path) - 6 * Trail * (1 - Path);
             H[IX * NY + IY] = Z;
-            Snow[IX * NY + IY] = float(FMath::Lerp(1 - Path, .5, Trail * (1 - Path)));
+            const double Drift = .28 + .5*Noise(X/715,Y/640) + .22*Noise(X/183,Y/158)
+                + .31*FMath::Exp(-FMath::Square((FMath::Abs(Y)-1730)/610));
+            Cover[IX * NY + IY] = FLinearColor(1-Path, FMath::Max(Trail,.2+.33*Noise(X/413,Y/344)),
+                                                FMath::Clamp(Drift,0.,1.),1);
         }
     FMeshData M;
     M.V.Reserve(NX * NY);
@@ -375,7 +378,7 @@ void Ground(UWorld* W)
             const FVector Nn = FVector((At(IX - 1, IY) - At(IX + 1, IY)) / (2 * Step),
                                        (At(IX, IY - 1) - At(IX, IY + 1)) / (2 * Step), 1).GetSafeNormal();
             M.Vert(FVector(X0 + IX * Step, Y0 + IY * Step, H[IX * NY + IY]), Nn,
-                   FLinearColor(Snow[IX * NY + IY], 0, 0, 1));
+                   Cover[IX * NY + IY]);
         }
     for (int32 IX = 0; IX + 1 < NX; ++IX)
         for (int32 IY = 0; IY + 1 < NY; ++IY)
@@ -383,7 +386,11 @@ void Ground(UWorld* W)
             const int32 A = IX * NY + IY;
             M.Quad(A, A + NY, A + NY + 1, A + 1);
         }
-    Emit(NewActor(W), M, Mat(TEXT("MI_Ground")), true);
+    AActor* Court=NewActor(W);
+    Court->Tags.Add("WeatherSurface");
+    auto* Surface=Emit(Court, M, Mat(TEXT("M_CourtGround")), true);
+    Surface->ComponentTags.Add("WetRoad");
+    Surface->SetTextureForceResidentFlag(true);
 }
 
 // ------------------------------------------------------------------ trees
@@ -662,6 +669,7 @@ UInstancedStaticMeshComponent* Scatter(UWorld* W, UStaticMesh* Mesh, const TArra
     I->SetStaticMesh(Mesh);
     I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     I->SetCastShadow(bShadows);
+    if (!bShadows) I->SetVisibleInRayTracing(false);
     I->SetCullDistances(int32(CullFar * .8f), int32(CullFar));
     I->RegisterComponent();
     I->AddInstances(Instances, false, true);
@@ -793,33 +801,34 @@ void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
     Place(W, Drum, FVector(-1450, 230, -10), FRotator(0, 30, 90), true);
     Place(W, Drum, FVector(-3900, -180, -10), FRotator(0, 140, 90), true);
 
-    // --- The evacuation queue: belongings dropped along the court's axis toward the checkpoint lane,
-    // densest by the barriers and thinning back down the lawn; a few bags blown against the wings.
-    for (int32 K = 0; K < 30; ++K)
+    // Most abandoned packs have been blown up against benches and the checkpoint.
+    const FVector Caches[] = {{1240,-830,-10},{920,571,-10},{-2730,1800,-10},{-6240,-2010,-10},{-3600,-1220,-10}};
+    for (const FVector& P : Caches)
     {
-        const float T = FMath::Pow(R.FRand(), 1.8f);
-        const FVector P(1250 - T * 5600, R.FRandRange(-200.f, 200.f) + 70 * FMath::Sin(T * 7.f), -10);
-        const int32 Pile = R.RandRange(1, 3);
-        for (int32 J = 0; J < Pile; ++J)
-            Place(W, (K + J) % 3 == 0 ? Box : Bag, P + FVector(R.FRandRange(-45.f, 45.f), R.FRandRange(-45.f, 45.f), 0),
-                  FRotator(0, R.FRandRange(0.f, 360.f), 0), false, R.FRandRange(.85f, 1.1f));
+        Place(W,Box,P,FRotator(0,R.FRandRange(0,360),0),false,.85f);
+        Place(W,Bag,P+FVector(45,-34,0),FRotator(0,R.FRandRange(0,360),R.FRandRange(10,60)),false,.76f);
     }
-    for (int32 K = 0; K < 7; ++K)
-    {
-        const int32 Side = K % 2 ? 1 : -1;
-        Place(W, Bag, FVector(R.FRandRange(-9000.f, 600.f), Side * (2010.f + R.FRandRange(0.f, 40.f)), -10),
-              FRotator(0, R.FRandRange(0.f, 360.f), 0), false, R.FRandRange(.8f, 1.f));
-    }
+    Place(W,Prop(TEXT("vintage_suitcase")),{-2420,273,-11},FRotator(0,-33,90),false);
+    Place(W,Planks,{1260,-950,-11},FRotator(0,23,0),false);
+    Place(W,Rubble,{1170,1108,-11},FRotator(0,-42,0),false);
+    Place(W,Bricks,{1003,1074,-11},FRotator(0,35,0),false);
 
     // --- Overgrowth and leaf fall: instanced, culled with distance.
     TArray<FTransform> Grass, Weeds, Leaves;
-    for (int32 K = 0; K < 2600; ++K)
+    for (int32 K = 0; K < 14200; ++K)
     {
-        const FVector P(R.FRandRange(-12600.f, 1350.f), R.FRandRange(-2080.f, 2080.f), -10);
-        const FTransform T(FRotator(0, R.FRandRange(0.f, 360.f), 0), P, FVector(R.FRandRange(.7f, 1.4f)));
-        if (!OnPath(P)) Grass.Add(T);
-        if (K < 1800) Leaves.Add(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), P + FVector(R.FRandRange(-90.f, 90.f), 0, 0),
-                                            FVector(R.FRandRange(.8f, 1.6f))));
+        const FVector P(R.FRandRange(-12600.f, 1350.f), R.FRandRange(-5300.f, 5300.f), -10);
+        const float Density = FMath::PerlinNoise2D(FVector2D(P.X,P.Y)/530.)+.49f;
+        const bool Worn = P.X>-4700 && FMath::Abs(P.Y-130*FMath::Sin(P.X/1650)-45*FMath::Sin(P.X/530))<131;
+        if (!OnPath(P) && !Worn && R.FRand()<Density)
+        {
+            const float Scale=R.FRandRange(.58f,1.37f);
+            for(int J=0; J<3; ++J)
+                Grass.Emplace(FRotator(0,R.FRandRange(0,360),0),P+FVector(R.FRandRange(-62,62),R.FRandRange(-62,62),0),
+                              FVector(Scale,Scale,Scale*R.FRandRange(.55f,1.25f)));
+        }
+        if(K<2400 || (K<5400 && OnPath(P)))
+            Leaves.Emplace(FRotator(0,R.FRandRange(0,360),0),P,FVector(R.FRandRange(.65f,1.1f)));
     }
     for (int32 K = 0; K < 900; ++K)
     {
@@ -1024,10 +1033,10 @@ void River(UWorld* W)
     const double SpanLen = Length / Spans;
     AActor* Bridge = NewActor(W, BridgeStart + FVector(0, 0, 0));
     Bridge->GetRootComponent()->SetWorldRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(BridgeDir.Y, BridgeDir.X)), 0));
-    FMeshData Deck, Steel, Piers, Rail;
+    FMeshData Deck, Walks, Steel, Piers, Rail;
     Deck.Box(FVector(Length / 2, 0, 415), FVector(Length / 2, 760, 22), Slush);
     for (int32 S : {-1, 1})
-        Deck.Box(FVector(Length / 2, S * 920, 430), FVector(Length / 2, 160, 26), Snowy);
+        Walks.Box(FVector(Length / 2, S * 920, 430), FVector(Length / 2, 160, 26), Snowy);
     auto Arch = [&](FMeshData& M, double X0, double X1, double Y, double Thick, double Top, double Low, double High)
     {
         constexpr int32 Seg = 10;
@@ -1075,6 +1084,15 @@ void River(UWorld* W)
         for (int32 S : {-1, 1})
         {
             // Lamp standard at every span joint, both sidewalks.
+            Rail.Tube({X0+40,S*1050.,456},{X0+40,S*1050.,511},19,13,16,true);
+            Rail.Tube({X0+40,S*1050.,511},{X0+40,S*1050.,529},13,7,16,true);
+            Rail.Tube({X0+40,S*1050.,931},{X0+40,S*1050.,957},8,23,16,true);
+            Rail.Tube({X0+40,S*1050.,1013},{X0+40,S*1050.,1026},23,6,16,true);
+            for (double Offset : {3.,14.,51.,74.,482.})
+                Rail.Tube({X0+40,S*1050.,456+Offset},{X0+40,S*1050.,459+Offset},Offset>60?10:19,Offset>60?10:19,16,true);
+            for(int J=0;J<12;++J)
+                Rail.Box({X0+SpanLen*J/12,S*920.,456.15},{.9,160,.25});
+            if(K>0) Steel.Box({X0,S*380.,437.25},{6,380,.4});
             Rail.Tube(FVector(X0 + 40, S * 1050, 455), FVector(X0 + 40, S * 1050, 960), 7, 5, 8, false);
             LampGlobes->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X0 + 40, S * 1050, 985), FVector(.7f)));
         }
@@ -1096,8 +1114,9 @@ void River(UWorld* W)
             const double Y=Lane*920., Width=Lane?160:760, Top=Lane?456:437;
             FVector Nn(End*Top,0,Run);
             Nn.Normalize();
-            Deck.Quad(Deck.Vert({X,Y-Width,Top},Nn),Deck.Vert({X,Y+Width,Top},Nn),
-                Deck.Vert({X+Run*End,Y+Width,-4},Nn),Deck.Vert({X+Run*End,Y-Width,-4},Nn));
+            auto& Surface=Lane ? Walks : Deck;
+            Surface.Quad(Surface.Vert({X,Y-Width,Top},Nn,Slush),Surface.Vert({X,Y+Width,Top},Nn,Slush),
+                Surface.Vert({X+Run*End,Y+Width,-4},Nn,Slush),Surface.Vert({X+Run*End,Y-Width,-4},Nn,Slush));
             if (Lane)
             {
                 const double Edge=Lane*1078.;
@@ -1114,7 +1133,8 @@ void River(UWorld* W)
     for (double X=200;X<Length;X+=660)
         for (int S : {-1,1}) Lines.Box({X,S*380.,438},{148,6,.5});
     for (int S : {-1,1}) Lines.Box({Length*.5,S*12.,438},{Length*.5,5,.5});
-    Emit(Bridge,Lines,Paint(Bridge,{.68f,.62f,.49f},0,.44f),false);
+    Emit(Bridge,Lines,Paint(Bridge,{.44f,.4f,.34f},0,.68f),false);
+    Emit(Bridge,Walks,Mat(TEXT("MI_Ground")),true);
     Emit(Bridge,Deck,Mat(TEXT("M_WetRoad")),true)->ComponentTags.Add("WetRoad");
     Bridge->Tags.Add("WeatherSurface");
     Emit(Bridge, Steel, Paint(Bridge, FLinearColor(.07f, .085f, .1f), .55f, .48f), false);

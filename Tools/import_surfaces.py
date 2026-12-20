@@ -12,7 +12,9 @@ for family in ("Stone", "Snow"):
     projection.set_editor_property("v_tiling", 42 if family == "Snow" else 6)
     for idx,(channel,prop) in enumerate([("diff",u.MaterialProperty.MP_BASE_COLOR),("rough",u.MaterialProperty.MP_ROUGHNESS),("nor_dx",u.MaterialProperty.MP_NORMAL)]):
         task = u.AssetImportTask()
-        task.filename = str(Path("D:/project_19/SourceAssets/Surfaces")/family/(family+"_"+channel+".jpg"))
+import unreal
+PROJECT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))  # the project folder
+        task.filename = str((PROJECT / "SourceAssets/Surfaces")/family/(family+"_"+channel+".jpg"))
         task.destination_path = dest
         task.automated = task.save = True
         tools.import_asset_tasks([task])

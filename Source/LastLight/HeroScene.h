@@ -54,6 +54,7 @@ namespace Hero
     AActor* Place(UWorld* World, UStaticMesh* Mesh, const FVector& Base, const FRotator& Rotation, bool bCollide, float Scale = 1.f);
     void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size);
     void Stations(UWorld* W);
+    void Classroom(UWorld* W);
     void Waterfront(UWorld* World);
     void River(UWorld* World);      // Memorial Drive, the Charles and the Harvard Bridge
     void Skyline(UWorld* World);

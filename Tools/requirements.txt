@@ -1,0 +1,10 @@
+# Content tools (Python 3.10+). The game itself needs none of these.
+numpy
+scipy
+pillow
+opencv-python
+imageio-ffmpeg
+# Optional
+# kokoro-onnx==0.6.1     narration v1 (Tools/narrator.py; also needs the Kokoro model files, see README)
+# torch                   narration v2 (Tools/narrator_models.py installs Chatterbox into Saved/TTSTools)
+# bpy==5.3.1             wreck scan prep (Tools/wreck_prep.py; Python 3.13, e.g. the engine's bundled Python)

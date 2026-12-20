@@ -340,6 +340,13 @@ public:
     void PlaceFuelDrums();
     void PlaceFlares();
     void PlaceWrecks();   // abandoned and burnt-out traffic (Wrecks.cpp)
+    // Grounding.cpp: drop floating Megascans/Poly Haven/wreck props onto the surface beneath (once, after the
+    // world is built); -AuditGrounding logs before/after to Saved/Logs/Grounding.txt and exits.
+    int32 SettleProps(bool bApply, TArray<FString>& Report, const TCHAR* Label);
+    void TickGrounding();
+    bool bPropsSettled = false;
+    // One photoscanned wreck (0 Coupe, 1 Crushed, 2 Shell, 3 Saloon), Char 0..1 blackens it; for staged shots.
+    AActor* SpawnWreck(const FVector& At, float Yaw, int32 Model, float Char = 0.f);
     UPROPERTY() TArray<AActor*> FuelDrums;
     void Sound(FName Name, const FVector& At, float Gain = 1, float Pitch = 1);
     // Trailer renders log every sound with its engine frame, so the mix can place real recordings on the exact frame.
@@ -439,7 +446,11 @@ private:
     void StageEvent(uint8 Event, const FVector& P);
     void VerifyCinematics(float RealDt);
     UPROPERTY() TMap<FName, class USoundWave*> Effects;
+    UPROPERTY() TArray<USoundWave*> Takes;
+    struct FTakeRange { int32 Start, Count, Next; };
+    TMap<FName, FTakeRange> TakeRanges;
     UPROPERTY() class USoundAttenuation* Falloff;
+    UPROPERTY() USoundAttenuation* BlastFalloff;
     void BuildCampus();
     void StartWave();
     bool CanSpawnInfected() const;
@@ -467,6 +478,9 @@ private:
     bool bTrailerStruck = false;
     FString TrailerEvents;
     UPROPERTY() AActor* TrailerBlastDrum = nullptr;
+    TArray<TWeakObjectPtr<AActor>> TrailerProps;     // staged for one shot of the -Film cut
+    bool bTrailerRoomDark = false;
+    bool bTrailerBlackout = false;                   // film night shots: every window in campus and city dark
     bool bTrailerDomeLit = false;
     float TrailerDockZ = -120.f;
     FString TrailerCue;

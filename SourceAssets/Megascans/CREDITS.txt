@@ -1,6 +1,5 @@
 Quixel Megascans assets downloaded from Fab (https://www.fab.com/sellers/Quixel%20Megascans), "high" quality tier.
-Price: free. Licence: Fab Standard License (accepted by the project owner on their Epic account, 2026-12-19).
-Downloaded 2026-12-19 through the owner's signed-in browser at their request.
+Price: free. Licence: Fab Standard License. Downloaded 2026-12-19.
 
 Surfaces (glTF, 4K textures: base colour, ORM, normal, height)
   forest_floor_sfjmafua            Forest Floor               https://www.fab.com/listings/dae56d09-862c-4f77-9e72-a41281c49633

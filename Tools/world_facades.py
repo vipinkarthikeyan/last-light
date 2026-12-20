@@ -5,7 +5,9 @@ import importlib.util
 from pathlib import Path
 import unreal as u
 
-spec = importlib.util.spec_from_file_location("hero", Path("D:/project_19/Tools/hero_lib.py"))
+import unreal
+PROJECT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))  # the project folder
+spec = importlib.util.spec_from_file_location("hero", (PROJECT / "Tools/hero_lib.py"))
 hero = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hero)
 lib = u.MaterialEditingLibrary

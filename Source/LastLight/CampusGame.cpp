@@ -1,5 +1,6 @@
 #include "CampusGame.h"
 #include "FieldDog.h"
+#include "FieldAudio.h"
 #include "InfectedAnim.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/PhysicalAnimationComponent.h"
@@ -425,6 +426,11 @@ void AStudentCharacter::Tick(float Dt)
     {
         const bool Touring=Rules->Run==ERun::Explore;
         const bool Running=bSprint && !bWinded && !bAiming && Held<=0;
+        const float Speed = GetVelocity().Size2D();
+        const float Phase = FMath::Fmod(BobTime, float(PI));
+        if (!bSwimming && GetCharacterMovement()->IsMovingOnGround() && Speed > 90 &&
+            Phase + Dt * (2.f + FMath::Min(Speed / 470.f, 1.5f) * 7.f) >= PI)
+            Rules->Sound(TEXT("Step"), GetActorLocation(), Running ? .24f : .16f, Running ? 1.08f : .92f);
         Energy=Touring ? 100.f : FMath::Clamp(Energy+Dt*(Running && GetVelocity().Size2D()>200 ? -9.f : 16.f),0.f,100.f);
         if (Energy<=0) bWinded=true;
         if (Energy>=32) bWinded=false;
@@ -1441,17 +1447,27 @@ ACampusGameMode::ACampusGameMode()
 
 void ACampusGameMode::StartPlay()
 {
-    for (const TCHAR* Name : {TEXT("Step"), TEXT("Cry"), TEXT("Rasp"), TEXT("Impact"), TEXT("Snap"),
-                              TEXT("Pistol"), TEXT("Carbine"), TEXT("Swing"), TEXT("Flare"), TEXT("Supply"),
-                              TEXT("Splash"), TEXT("Stroke"), TEXT("DogBark"), TEXT("DogGrowl"), TEXT("DogPant")})
+    for (const TCHAR* Name : {TEXT("Step"), TEXT("Supply"), TEXT("Flare"), TEXT("Splash"), TEXT("DogPant")})
+        Effects.Add(Name, FieldAudio::Load(Name, true));
+    for (const TCHAR* Name : {TEXT("Cry"), TEXT("Rasp"), TEXT("Impact"), TEXT("Snap"), TEXT("Pistol"),
+                              TEXT("Carbine"), TEXT("Swing"), TEXT("Stroke"), TEXT("DogBark"), TEXT("DogGrowl")})
     {
-        const FString Path = FString::Printf(TEXT("/Game/Audio/Court/%s.%s"), Name, Name);
-        Effects.Add(Name, LoadObject<USoundWave>(nullptr, *Path));
+        const int32 Start = Takes.Num();
+        for (int32 I = 0; I < 4; ++I)
+            if (auto* Clip = FieldAudio::Load(FString::Printf(TEXT("%s%d"), Name, I))) Takes.Add(Clip);
+        Effects.Add(Name, Takes.Num() > Start ? Takes[Start] : FieldAudio::Load(Name, true));
+        if (Takes.Num() > Start) TakeRanges.Add(Name, FTakeRange{Start, Takes.Num() - Start, 0});
     }
+    Effects.Add(TEXT("Explosion"), FieldAudio::Load(TEXT("Explosion")));
+    UE_LOG(LogTemp, Display, TEXT("Gameplay audio loaded %d alternate takes across %d events, dedicated blast %d"),
+        Takes.Num(), TakeRanges.Num(), Effects.FindRef(TEXT("Explosion")) != nullptr);
     Falloff = NewObject<USoundAttenuation>(this);
     Falloff->Attenuation.bSpatialize = true;
     Falloff->Attenuation.AttenuationShapeExtents = FVector(140);
     Falloff->Attenuation.FalloffDistance = 2350;
+    BlastFalloff = NewObject<USoundAttenuation>(this);
+    BlastFalloff->Attenuation = Falloff->Attenuation;
+    BlastFalloff->Attenuation.FalloffDistance = 8500;
     Rand.Initialize(1225);
     bCapture = FParse::Value(FCommandLine::Get(), TEXT("HeroShot="), ShotPath);
     if ((bCapture && !FParse::Param(FCommandLine::Get(),TEXT("StoryHUD"))) || FParse::Param(FCommandLine::Get(),TEXT("Waves")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyInfected"))
@@ -1467,8 +1483,16 @@ void ACampusGameMode::StartPlay()
 void ACampusGameMode::Sound(FName Name, const FVector& At, float Gain, float Pitch)
 {
     TrailerEvent(Name, At, Gain, Pitch);
-    if (auto* Sample = Effects.FindRef(Name))
-        UGameplayStatics::PlaySoundAtLocation(this, Sample, At, Gain, Pitch, 0, Falloff);
+    USoundWave* Sample = Effects.FindRef(Name);
+    if (FTakeRange* Range = TakeRanges.Find(Name))
+    {
+        Sample = Takes[Range->Start + Range->Next];
+        Range->Next = (Range->Next + 1) % Range->Count;
+    }
+    const bool bBlast = Name == TEXT("Explosion");
+    if (bBlast && !Sample) { Sample = Effects.FindRef(TEXT("Impact")); Pitch = .32f; }
+    if (Sample)
+        UGameplayStatics::PlaySoundAtLocation(this, Sample, At, Gain, Pitch, 0, bBlast ? BlastFalloff : Falloff);
 }
 
 void ACampusGameMode::TrailerEvent(FName Name, const FVector& At, float Gain, float Pitch)
@@ -1786,6 +1810,9 @@ void ACampusGameMode::BuildCampus()
     int32 WindowCount = 0;
     struct FSill { FVector At, Out; };
     TArray<FSill> Sills;
+    Hero::FMeshData Bands, Shades, Drains;
+    FRandomStream ShadeRand(511);
+    TSet<FIntVector> Trimmed;
     for (const FWall& Wall : Walls)
     {
         const FVector Out = FVector(Wall.Normal.X, Wall.Normal.Y, 0).GetSafeNormal();
@@ -1804,6 +1831,41 @@ void ACampusGameMode::BuildCampus()
             ZMin = FMath::Min(ZMin, P.Z); ZMax = FMath::Max(ZMax, P.Z);
         }
         const double Plane = FVector::DotProduct(Wall.A, Out);
+        // Survey rectangles are split diagonally. Allow a reveal to cross the diagonal only
+        // when the second triangle covers the missing corners of this same wall.
+        const bool Wing = !bFront && ZMin<90 && ZMax>1800 && UMax-UMin>760 && FMath::Abs(Mid.Y)<7200 &&
+            Mid.X<4100 && FMath::Abs(Wall.Normal.Z)<.005;
+        auto Oriented = [&](Hero::FMeshData& Mesh, const FVector& Center, FVector Half)
+        {
+            const int32 First=Mesh.V.Num();
+            Mesh.Box({},Half);
+            const FQuat Q=Out.Rotation().Quaternion();
+            for(int32 J=First;J<Mesh.V.Num();++J)
+            {
+                Mesh.V[J]=Center+Q.RotateVector(Mesh.V[J]);
+                Mesh.N[J]=Q.RotateVector(Mesh.N[J]);
+            }
+        };
+        const FVector Base = Along*((UMin+UMax)*.5)+Out*Plane;
+        const FIntVector Key(FMath::RoundToInt(Base.X/5),FMath::RoundToInt(Base.Y/5),FMath::RoundToInt((UMax-UMin)/5));
+        if (Wing && !Trimmed.Contains(Key))
+        {
+            Trimmed.Add(Key);
+            const double Span=(UMax-UMin)*.5;
+            auto Band = [&](double Z,double Depth,double Height)
+            {
+                Oriented(Bands,Base+Out*(Depth-2)+FVector(0,0,Z),{Depth,Span,Height});
+            };
+            Band(28,13,42); Band(78,18,8); Band(416,10,9); Band(436,15,5);
+            Band(ZMax-93,12,19); Band(ZMax-67,21,8); Band(ZMax-49,28,11); Band(ZMax-19,18,19);
+            for(double U=FMath::CeilToDouble((UMin+50)/340)*340;U<UMax-40;U+=2040)
+            {
+                const FVector Pipe=Along*U+Out*(Plane+38);
+                Drains.Tube(Pipe,Pipe+FVector(0,0,ZMax-105),6,6,10,true);
+                for(double Z=115;Z<ZMax-112;Z+=405)
+                    Oriented(Drains,Pipe-Out*13+FVector(0,0,Z),{21,8,3});
+            }
+        }
         for (double U = FMath::CeilToDouble(UMin / 340) * 340 + 170; U < UMax - 120; U += 340)
             for (double Z = 230; Z < ZMax - 180; Z += 430)
             {
@@ -1820,7 +1882,19 @@ void ACampusGameMode::BuildCampus()
                     return Bv >= 0 && Cv >= 0 && Bv + Cv <= 1;
                 };
                 const FVector Wd = Along * 95, Ht = FVector(0, 0, 140);
-                if (!Inside(Ctr) || !Inside(Ctr - Wd - Ht) || !Inside(Ctr + Wd + Ht) || !Inside(Ctr - Wd + Ht) || !Inside(Ctr + Wd - Ht))
+                auto Covered = [&](const FVector& P)
+                {
+                    if(Inside(P)) return true;
+                    if(!Wing) return false;
+                    for (const auto& Neighbor:Walls)
+                    {
+                        if ((Neighbor.Normal | Out)<.99999 || FMath::Abs((Neighbor.A-P)|Out)>1.5) continue;
+                        const FVector Bary=FMath::ComputeBaryCentric2D(P,Neighbor.A,Neighbor.B,Neighbor.C);
+                        if(Bary.GetMin()>=-.0001) return true;
+                    }
+                    return false;
+                };
+                if (!Inside(Ctr) || !Covered(Ctr - Wd - Ht) || !Covered(Ctr + Wd + Ht) || !Covered(Ctr - Wd + Ht) || !Covered(Ctr + Wd - Ht))
                     continue;
                 if (bFront && FMath::Abs(Ctr.Y) < 920 && Ctr.Z < 1750) continue;   // Lobby 10 glazing goes here
                 ++WindowCount;
@@ -1846,6 +1920,12 @@ void ACampusGameMode::BuildCampus()
                 const FLinearColor Light(bLobby ? 1.f : bLit ? WinRand.FRandRange(.45f, 1.f) : WinRand.FRandRange(0.f, .04f),
                                          !bLobby && WinRand.FRand() < .25f ? .6f : 0.f, 0, 1);
                 Hero::FMeshData& Pane = bLobby ? Lobby : Glass;
+                if(Wing && !bLit && !bBoarded && ShadeRand.FRand()<.42f)
+                {
+                    const double Drop=ShadeRand.FRandRange(25,182);
+                    Oriented(Shades,Ctr+Out*5.55+FVector(0,0,114-Drop*.5),{.45,67,Drop*.5});
+                    Oriented(Sash,Ctr+Out*6+FVector(0,0,114-Drop),{1,68,1.4});
+                }
                 Box(Pane, Ctr + Out * 4, 72, 1, 117);
                 for (int32 K = Pane.C.Num() - 24; K < Pane.C.Num(); ++K) Pane.C[K] = Light;
                 for (int32 S : {-1, 1})
@@ -1997,6 +2077,9 @@ void ACampusGameMode::BuildCampus()
         }
     }
     Hero::Emit(Architecture, Trim, Hero::Mat(TEXT("MI_DressedStone")), false);
+    Hero::Emit(Architecture, Bands, Hero::Mat(TEXT("MI_DressedStone")), false);
+    Hero::Emit(Architecture, Drains, Hero::Paint(Architecture,{.085f,.094f,.083f},.52f,.55f),false);
+    Hero::Emit(Architecture, Shades, Hero::Paint(Architecture,{.135f,.13f,.112f},0,.7f),false);
     // Six weeks without cleaning: hazy, dusty panes that still catch the sky.
     auto Dusty = [](UMaterialInstanceDynamic* M)
     {
@@ -2798,6 +2881,7 @@ void ACampusGameMode::Tick(float Dt)
 {
     Super::Tick(Dt);
     Elapsed += Dt;
+    TickGrounding();
     if (!InCinematic())
     {
         PlayTime += Dt;
@@ -2840,8 +2924,10 @@ void ACampusGameMode::Tick(float Dt)
         LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Night * FMath::SmoothStep(.35f, .9f, Dark));
         for (auto* L : LobbyLights) if (L) L->SetIntensity(420.f * Night / .55f * FMath::SmoothStep(.5f, .95f, Dark));
     }
-    if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.35f, 2.5f, Dark));
-    if (FMath::Abs(Dark - CityDark) > .02f) { CityDark = Dark; Hero::SetCityLights(Dark); }
+    // The film's night shots black out every window (the grid is down); the Dome is the only light.
+    const float Windows = bTrailerBlackout ? 0.f : Dark;
+    if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), bTrailerBlackout ? 0.f : FMath::Lerp(.35f, 2.5f, Dark));
+    if (FMath::Abs(Windows - CityDark) > .02f) { CityDark = Windows; Hero::SetCityLights(Windows); }
     if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCourtPhysics")) && IsValid(Luggage))
     {
         if (PhysicsCheckPhase == 0 && Elapsed > 2)

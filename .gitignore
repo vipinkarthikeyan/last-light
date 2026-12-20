@@ -17,6 +17,7 @@ SourceAssets/Zombies/*.zip
 
 # Sonniss GDC bundles: licensed for use, not for redistribution. Keep raw sounds out of git.
 SourceAssets/Sonniss/
+Content/Audio/Field/
 
 # MetaHuman assets: licensed for Unreal Engine projects, not for redistribution in a public repo.
 Content/MetaHumans/
@@ -24,3 +25,16 @@ Content/MetaHumans/
 __pycache__/
 # Rendered trailer video (hundreds of MB; GitHub limit is 100 MB). Stills are committed.
 Docs/Trailer/*.mp4
+*.pyc
+*.log
+.vscode/
+.claude/
+
+# Generated trailer audio and captions (rebuilt by Tools/film.py, Tools/room_four.py).
+Docs/Trailer/*.wav
+Docs/Trailer/*.srt
+
+# Local notes shared between coding assistants on this machine (local paths, session logs).
+AGENTS.md
+CLAUDE.md
+SHARED_HANDOFF.md

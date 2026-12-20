@@ -1,4 +1,6 @@
 #include "Fire.h"
+#include "FieldAudio.h"
+#include "Components/AudioComponent.h"
 #include "HeroScene.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -121,6 +123,21 @@ void AFireFX::InitFire(float InScale, bool bLight, float LifeSeconds)
 {
     Scale = InScale;
     Life = LifeSeconds;
+    if (auto* Crackle = FieldAudio::Load(TEXT("Fire")))
+    {
+        auto* Audio = NewObject<UAudioComponent>(this);
+        Audio->SetupAttachment(RootComponent);
+        Audio->bAutoActivate = false;
+        Audio->bStopWhenOwnerDestroyed = true;
+        Audio->bOverrideAttenuation = true;
+        Audio->AttenuationOverrides.bSpatialize = true;
+        Audio->AttenuationOverrides.AttenuationShapeExtents = FVector(90);
+        Audio->AttenuationOverrides.FalloffDistance = 1350;
+        Audio->SetSound(Crackle);
+        Audio->SetVolumeMultiplier(.38f * Scale);
+        Audio->RegisterComponent();
+        Audio->Play(FMath::Fmod(GetUniqueID() * .371f, 9.f));
+    }
     UMaterialInterface* Flame = Hero::Mat(TEXT("M_Fire"));
     UMaterialInterface* Smoke = Hero::Mat(TEXT("M_Smoke"));
     const float S = Scale;

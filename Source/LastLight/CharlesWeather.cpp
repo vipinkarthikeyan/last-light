@@ -1,4 +1,5 @@
 #include "CharlesWeather.h"
+#include "FieldAudio.h"
 #include "CampusGame.h"
 #include "HeroScene.h"
 #include "Components/AudioComponent.h"
@@ -62,10 +63,11 @@ void ACharlesWeather::BeginPlay()
     Rain->AddInstances(Drops,false,false,false);
     for (const TCHAR* Name : {TEXT("Wind"),TEXT("Downpour"),TEXT("Waves"),TEXT("Pressure"),TEXT("Rotor")})
     {
-        auto* Wave=LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/Audio/Court/%s.%s"),Name,Name));
+        auto* Wave=FieldAudio::Load(Name,true);
         Beds.Add(UGameplayStatics::SpawnSound2D(this,Wave,.001f,1,0,nullptr,false,false));
     }
-    Thunder=LoadObject<USoundWave>(nullptr,TEXT("/Game/Audio/Court/Thunder.Thunder"));
+    Thunder=FieldAudio::Load(TEXT("Thunder"),true);
+    UE_LOG(LogTemp, Display, TEXT("Weather audio %s"), *GetPathNameSafe(Thunder));
     FParse::Value(FCommandLine::Get(),TEXT("Weather="),Preset);
     FParse::Value(FCommandLine::Get(),TEXT("HourOffset="),Clock);
     FParse::Value(FCommandLine::Get(),TEXT("SkyBoost="),SkyBoost);
@@ -141,7 +143,7 @@ void ACharlesWeather::Tick(float Dt)
         if (auto* GM=Cast<ACampusGameMode>(UGameplayStatics::GetGameMode(this))) GM->TrailerEvent(TEXT("Thunder"),GetActorLocation(),1,1);
     }
     FlashTime=FMath::Max(0.f,FlashTime-Dt);
-    if (Moon) Moon->SetIntensity((1-Day)*.67f + 21*FlashTime*FMath::Square(FMath::Sin(FlashTime*19.f)));
+    if (Moon) Moon->SetIntensity((1-Day)*.67f*MoonScale + 21*FlashTime*FMath::Square(FMath::Sin(FlashTime*19.f)));
     if ((LightTimer-=Dt)<=0)
     {
         LightTimer=.12f;
@@ -149,14 +151,14 @@ void ACharlesWeather::Tick(float Dt)
         if (Sun)
         {
             Sun->SetWorldRotation(FRotator(-4-26*Day, -54+Clock*.4,0));
-            Sun->SetIntensity(Day*(31-26*Storm));
-            Sun->SetLightColor(FMath::Lerp(FLinearColor(1,.81f,.62f),FLinearColor(.68f,.78f,.96f),Storm));
+            Sun->SetIntensity(Day*(26-21*Storm));
+            Sun->SetLightColor(FMath::Lerp(FLinearColor(1,.88f,.74f),FLinearColor(.68f,.78f,.96f),Storm));
         }
-        if (Sky) Sky->SetIntensity((.65f+1.55f*Day)*SkyBoost);
+        if (Sky) Sky->SetIntensity((.65f+2.3f*Day)*SkyBoost);
         if (Cloud) Cloud->SetLayerBottomAltitude(2.35f-Storm*1.65f);
         if (Fog)
         {
-            Fog->SetFogDensity(.007f+.006f*Haze+Storm*(.018f+.012f*Haze)+.004f*Shore);
+            Fog->SetFogDensity(.011f+.008f*Haze+Storm*(.021f+.012f*Haze)+.006f*Shore+FogExtra);
             Fog->SetFogInscatteringColor(FMath::Lerp(FLinearColor(.022f,.035f,.067f),FLinearColor(.26f,.34f,.46f),Day));
             Fog->SetVolumetricFogExtinctionScale(.43f+Storm*.53f);
         }

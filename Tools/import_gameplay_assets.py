@@ -7,7 +7,9 @@ import importlib.util
 from pathlib import Path
 import unreal as u
 
-ROOT = Path("D:/project_19")
+import unreal
+PROJECT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))  # the project folder
+ROOT = PROJECT
 spec = importlib.util.spec_from_file_location("hero", ROOT / "Tools/hero_lib.py")
 hero = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hero)
