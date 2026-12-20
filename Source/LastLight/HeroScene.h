@@ -1,0 +1,63 @@
+#pragma once
+#include "CoreMinimal.h"
+
+class AActor;
+class UWorld;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UStaticMesh;
+class UProceduralMeshComponent;
+class UBoxComponent;
+class UPointLightComponent;
+
+// Killian Court hero-view construction: lighting, terrain, trees, portico detail and props.
+// Art dimensions are estimates matched to Saved/WinterReference.jpg, not survey measurements.
+namespace Hero
+{
+    UMaterialInterface* Mat(const TCHAR* Name);              // /Game/Environment/Hero/<Name>
+    UStaticMesh* Prop(const TCHAR* Name);                    // /Game/Props/<Name>/SM_<Name>
+    UMaterialInstanceDynamic* Paint(UObject* Outer, FLinearColor Color, float Metallic, float Roughness);
+
+    struct FMeshData
+    {
+        TArray<FVector> V, N;
+        TArray<int32> I;
+        TArray<FLinearColor> C;
+        int32 Vert(const FVector& P, const FVector& Normal, const FLinearColor& Color = FLinearColor::White);
+        void Quad(int32 A, int32 B, int32 Cc, int32 D);
+        void Box(const FVector& Center, const FVector& Half, const FLinearColor& Color = FLinearColor::White);
+        // Surface of revolution about the vertical axis; Profile is (radius, height) from bottom to top.
+        void Lathe(const FVector& Origin, TArrayView<const FVector2D> Profile, int32 Sides);
+        // Tube between two points with an optional end cap.
+        void Tube(const FVector& A, const FVector& B, float RadiusA, float RadiusB, int32 Sides, bool bCaps);
+        // Moulding: Front is (x, z) from bottom to top, closed against a flat back plane at BackX; extruded along Y.
+        void ExtrudeFront(TArrayView<const FVector2D> Front, double BackX, double Y0, double Y1);
+    };
+
+    UProceduralMeshComponent* Emit(AActor* Owner, FMeshData& Data, UMaterialInterface* Material, bool bCollision);
+    AActor* NewActor(UWorld* World, const FVector& At = FVector::ZeroVector);
+    // Static-mesh prop with a box collider sized from the mesh bounds; returns the collider (physics body).
+    UBoxComponent* SpawnProp(UWorld* World, UStaticMesh* Mesh, const FTransform& Transform, bool bPhysics);
+
+    void Atmosphere(UWorld* World);
+    void Floodlights(UWorld* World);  // warm architectural uplighting: Dome, Building 10 facade, wings, Lobby 10
+    void Ground(UWorld* World);
+    void Trees(UWorld* World);
+    void Portico(UWorld* World);
+    void Props(UWorld* World, TArray<UPointLightComponent*>& Flicker);
+    // Megascans mesh: /Game/Megascans/<Asset>/SM_<Asset>[_<Variant>]
+    UStaticMesh* Mega(const TCHAR* Asset, const TCHAR* Variant = nullptr);
+    // Post-apocalyptic dressing: checkpoint, barricades, fires, rubble, litter, overgrowth.
+    // Fires and failing lamps are returned so the game can flicker them.
+    void Apocalypse(UWorld* World, TArray<UPointLightComponent*>& Flicker);
+    // Rest a mesh on the ground at Base (its lowest point touches Base.Z), optionally with a box collider.
+    AActor* Place(UWorld* World, UStaticMesh* Mesh, const FVector& Base, const FRotator& Rotation, bool bCollide, float Scale = 1.f);
+    void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size);
+    void Stations(UWorld* W);
+    void Waterfront(UWorld* World);
+    void River(UWorld* World);      // Memorial Drive, the Charles and the Harvard Bridge
+    void Skyline(UWorld* World);
+    // The wider campus and city: Cambridge GIS buildings (SourceAssets/CampusWorld/world.bin, made by
+    // Tools/build_campus_world.py) with limestone, brick or modern facades. Returns building count.
+    int32 CityBuildings(UWorld* World);    // Back Bay across the river: row houses, mid-rise, Prudential, Hancock
+}

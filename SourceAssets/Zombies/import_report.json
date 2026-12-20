@@ -1,0 +1,12 @@
+{
+  "mesh": "/Game/Characters/Zombie/SK_Zombie.SK_Zombie",
+  "skeleton": "/Game/Characters/Zombie/SK_Zombie_Skeleton.SK_Zombie_Skeleton",
+  "clips": {
+    "A_Zombie_Idle": "/Game/Characters/Zombie/A_Zombie_Idle.A_Zombie_Idle",
+    "A_Zombie_Walk": "/Game/Characters/Zombie/A_Zombie_Walk.A_Zombie_Walk",
+    "A_Zombie_Attack": "/Game/Characters/Zombie/A_Zombie_Attack.A_Zombie_Attack",
+    "A_Zombie_Death": "/Game/Characters/Zombie/A_Zombie_Death.A_Zombie_Death"
+  },
+  "source": "https://rrrpromex.itch.io/stylized-girl-scary-zombie-3d-pack",
+  "license": "CC0 1.0 as supplied by creator; see SourceAssets/Zombies/ScaryZombie/readme.txt"
+}

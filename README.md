@@ -1,0 +1,170 @@
+# Last Light: Killian Court
+
+An Unreal Engine 5.9 C++ zombie-survival game set at a post-apocalyptic MIT: late fall,
+sunrise, 41 days after the outbreak.
+
+## Current state
+
+UE 5.9 is installed at `D:\UE_5.9`. Rendering: DX12 SM6, Lumen GI and reflections with
+hardware ray tracing, virtual shadow maps, TSR, Nanite for scanned props. The game is
+verified through headless in-game captures (`Docs/*.png`); hands-on playtesting is still needed.
+See [the environment brief](Docs/Environment.md) for the original scope and source data.
+
+## Build and play
+
+Double-click `PlayLastLight.cmd` to run the current Windows build on this machine.
+The launcher builds the Unreal module if it is missing. After editing C++, use the
+PowerShell script below to recompile.
+
+Save and close Unreal Editor before building; an active Live Coding session blocks
+external compilation. From this folder in PowerShell:
+
+```powershell
+.\BuildAndPlay.ps1
+```
+
+The default engine path is `D:\UE_5.9`. Use `-EngineRoot 'D:\another\UE_5.9'` if needed.
+Add `-BuildOnly` to compile without launching, or `-Editor` to open the editor instead.
+The world is generated when Play starts (the editor viewport is initially empty).
+
+## Gameplay
+
+The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets your run.
+
+- **F1** starts the story. Follow the gold marker to the gangway and hold E at the dock supplies.
+  Return to Memorial Drive, restore power and reach Field School. Hold E to rescue the students
+  using one field kit or 15 health. G leaves them behind. Follow the ramp into B2, retrieve
+  the recording and exit by the far ramp. Take Harvard Bridge to the radio. Return to the
+  Cambridge approach, climb the rooftop stairs, survive until the flight arrives and hold E on the H.
+- **F2** starts six waves in Killian Court. Seal the Dome to win.
+- **F3** starts free roam without enemies. Run across Harvard Bridge to the Esplanade or press
+  M to cycle through eight landmarks. F4 hides the HUD and weapon. F6 cycles dynamic weather,
+  clear skies, a thunderstorm and night.
+- **Tab** shows the field pack. H treats infection and injuries. C crafts a kit for two scrap.
+  B spends three scrap on a barricade on clear level ground. Objectives and kills yield scrap.
+  Release Shift to recover stamina. Press V to escape a grab.
+- **Infected** include drifters, stalkers, screamers, brutes, sleepers and pack hunters.
+  Hit a screamer before its call finishes. Brutes break barricades. Leg hits slow pursuit.
+
+## Wave defense
+
+- **Waves** bring 8 to 23 infected with a 12-second break between waves.
+  Crawlers appear in wave 2 and runners in wave 3. About 35% of walkers lurk
+  until disturbed. Their shriek alerts nearby infected. With three or fewer
+  left, the HUD shows the direction and distance to the nearest one.
+  Dormant feeders do not count toward wave completion.
+- **Encounters:** victims lie in blood-soaked leaves, some with feeders crouched over them.
+- **Final objective:** after wave 6, reach the entrance beneath the Dome and hold E for
+  three seconds while stragglers keep coming.
+- **Weapons** include a crowbar, baseball bat, machete, fire axe, service pistol
+  (12 rounds) and automatic carbine (30 rounds). Headshots do triple damage.
+  Gunfire wakes nearby infected. Look near the steps for both guns.
+- **Combat feel:** hit-stop, camera kick, knockback by weapon weight, blood spray that
+  splatters any surface, spreading blood pools, ragdoll deaths flung by the blow, and
+  decapitation on blade, heavy and head-shot kills with an arterial jet.
+- **Infected** track you with their heads and shoulders, stagger away from impacts,
+  and blend between shambling, rushing, feeding and attacking. Watch for the windup
+  and sidestep after they commit. Jump over a crawler's strike.
+- **Shove** interrupts attacks in front of you. It takes 3.2 seconds to recover
+  and cancels a reload. A quick shove or hit can interrupt a lurker's alarm.
+- **Flares** distract infected within 25 m of the landing point for the remainder
+  of an eight-second burn. They break away if hit or if you get too close. Start
+  with two flares and earn one after each wave, up to three.
+- **Pickups:** medkits (+40) and ammo (+12) respawn on the paths; zombies drop some.
+
+| Input | Action |
+| --- | --- |
+| WASD / mouse | Move / look |
+| Shift / Space | Sprint / jump |
+| Left mouse | Attack / fire |
+| Right mouse | Aim with a firearm |
+| R | Reload a firearm or restart after death or victory |
+| V | Shove |
+| Q | Throw a flare toward the crosshair |
+| 1-6, mouse wheel | Switch weapon |
+| F | Flashlight |
+| Hold E | Interact at the story objective or seal the Dome after wave 6 |
+
+## World
+
+- **Killian Court and Building 10:** survey massing in scanned limestone, a hand-built Ionic
+  portico, entablature with dentils, granite steps, the Great Dome, and recessed windows
+  (many boarded up, a few still lit).
+- **Post-apocalyptic dressing (Quixel Megascans):** a failed military checkpoint (concrete
+  barriers, sandbags, pallets, tires), burning drums with embers, rubble spilled from the
+  wings, litter, cones, dead trees, overgrown grass and weeds, leaf drifts, and decals for
+  leaf litter, mud, cracks, oil, water-leak streaks, moss, footprints, tire tracks and blood.
+- **The wider campus and city:** 636 City of Cambridge GIS buildings within ~1.25 km, placed
+  with a transform solved against Building 10 (exact to the vertex), with limestone, brick or
+  modern facades and mostly dark windows; the real street grid from OpenStreetMap.
+- **The river:** Memorial Drive, the Charles, the Harvard Bridge (arched spans, granite piers,
+  lamps) and the Back Bay skyline with the Prudential and Hancock at their real bearings.
+- **Light:** late-fall sunrise from the east-south-east, morning mist, failing power
+  (most lamps dead, some flickering).
+
+## Assets and licences
+
+- Poly Haven (CC0): `SourceAssets/PolyHaven/CREDITS.txt`.
+- Quixel Megascans via Fab (free, Fab Standard License, owner's account):
+  `SourceAssets/Megascans/CREDITS.txt`.
+- Zombie model and animations (CC0): `SourceAssets/Zombies/import_report.json`.
+- City buildings (City of Cambridge GIS) and streets (© OpenStreetMap contributors, ODbL —
+  attribution required in a shipped game): `SourceAssets/OSM/CREDITS.txt`.
+
+Rebuild order (Unreal commands: `UnrealEditor-Cmd <project> -run=pythonscript -script=<file>`,
+or `-ExecutePythonScript=<file>` where noted):
+
+1. `Tools/fetch_polyhaven.ps1`; `Tools/build_hero_assets.py`; `Tools/import_gameplay_assets.py`;
+   `Tools/add_world_materials.py`; `Tools/world_facades.py`
+2. `Tools/import_megascans.py`, `Tools/import_decals.py`, `Tools/add_gore_assets.py`
+   (`-ExecutePythonScript`; they need editor subsystems)
+3. Outside Unreal: `python -I Tools/build_campus_world.py` and `python -I Tools/build_roads.py`
+
+Review capture (waits for shaders, then saves 1920×1080):
+`UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode -game -RenderOffscreen -benchmark -HeroShot=D:/path/shot.png [-ShotX= -ShotY= -ShotZ= -ShotYaw= -ShotPitch=] [-ShotWeapon=4] [-ShotCombat]`
+
+Use `-ShotDuel` for a single close attacker or `-ShotLure` to throw a flare after
+the camera settles. Run `-game -VerifyInfected -benchmark -nullrhi` on the same
+map for a short encounter test. Search the game log for `Infected checks PASSED`.
+
+Run `Tools/infected_skin.py` through Unreal's Python commandlet to rebuild the
+infected material. The runtime binds it directly, including on meshes with an empty
+material slot. For the original synthesized effects, run
+`python Tools/build_court_audio.py` with NumPy and SciPy, then run the same script
+through the Python commandlet to import the WAV files.
+
+## Code
+
+- `Source/LastLight/InfectedAnim.cpp` handles clip sampling, pelvis motion, pose blending and upper-body reactions.
+
+- `Source/LastLight/CampusGame.cpp`: waves, weapons, pickups, zombie AI and gore, HUD, survey buildings and windows.
+- `Source/LastLight/HeroScene.cpp`: lighting, terrain, trees, portico, props, Megascans dressing, river, bridge, skyline, city and streets.
+- `Config/DefaultInput.ini`, `Config/DefaultEngine.ini`: bindings, map, game mode, rendering features.
+
+## Day 41 build notes
+
+The playable Windows development build uses the installed UE 5.9 editor runtime.
+The skyline, waterfront and fictional field sites are approximations. The students use
+Unreal mannequin models. Four infected meshes share a rig, textures and existing animation
+clips. Runtime posing adds foot placement, low obstacle vaults, head tracking and hit reactions.
+Weather includes a 15-minute day cycle, wind, rain, wet roads, moving water, thunder and fog.
+
+- `Source/LastLight/Expedition.cpp` contains the campaign, inventory, extraction and travel.
+- `Waterfront.cpp`, `FieldStations.cpp` and `CharlesWeather.cpp` build and animate the new locations.
+- `Tools/infected_variants.py`, `Tools/river_weather.py` and `Tools/basin_audio.py` generate assets.
+- Add `-VerifyExpedition -benchmark -nullrhi` to the game launch to sample ground and clearance
+  along 12 routes and simulate objective interactions. The test teleports between sites.
+  Search the log for `Expedition check PASS`. A full manual playthrough is still needed.
+- See [the sailing pavilion](Docs/Charles.png) and [the bridge in a storm](Docs/Storm.png).
+
+Jaw motion uses weighted material displacement. Obstacle avoidance uses local sweeps
+and separation, so complex blockages may still trap enemies. The Megascans full trees
+need the Fab plugin in the editor.
+
+`-VerifyCourtPhysics` still checks the suitcase drop, impulse and reset.
+
+Killed infected use a 13-body ragdoll built at runtime (`Source/LastLight/Ragdoll.cpp`). The imported
+`SK_Zombie_PhysicsAsset` has only two bodies, because the mesh is authored in metres. Bodies settle after
+6 seconds. After 30 seconds they sink away, or vanish at once if off screen. At most 16 stay at a time.
+Add `-VerifyRagdoll -benchmark -nullrhi` to check that every body type ends up on the ground and is
+cleared (`Ragdoll checks PASSED`). Use `-HeroShot=... -ShotCorpses` to capture four fresh kills.

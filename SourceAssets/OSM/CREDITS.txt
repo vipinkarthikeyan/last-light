@@ -1,0 +1,9 @@
+Street network: (c) OpenStreetMap contributors, Open Database License (ODbL) 1.0.
+https://www.openstreetmap.org/copyright
+Fetched 2026-12-19 from the public Overpass API (https://overpass-api.de) for the bounding box
+south 42.3490, west -71.1130, north 42.3650, east -71.0830, highway classes motorway..living_street.
+Cached in roads.json; converted to game space by Tools/build_roads.py (SourceAssets/CampusWorld/roads.bin).
+A shipped game must display the OpenStreetMap attribution (e.g. in the credits screen).
+
+Building massing: City of Cambridge GIS 3D building models (see SourceAssets/CambridgeGIS and
+campus_inventory.json for per-model credit and dates), converted by Tools/build_campus_world.py.

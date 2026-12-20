@@ -1,0 +1,1245 @@
+#include "HeroScene.h"
+#include "ProceduralMeshComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/PointLight.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
+#include "Engine/SpotLight.h"
+#include "Components/SpotLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/DecalComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+namespace Hero
+{
+// ------------------------------------------------------------------ assets
+UMaterialInterface* Mat(const TCHAR* Name)
+{
+    return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Environment/Hero/%s.%s"), Name, Name));
+}
+
+UStaticMesh* Prop(const TCHAR* Name)
+{
+    return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Props/%s/SM_%s.SM_%s"), Name, Name, Name));
+}
+
+UMaterialInstanceDynamic* Paint(UObject* Outer, FLinearColor Color, float Metallic, float Roughness)
+{
+    auto* M = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Paint")), Outer);
+    if (M)
+    {
+        M->SetVectorParameterValue(TEXT("Color"), Color);
+        M->SetScalarParameterValue(TEXT("Metallic"), Metallic);
+        M->SetScalarParameterValue(TEXT("Roughness"), Roughness);
+    }
+    return M;
+}
+
+// ------------------------------------------------------------------ mesh building
+int32 FMeshData::Vert(const FVector& P, const FVector& Normal, const FLinearColor& Color)
+{
+    N.Add(Normal);
+    C.Add(Color);
+    return V.Add(P);
+}
+
+void FMeshData::Quad(int32 A, int32 B, int32 Cc, int32 D)
+{
+    I.Append({A, B, Cc, A, Cc, D});
+}
+
+void FMeshData::Box(const FVector& Ctr, const FVector& H, const FLinearColor& Col)
+{
+    const FVector Axes[3] = {FVector::XAxisVector, FVector::YAxisVector, FVector::ZAxisVector};
+    for (int32 A = 0; A < 3; ++A)
+        for (int32 S : {-1, 1})
+        {
+            const FVector Nn = Axes[A] * S, U = Axes[(A + 1) % 3], W = Axes[(A + 2) % 3];
+            const FVector F = Ctr + Nn * H[A];
+            const double Hu = H[(A + 1) % 3], Hw = H[(A + 2) % 3];
+            Quad(Vert(F - U * Hu - W * Hw, Nn, Col), Vert(F + U * Hu - W * Hw, Nn, Col),
+                 Vert(F + U * Hu + W * Hw, Nn, Col), Vert(F - U * Hu + W * Hw, Nn, Col));
+        }
+}
+
+namespace
+{
+// Per-edge outward normals of a 2D outline with soft shading across shallow angles (< ~35 degrees).
+void EdgeNormals(TArrayView<const FVector2D> P, bool bClosed, TArray<FVector2D>& Out0, TArray<FVector2D>& Out1,
+                 TArray<int32>& Edges)
+{
+    const int32 Num = P.Num(), Count = bClosed ? Num : Num - 1;
+    TArray<FVector2D> E;
+    for (int32 I = 0; I < Count; ++I)
+    {
+        const FVector2D D = P[(I + 1) % Num] - P[I];
+        if (D.Size() < 1e-3) continue;
+        const FVector2D Dn = D.GetSafeNormal();
+        E.Add(FVector2D(-Dn.Y, Dn.X));
+        Edges.Add(I);
+    }
+    for (int32 K = 0; K < Edges.Num(); ++K)
+    {
+        const bool bHasPrev = bClosed || K > 0, bHasNext = bClosed || K < Edges.Num() - 1;
+        const FVector2D& Prev = E[(K + E.Num() - 1) % E.Num()];
+        const FVector2D& Next = E[(K + 1) % E.Num()];
+        Out0.Add(bHasPrev && FVector2D::DotProduct(Prev, E[K]) > .82 ? (Prev + E[K]).GetSafeNormal() : E[K]);
+        Out1.Add(bHasNext && FVector2D::DotProduct(Next, E[K]) > .82 ? (Next + E[K]).GetSafeNormal() : E[K]);
+    }
+}
+}
+
+void FMeshData::Lathe(const FVector& O, TArrayView<const FVector2D> P, int32 Sides)
+{
+    // Profile (r, z) bottom->top: outward normal of an upward edge (dr, dz) is (dz, -dr).
+    TArray<FVector2D> Flip;
+    for (const FVector2D& Q : P) Flip.Add(FVector2D(Q.X, -Q.Y));   // reuse (-dy, dx) rule with z mirrored
+    TArray<FVector2D> N0, N1;
+    TArray<int32> Edges;
+    EdgeNormals(Flip, false, N0, N1, Edges);
+    for (int32 K = 0; K < Edges.Num(); ++K)
+    {
+        const int32 S = Edges[K];
+        const FVector2D A = P[S], B = P[S + 1];
+        const FVector2D Na(N0[K].X, -N0[K].Y), Nb(N1[K].X, -N1[K].Y);
+        const int32 Base = V.Num();
+        for (int32 J = 0; J <= Sides; ++J)
+        {
+            const double Ang = 2 * PI * J / Sides;
+            const FVector R(FMath::Cos(Ang), FMath::Sin(Ang), 0);
+            Vert(O + R * A.X + FVector(0, 0, A.Y), (R * Na.X + FVector::UpVector * Na.Y).GetSafeNormal());
+            Vert(O + R * B.X + FVector(0, 0, B.Y), (R * Nb.X + FVector::UpVector * Nb.Y).GetSafeNormal());
+        }
+        for (int32 J = 0; J < Sides; ++J)
+            Quad(Base + 2 * J, Base + 2 * J + 1, Base + 2 * J + 3, Base + 2 * J + 2);
+    }
+}
+
+void FMeshData::Tube(const FVector& A, const FVector& B, float RA, float RB, int32 Sides, bool bCaps)
+{
+    const FVector Axis = (B - A).GetSafeNormal();
+    FVector U, W;
+    Axis.FindBestAxisVectors(U, W);
+    const int32 Base = V.Num();
+    for (int32 J = 0; J < Sides; ++J)
+    {
+        const double Ang = 2 * PI * J / Sides;
+        const FVector R = U * FMath::Cos(Ang) + W * FMath::Sin(Ang);
+        Vert(A + R * RA, R);
+        Vert(B + R * RB, R);
+    }
+    for (int32 J = 0; J < Sides; ++J)
+    {
+        const int32 K = (J + 1) % Sides;
+        Quad(Base + 2 * J, Base + 2 * J + 1, Base + 2 * K + 1, Base + 2 * K);
+    }
+    if (!bCaps) return;
+    for (int32 End = 0; End < 2; ++End)
+    {
+        const FVector Ctr = End ? B : A, Nn = End ? Axis : -Axis;
+        const float Rad = End ? RB : RA;
+        const int32 Hub = Vert(Ctr, Nn), First = V.Num();
+        for (int32 J = 0; J < Sides; ++J)
+        {
+            const double Ang = 2 * PI * J / Sides;
+            Vert(Ctr + (U * FMath::Cos(Ang) + W * FMath::Sin(Ang)) * Rad, Nn);
+        }
+        for (int32 J = 0; J < Sides; ++J)
+            I.Append({Hub, First + J, First + (J + 1) % Sides});
+    }
+}
+
+void FMeshData::ExtrudeFront(TArrayView<const FVector2D> F, double BackX, double Y0, double Y1)
+{
+    TArray<FVector2D> L(F.GetData(), F.Num());
+    L.Add(FVector2D(BackX, F.Last().Y));
+    L.Add(FVector2D(BackX, F[0].Y));
+    // Front is traversed bottom->top facing -X, then across the top, down the back and along the bottom:
+    // for that loop the outward normal of edge (dx, dz) is (-dz, dx), which EdgeNormals computes directly.
+    TArray<FVector2D> N0, N1;
+    TArray<int32> Edges;
+    EdgeNormals(L, true, N0, N1, Edges);
+    for (int32 K = 0; K < Edges.Num(); ++K)
+    {
+        const FVector2D A = L[Edges[K]], B = L[(Edges[K] + 1) % L.Num()];
+        const FVector Na(N0[K].X, 0, N0[K].Y), Nb(N1[K].X, 0, N1[K].Y);
+        Quad(Vert(FVector(A.X, Y0, A.Y), Na), Vert(FVector(A.X, Y1, A.Y), Na),
+             Vert(FVector(B.X, Y1, B.Y), Nb), Vert(FVector(B.X, Y0, B.Y), Nb));
+    }
+    for (int32 End = 0; End < 2; ++End)
+    {
+        const double Y = End ? Y1 : Y0;
+        const FVector Nn(0, End ? 1 : -1, 0);
+        for (int32 K = 0; K + 1 < F.Num(); ++K)
+            Quad(Vert(FVector(F[K].X, Y, F[K].Y), Nn), Vert(FVector(F[K + 1].X, Y, F[K + 1].Y), Nn),
+                 Vert(FVector(BackX, Y, F[K + 1].Y), Nn), Vert(FVector(BackX, Y, F[K].Y), Nn));
+    }
+}
+
+AActor* NewActor(UWorld* W, const FVector& At)
+{
+    AActor* A = W->SpawnActor<AActor>();
+    auto* Root = NewObject<USceneComponent>(A, TEXT("Root"));
+    Root->SetMobility(EComponentMobility::Movable);
+    A->SetRootComponent(Root);
+    Root->RegisterComponent();
+    Root->SetWorldLocation(At);
+    return A;
+}
+
+UProceduralMeshComponent* Emit(AActor* Owner, FMeshData& D, UMaterialInterface* M, bool bCollision)
+{
+    // Unreal treats Cross(C - A, B - A) as the visible side; orient every triangle to its vertex normals.
+    for (int32 T = 0; T + 2 < D.I.Num(); T += 3)
+    {
+        const FVector &A = D.V[D.I[T]], &B = D.V[D.I[T + 1]], &Cc = D.V[D.I[T + 2]];
+        const FVector Ref = D.N[D.I[T]] + D.N[D.I[T + 1]] + D.N[D.I[T + 2]];
+        if (FVector::DotProduct(FVector::CrossProduct(Cc - A, B - A), Ref) < 0)
+            Swap(D.I[T + 1], D.I[T + 2]);
+    }
+    auto* P = NewObject<UProceduralMeshComponent>(Owner);
+    P->SetMobility(EComponentMobility::Movable);
+    if (Owner->GetRootComponent()) P->SetupAttachment(Owner->GetRootComponent());
+    else Owner->SetRootComponent(P);
+    P->bUseComplexAsSimpleCollision = true;
+    P->RegisterComponent();
+    TArray<FVector2D> UV;
+    UV.SetNumZeroed(D.V.Num());
+    P->CreateMeshSection_LinearColor(0, D.V, D.I, D.N, UV, D.C, {}, bCollision);
+    P->SetMaterial(0, M);
+    P->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+    return P;
+}
+
+UBoxComponent* SpawnProp(UWorld* W, UStaticMesh* Mesh, const FTransform& T, bool bPhysics)
+{
+    if (!Mesh) return nullptr;
+    const FBoxSphereBounds B = Mesh->GetBounds();
+    AActor* A = W->SpawnActor<AActor>();
+    auto* Box = NewObject<UBoxComponent>(A, TEXT("Body"));
+    Box->SetMobility(EComponentMobility::Movable);
+    Box->SetBoxExtent(B.BoxExtent);
+    A->SetRootComponent(Box);
+    Box->RegisterComponent();
+    Box->SetWorldTransform(FTransform(T.GetRotation(), T.TransformPosition(B.Origin), T.GetScale3D()));
+    auto* SM = NewObject<UStaticMeshComponent>(A, TEXT("Visual"));
+    SM->SetMobility(EComponentMobility::Movable);
+    SM->SetStaticMesh(Mesh);
+    SM->SetupAttachment(Box);
+    SM->SetRelativeLocation(-B.Origin);
+    SM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SM->RegisterComponent();
+    Box->SetCollisionProfileName(bPhysics ? TEXT("PhysicsActor") : TEXT("BlockAll"));
+    if (bPhysics) Box->SetSimulatePhysics(true);
+    return Box;
+}
+
+// ------------------------------------------------------------------ lighting
+void Atmosphere(UWorld* W)
+{
+    // Christmas Eve, ~4:35 pm, civil twilight: the sun has just set in the west-south-west. The sky still
+    // glows but nothing on the ground is in direct sun; lamps, windows and string lights carry the court.
+    // Late-fall sunrise, ~7:10 am: the sun is ~6 degrees up in the east-south-east, raking gold light
+    // across the court through the trees and morning mist.
+    auto* SunActor = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 3000), FRotator(-14.f, -38.f, 0));
+    auto* Sun = CastChecked<UDirectionalLightComponent>(SunActor->GetLightComponent());
+    Sun->SetMobility(EComponentMobility::Movable);
+    Sun->SetAtmosphereSunLight(true);
+    Sun->SetIntensity(11.f);
+    Sun->SetLightColor(FLinearColor(1.f, .97f, .93f));
+    Sun->SetLightSourceAngle(.55f);
+    Sun->SetVolumetricScatteringIntensity(1.4f);
+
+
+    if (auto* MoonActor = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 3000), FRotator(-34.f, 140.f, 0)))
+    {
+        auto* Moon = CastChecked<UDirectionalLightComponent>(MoonActor->GetLightComponent());
+        Moon->SetMobility(EComponentMobility::Movable);
+        Moon->SetAtmosphereSunLight(false);
+        Moon->SetIntensity(0.f);   // daylight: kept for a night variant
+        Moon->SetLightColor(FLinearColor(.62f, .72f, 1.f));
+        Moon->SetLightSourceAngle(.3f);
+        Moon->SetVolumetricScatteringIntensity(.6f);
+    }
+    W->SpawnActor<ASkyAtmosphere>();
+
+    if (auto* CloudActor = W->SpawnActor<AVolumetricCloud>())
+        if (auto* Cloud = CloudActor->FindComponentByClass<UVolumetricCloudComponent>())
+        {
+            Cloud->SetMaterial(LoadObject<UMaterialInterface>(nullptr,
+                TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")));
+            Cloud->SetLayerBottomAltitude(2.2f);
+            Cloud->SetLayerHeight(4.5f);
+        }
+
+    auto* SkyActor = W->SpawnActor<ASkyLight>();
+    auto* Sky = SkyActor->GetLightComponent();
+    Sky->SetMobility(EComponentMobility::Movable);
+    Sky->SetRealTimeCapture(true);
+    Sky->SetIntensity(1.1f);
+    Sky->RecaptureSky();
+
+    auto* FogActor = W->SpawnActor<AExponentialHeightFog>();
+    auto* Fog = FogActor->GetComponent();
+    Fog->SetFogDensity(.012f);   // morning mist over the court and river
+    Fog->SetFogHeightFalloff(.2f);
+    Fog->SetFogInscatteringColor(FLinearColor(.06f, .075f, .1f));
+    Fog->SetVolumetricFog(true);
+    Fog->SetVolumetricFogScatteringDistribution(.72f);   // strong forward scatter: sun shafts
+    Fog->SetVolumetricFogExtinctionScale(.55f);
+
+    auto* PostActor = W->SpawnActor<APostProcessVolume>();
+    PostActor->bUnbound = true;
+    FPostProcessSettings& S = PostActor->Settings;
+    S.bOverride_AutoExposureMethod = true;      S.AutoExposureMethod = AEM_Histogram;
+    // Exposure is held in a narrow dusk band so the camera never "brightens twilight into day";
+    // the sky stays cobalt and artificial light reads as light.
+    S.bOverride_AutoExposureBias = true;        S.AutoExposureBias = .5f;
+    S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = 4.f;
+    S.bOverride_AutoExposureMaxBrightness = true; S.AutoExposureMaxBrightness = 13.f;
+    S.bOverride_AutoExposureSpeedUp = true;     S.AutoExposureSpeedUp = 6.f;
+    S.bOverride_AutoExposureSpeedDown = true;   S.AutoExposureSpeedDown = 4.f;
+    S.bOverride_BloomIntensity = true;          S.BloomIntensity = .45f;
+    S.bOverride_VignetteIntensity = true;       S.VignetteIntensity = .32f;
+    S.bOverride_FilmGrainIntensity = true;      S.FilmGrainIntensity = .06f;
+    S.bOverride_ColorSaturation = true;         S.ColorSaturation = FVector4(.97f, .97f, 1.f, .96f);
+    S.bOverride_ColorContrast = true;           S.ColorContrast = FVector4(1.f, 1.f, 1.f, 1.06f);
+    S.bOverride_LumenFinalGatherQuality = true; S.LumenFinalGatherQuality = 2.f;
+    S.bOverride_LumenReflectionQuality = true;  S.LumenReflectionQuality = 2.f;
+    S.bOverride_LumenSceneDetail = true;        S.LumenSceneDetail = 2.f;
+    S.bOverride_LumenSceneLightingQuality = true; S.LumenSceneLightingQuality = 2.f;
+}
+
+// ------------------------------------------------------------------ snow terrain
+void Ground(UWorld* W)
+{
+    const double X0 = -13150, X1 = 2960, Y0 = -5600, Y1 = 5600, Step = 50;
+    const int32 NX = int32((X1 - X0) / Step) + 1, NY = int32((Y1 - Y0) / Step) + 1;
+    auto Noise = [](double X, double Y) { return (double)FMath::PerlinNoise2D(FVector2D(X, Y)); };
+    TArray<double> H;
+    TArray<float> Snow;
+    H.SetNumUninitialized(NX * NY);
+    Snow.SetNumUninitialized(NX * NY);
+    for (int32 IX = 0; IX < NX; ++IX)
+        for (int32 IY = 0; IY < NY; ++IY)
+        {
+            const double X = X0 + IX * Step, Y = Y0 + IY * Step;
+            double Lawn = -9 + 3.5 * Noise(X / 1100, Y / 1100) + 1.6 * Noise(X / 330 + 7.3, Y / 330 - 2.1)
+                + .5 * Noise(X / 90, Y / 90);
+            double Path = 0, Bank = 0;
+            for (int32 Side : {-1, 1})
+            {
+                // Plowed walks along both tree allees, with the plowed snow heaped at the edges.
+                const double Edge = 160 + 22 * Noise(X / 260, Side * 3.1);
+                const double D = FMath::Abs(Y - Side * 1680.0);
+                Path = FMath::Max(Path, 1 - FMath::SmoothStep(Edge - 10, Edge + 14, D));
+                Bank += 14 * FMath::Exp(-FMath::Square((D - Edge - 50) / 42)) * (.7 + .3 * Noise(X / 400, Side));
+            }
+            Path = FMath::Max(Path, FMath::SmoothStep(1380.0, 1460.0, X + 30 * Noise(Y / 300, 1.7)));   // forecourt
+            Path = FMath::Max(Path, 1 - FMath::SmoothStep(-12720.0, -12640.0, X));                     // south walk
+            // A trodden line of footprints across the lawn toward the Dome.
+            double Trail = 0;
+            if (X > -4700 && X < 1400)
+            {
+                const double TY = 130 * FMath::Sin(X / 1650) + 45 * FMath::Sin(X / 530);
+                Trail = (1 - FMath::SmoothStep(22.0, 62.0, FMath::Abs(Y - TY))) * FMath::SmoothStep(-4700.0, -4350.0, X)
+                    * (.75 + .25 * Noise(X / 45, Y / 45));
+            }
+            const double Paved = -11.5 + .4 * Noise(X / 120, Y / 120);
+            double Z = FMath::Lerp(Lawn + Bank, Paved, Path) - 6 * Trail * (1 - Path);
+            H[IX * NY + IY] = Z;
+            Snow[IX * NY + IY] = float(FMath::Lerp(1 - Path, .5, Trail * (1 - Path)));
+        }
+    FMeshData M;
+    M.V.Reserve(NX * NY);
+    for (int32 IX = 0; IX < NX; ++IX)
+        for (int32 IY = 0; IY < NY; ++IY)
+        {
+            const auto At = [&](int32 A, int32 B) { return H[FMath::Clamp(A, 0, NX - 1) * NY + FMath::Clamp(B, 0, NY - 1)]; };
+            const FVector Nn = FVector((At(IX - 1, IY) - At(IX + 1, IY)) / (2 * Step),
+                                       (At(IX, IY - 1) - At(IX, IY + 1)) / (2 * Step), 1).GetSafeNormal();
+            M.Vert(FVector(X0 + IX * Step, Y0 + IY * Step, H[IX * NY + IY]), Nn,
+                   FLinearColor(Snow[IX * NY + IY], 0, 0, 1));
+        }
+    for (int32 IX = 0; IX + 1 < NX; ++IX)
+        for (int32 IY = 0; IY + 1 < NY; ++IY)
+        {
+            const int32 A = IX * NY + IY;
+            M.Quad(A, A + NY, A + NY + 1, A + 1);
+        }
+    Emit(NewActor(W), M, Mat(TEXT("MI_Ground")), true);
+}
+
+// ------------------------------------------------------------------ trees
+namespace
+{
+struct FTreeBuilder
+{
+    FMeshData& M;
+    FRandomStream& R;
+
+    void Branch(const FVector& Start, const FVector& Dir, float Len, float Rad, int32 Depth, bool bTrunk)
+    {
+        const int32 Sides = Depth >= 6 ? 12 : Depth >= 5 ? 9 : Depth >= 4 ? 7 : Depth >= 2 ? 5 : 3;
+        const int32 Segs = Depth >= 5 ? 6 : Depth >= 3 ? 4 : 2;
+        const float TipRad = Rad * (Depth == 0 ? .35f : .62f);
+        TArray<FVector> Pts{Start};
+        FVector D = Dir.GetSafeNormal(), P = Start;
+        for (int32 S = 1; S <= Segs; ++S)
+        {
+            D = (D + R.GetUnitVector() * (bTrunk ? .06f : .2f) + FVector(0, 0, Depth > 2 ? .04f : -.05f)).GetSafeNormal();
+            P += D * Len / Segs;
+            Pts.Add(P);
+        }
+        FVector Ref = FVector::CrossProduct(Pts[1] - Pts[0], FVector(.37, .21, .9)).GetSafeNormal();
+        if (Ref.IsNearlyZero()) Ref = FVector::XAxisVector;
+        int32 Prev = INDEX_NONE;
+        for (int32 K = 0; K < Pts.Num(); ++K)
+        {
+            const FVector T = (Pts[FMath::Min(K + 1, Segs)] - Pts[FMath::Max(K - 1, 0)]).GetSafeNormal();
+            Ref = (Ref - T * FVector::DotProduct(Ref, T)).GetSafeNormal();
+            const FVector Bi = FVector::CrossProduct(T, Ref);
+            float Radius = FMath::Lerp(Rad, TipRad, float(K) / Segs);
+            if (bTrunk && K == 0) Radius *= 1.45f;   // root flare
+            const int32 First = M.V.Num();
+            for (int32 J = 0; J < Sides; ++J)
+            {
+                const double A = 2 * PI * J / Sides;
+                const FVector Nn = Ref * FMath::Cos(A) + Bi * FMath::Sin(A);
+                M.Vert(Pts[K] + Nn * Radius, Nn);
+            }
+            if (Prev != INDEX_NONE)
+                for (int32 J = 0; J < Sides; ++J)
+                    M.Quad(Prev + J, Prev + (J + 1) % Sides, First + (J + 1) % Sides, First + J);
+            Prev = First;
+        }
+        if (Depth == 0) return;
+        const int32 Kids = Depth >= 5 ? R.RandRange(3, 4) : R.RandRange(2, 3);
+        for (int32 Kid = 0; Kid < Kids; ++Kid)
+        {
+            const float T = Kid == 0 ? 1.f : R.FRandRange(bTrunk ? .78f : .42f, .93f);
+            const float F = T * Segs;
+            const int32 Seg = FMath::Min(int32(F), Segs - 1);
+            const FVector At = FMath::Lerp(Pts[Seg], Pts[Seg + 1], F - Seg);
+            const FVector Axis = (Pts[Seg + 1] - Pts[Seg]).GetSafeNormal();
+            FVector Side = R.GetUnitVector();
+            Side = (Side - Axis * FVector::DotProduct(Side, Axis)).GetSafeNormal();
+            const float Angle = FMath::DegreesToRadians(Kid == 0 ? R.FRandRange(4.f, 16.f) : R.FRandRange(26.f, 52.f));
+            FVector NewDir = Axis * FMath::Cos(Angle) + Side * FMath::Sin(Angle);
+            NewDir.Z += Depth >= 4 ? .14f : .04f;
+            const float RadAt = FMath::Lerp(Rad, TipRad, T);
+            const float NewRad = Kid == 0 ? RadAt * .82f : RadAt * R.FRandRange(.5f, .7f);
+            const float NewLen = Len * (Kid == 0 ? .8f : R.FRandRange(.62f, .8f));
+            Branch(At - Axis * NewRad * .5f, NewDir.GetSafeNormal(), NewLen, FMath::Max(NewRad, .45f), Depth - 1, false);
+        }
+    }
+};
+}
+
+namespace
+{
+void GrowTree(UWorld* W, const FVector& Site, FRandomStream& Rand, int32 Depth, float Scale, UMaterialInterface* Bark)
+{
+    AActor* Tree = NewActor(W, Site);
+    FMeshData M;
+    FTreeBuilder Builder{M, Rand};
+    const float Girth = Rand.FRandRange(22.f, 31.f) * Scale;
+    Builder.Branch(FVector(0, 0, -15), FVector(Rand.FRandRange(-.05f, .05f), Rand.FRandRange(-.05f, .05f), 1),
+                   Rand.FRandRange(430.f, 520.f) * Scale, Girth, Depth, true);
+    Emit(Tree, M, Bark, false);
+    auto* Trunk = NewObject<UCapsuleComponent>(Tree);
+    Trunk->SetMobility(EComponentMobility::Movable);
+    Trunk->SetupAttachment(Tree->GetRootComponent());
+    Trunk->InitCapsuleSize(Girth, 260);
+    Trunk->SetRelativeLocation(FVector(0, 0, 250));
+    Trunk->SetCollisionProfileName(TEXT("BlockAll"));
+    Trunk->RegisterComponent();
+}
+}
+
+void Trees(UWorld* W)
+{
+    UMaterialInterface* Bark = Mat(TEXT("MI_Bark"));
+    FRandomStream Rand(1142);
+    TArray<FVector> Sites;
+    for (int32 Side : {-1, 1})
+        for (int32 Row = 0; Row < 9; ++Row)
+        {
+            const double X = -10800 + Row * 1450;
+            Sites.Add(FVector(X + Rand.FRandRange(-90, 90), Side * (2050 + Rand.FRandRange(-90, 90)), -10));
+            if (X + 725 < 1100)
+                Sites.Add(FVector(X + 725 + Rand.FRandRange(-90, 90), Side * (1250 + Rand.FRandRange(-60, 60)), -10));
+        }
+    for (const FVector& Site : Sites)
+        GrowTree(W, Site, Rand, 7, 1.3f, Bark);   // ~20 m canopies, taller than the wings, as in the references
+}
+
+// ------------------------------------------------------------------ architectural floodlighting
+void Floodlights(UWorld* W)
+{
+    auto Flood = [&](const FVector& From, const FVector& Target, float Intensity, float Radius, float Cone)
+    {
+        auto* Spot = W->SpawnActor<ASpotLight>(From, (Target - From).Rotation());
+        auto* L = CastChecked<USpotLightComponent>(Spot->GetLightComponent());
+        L->SetMobility(EComponentMobility::Movable);
+        L->SetLightColor(FLinearColor(1.f, .72f, .42f));      // ~2900 K sodium-gold
+        L->SetIntensityUnits(ELightUnits::Candelas);
+        L->SetIntensity(Intensity);
+        L->SetAttenuationRadius(Radius);
+        L->SetOuterConeAngle(Cone);
+        L->SetInnerConeAngle(Cone * .55f);
+        L->SetCastShadows(false);
+        L->SetVolumetricScatteringIntensity(.25f);
+    };
+    // The Great Dome, lit from the attic roof on four sides.
+    for (int32 K = 0; K < 4; ++K)
+    {
+        const double A = PI / 4 + K * PI / 2;
+        Flood(FVector(6500 + FMath::Cos(A) * 2600, FMath::Sin(A) * 2600, 2500), FVector(6500, 0, 4100), 40000.f, 6000.f, 34.f);
+    }
+    Flood(FVector(1200, 0, 60), FVector(6500, 0, 4200), 90000.f, 12000.f, 12.f);
+    // Building 10 facade and portico from ground fixtures in the forecourt.
+    for (int32 K = -2; K <= 2; ++K)
+        Flood(FVector(1750, K * 800.0, 10), FVector(2900, K * 820.0, 1500), 6000.f, 3500.f, 30.f);
+    // The long court wings, washed from the lawn edge.
+    for (int32 Side : {-1, 1})
+        for (double X = -9500; X <= 1000; X += 1500)
+            Flood(FVector(X, Side * 1150.0, 10), FVector(X, Side * 2600.0, 1100), 9000.f, 3400.f, 40.f);
+    // Lobby 10 spill: warm light under the portico, falling on column backs and the steps.
+    for (int32 K = -1; K <= 1; ++K)
+    {
+        auto* Light = W->SpawnActor<APointLight>(FVector(2780, K * 1100.0, 420), FRotator::ZeroRotator);
+        auto* L = Cast<UPointLightComponent>(Light->GetLightComponent());
+        L->SetMobility(EComponentMobility::Movable);
+        L->SetLightColor(FLinearColor(1.f, .7f, .4f));
+        L->SetIntensityUnits(ELightUnits::Candelas);
+        L->SetIntensity(2500.f);
+        L->SetAttenuationRadius(1700.f);
+        L->SetSourceRadius(120.f);
+        L->SetCastShadows(false);
+    }
+}
+
+// ------------------------------------------------------------------ Building 10 portico
+void Portico(UWorld* W)
+{
+    AActor* Owner = NewActor(W);
+    FMeshData Stone, Granite;
+    const double Wall = 2965, Half = 1950;
+
+    // Stylobate and three granite steps up from the forecourt.
+    Granite.Box(FVector((2150 + Wall) / 2, 0, 13), FVector((Wall - 2150) / 2, Half, 27));
+    for (int32 K = 0; K < 3; ++K)
+    {
+        const double Front = 2150 - (3 - K) * 55, Top = -10 + (K + 1) * 12.5;
+        Granite.Box(FVector((Front + 2150) / 2, 0, (Top - 14) / 2), FVector((2150 - Front) / 2, Half + 30 - K * 10, (Top + 14) / 2));
+    }
+
+    // Ten Ionic columns: attic base, tapered shaft (entasis), astragal, echinus, volutes and abacus.
+    TArray<FVector2D> Column = {{82, 58}, {84, 63}, {82, 70}, {73, 74}, {68, 82}, {73, 90}, {77, 95}, {78, 101},
+                                {74, 107}, {66, 110}, {66, 125}};
+    for (int32 K = 1; K <= 10; ++K)
+    {
+        const double T = K / 10.0;
+        Column.Add(FVector2D(66 - 9 * FMath::Pow(T, 1.6), 125 + T * 1475));
+    }
+    Column.Append({{61, 1602}, {61, 1614}, {57, 1618}, {57, 1622}, {66, 1638}, {70, 1650}, {70, 1660}, {0, 1662}});
+    for (int32 Col = 0; Col < 10; ++Col)
+    {
+        const double Y = (Col - 4.5) * 360;
+        const FVector Base(2350, Y, 40);
+        Stone.Box(Base + FVector(0, 0, 9), FVector(86, 86, 9));                       // plinth
+        Stone.Lathe(FVector(2350, Y, 0), Column, 48);
+        Stone.Box(FVector(2350, Y, 1668), FVector(56, 74, 13));                         // volute cushion
+        for (int32 S : {-1, 1})
+        {
+            Stone.Tube(FVector(2292, Y + S * 70, 1655), FVector(2408, Y + S * 70, 1655), 21, 21, 20, true);
+            Stone.Tube(FVector(2290, Y + S * 70, 1655), FVector(2294, Y + S * 70, 1655), 24, 24, 20, true);
+            Stone.Tube(FVector(2406, Y + S * 70, 1655), FVector(2410, Y + S * 70, 1655), 24, 24, 20, true);
+        }
+        Stone.Box(FVector(2350, Y, 1700), FVector(78, 78, 14));                         // abacus
+    }
+
+    // Entablature: three-fascia architrave, plain frieze, dentils and a projecting cornice.
+    const FVector2D Profile[] = {
+        {2296, 1714}, {2296, 1754}, {2290, 1754}, {2290, 1794}, {2284, 1794}, {2284, 1830}, {2276, 1838},
+        {2276, 1848}, {2290, 1848}, {2290, 1986}, {2281, 1991}, {2273, 2000}, {2268, 2000}, {2268, 2036},
+        {2208, 2036}, {2208, 2086}, {2202, 2091}, {2195, 2101}, {2191, 2114}, {2189, 2128}, {2189, 2134}};
+    Stone.ExtrudeFront(Profile, Wall, -Half, Half);
+    for (double Y = -Half + 20; Y < Half - 10; Y += 32)
+        Stone.Box(FVector(2261, Y, 2018), FVector(7, 8, 14));
+
+    Emit(Owner, Stone, Mat(TEXT("MI_DressedStone")), true);
+    Emit(Owner, Granite, Mat(TEXT("MI_Granite")), true);
+}
+
+// ------------------------------------------------------------------ street furniture
+void Props(UWorld* W, TArray<UPointLightComponent*>& Flicker)
+{
+    UStaticMesh* Lamp = Prop(TEXT("street_lamp_01"));
+    UStaticMesh* Bench = Prop(TEXT("modular_street_seating"));
+    FRandomStream Power(2026);
+    for (int32 Side : {-1, 1})
+    {
+        for (double X = -11700; X <= 1100; X += 1800)
+        {
+            SpawnProp(W, Lamp, FTransform(FRotator::ZeroRotator, FVector(X, Side * 1480, -10)), false);
+            // The grid is failing: most lamps are dead, a few stutter.
+            const float Roll = Power.FRand();
+            if (Roll < .5f) continue;
+            auto* Light = W->SpawnActor<APointLight>(FVector(X, Side * 1480, 330), FRotator::ZeroRotator);
+            auto* L = Cast<UPointLightComponent>(Light->GetLightComponent());
+            L->SetMobility(EComponentMobility::Movable);
+            L->SetLightColor(FLinearColor(1.f, .72f, .42f));
+            L->SetIntensityUnits(ELightUnits::Candelas);
+            L->SetIntensity(450.f);
+            L->SetAttenuationRadius(1300.f);
+            L->SetSourceRadius(8.f);
+            L->SetCastShadows(false);
+            if (Roll > .8f) Flicker.Add(L);
+        }
+        for (double X = -9400; X <= -400; X += 3000)
+        {
+            // Some benches were dragged into barricades and left on their sides.
+            const bool bTipped = Power.FRand() < .4f;
+            SpawnProp(W, Bench, FTransform(FRotator(0, (Side > 0 ? 180.f : 0.f) + Power.FRandRange(-25.f, 25.f), bTipped ? 88.f : 0.f),
+                                           FVector(X, Side * 1890, bTipped ? 20.f : -10.f)), false);
+        }
+    }
+}
+
+// ------------------------------------------------------------------ post-apocalyptic dressing
+UStaticMesh* Mega(const TCHAR* Asset, const TCHAR* Variant)
+{
+    const FString Name = Variant ? FString::Printf(TEXT("SM_%s_%s"), Asset, Variant) : FString::Printf(TEXT("SM_%s"), Asset);
+    return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Megascans/%s/%s.%s"), Asset, *Name, *Name));
+}
+
+AActor* Place(UWorld* W, UStaticMesh* Mesh, const FVector& Base, const FRotator& Rotation, bool bCollide, float Scale)
+{
+    if (!Mesh) return nullptr;
+    const FBox Rotated = Mesh->GetBoundingBox().TransformBy(FTransform(Rotation, FVector::ZeroVector, FVector(Scale)));
+    const FVector Pivot(Base.X, Base.Y, Base.Z - Rotated.Min.Z);
+    if (bCollide)
+        if (UBoxComponent* Box = SpawnProp(W, Mesh, FTransform(Rotation, Pivot, FVector(Scale)), false))
+            return Box->GetOwner();
+    AActor* A = W->SpawnActor<AActor>();
+    auto* SM = NewObject<UStaticMeshComponent>(A);
+    SM->SetMobility(EComponentMobility::Movable);
+    SM->SetStaticMesh(Mesh);
+    A->SetRootComponent(SM);
+    SM->RegisterComponent();
+    SM->SetWorldTransform(FTransform(Rotation, Pivot, FVector(Scale)));
+    SM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    return A;
+}
+
+namespace
+{
+// Instanced scatter for small, non-colliding dressing (leaves, grass, weeds, litter).
+UInstancedStaticMeshComponent* Scatter(UWorld* W, UStaticMesh* Mesh, const TArray<FTransform>& Instances, float CullFar, bool bShadows)
+{
+    if (!Mesh || !Instances.Num()) return nullptr;
+    AActor* A = NewActor(W);
+    auto* I = NewObject<UInstancedStaticMeshComponent>(A);
+    I->SetMobility(EComponentMobility::Movable);
+    I->SetupAttachment(A->GetRootComponent());
+    I->SetStaticMesh(Mesh);
+    I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    I->SetCastShadow(bShadows);
+    I->SetCullDistances(int32(CullFar * .8f), int32(CullFar));
+    I->RegisterComponent();
+    I->AddInstances(Instances, false, true);
+    return I;
+}
+
+// A row of identical props along a line, each oriented with its long side along the row.
+void Row(UWorld* W, UStaticMesh* Mesh, const FVector& From, const FVector& To, FRandomStream& R, float Gap = 4.f)
+{
+    if (!Mesh) return;
+    const FVector E = Mesh->GetBoundingBox().GetExtent();
+    const bool bAlongX = E.X >= E.Y;
+    const float Len = 2.f * (bAlongX ? E.X : E.Y) + Gap;
+    const FVector Dir = (To - From).GetSafeNormal();
+    const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)) + (bAlongX ? 0.f : 90.f);
+    const int32 Count = FMath::Max(1, int32(FVector::Dist(From, To) / Len));
+    for (int32 K = 0; K < Count; ++K)
+        Place(W, Mesh, From + Dir * (Len * (K + .5f)) + FVector(R.FRandRange(-6.f, 6.f), R.FRandRange(-6.f, 6.f), 0),
+              FRotator(0, Yaw + R.FRandRange(-4.f, 4.f), 0), true);
+}
+
+UMaterialInterface* DecalMat(const TCHAR* Name)
+{
+    return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"), Name, Name, Name));
+}
+
+// Project a Megascans decal onto the surface found by tracing from Start along Dir.
+bool Stamp(UWorld* W, const TCHAR* Name, const FVector& Start, const FVector& Dir, float Size, float Spin, float Depth = 40.f)
+{
+    UMaterialInterface* M = DecalMat(Name);
+    if (!M) return false;
+    FHitResult Hit;
+    FCollisionQueryParams Q;
+    Q.bTraceComplex = true;
+    if (!W->LineTraceSingleByChannel(Hit, Start, Start + Dir * 5000.f, ECC_WorldStatic, Q)) return false;
+    FRotator Rot = (-Hit.ImpactNormal).Rotation();
+    Rot.Roll = Spin;
+    return UGameplayStatics::SpawnDecalAtLocation(W, M, FVector(Depth, Size, Size), Hit.ImpactPoint, Rot, 0.f) != nullptr;
+}
+
+bool OnPath(const FVector& P)
+{
+    return FMath::Abs(FMath::Abs(P.Y) - 1680.0) < 190.0 || P.X > 1380.0 || P.X < -12650.0;
+}
+}
+
+void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
+{
+    FRandomStream R(41);   // "41 days after"
+    UStaticMesh* Barrier = Mega(TEXT("concrete_barrier_tlirffpfa"));
+    UStaticMesh* Sandbag = Mega(TEXT("sandbag_barrier_udtvegsfa"));
+    UStaticMesh* Drum = Mega(TEXT("rusty_metal_barrel_ui1maewga"));
+    UStaticMesh* Firewood = Mega(TEXT("burnt_firewood_ti2laacqx"));
+    UStaticMesh* Pallet = Mega(TEXT("industrial_junkyard_storage_pallet_wood_tarp_xiwcfassc"));
+    UStaticMesh* Tire = Mega(TEXT("industrial_sawmill_vehicle_tire_rubber_weathered_01_yc2kdcsqx"));
+    UStaticMesh* Cone = Mega(TEXT("traffic_cone_uhrhabqfa"));
+    UStaticMesh* Bag = Mega(TEXT("trash_bag_vdkiejjga"));
+    UStaticMesh* Box = Mega(TEXT("cardboard_box_tihmcgqva"));
+    UStaticMesh* Rubble = Mega(TEXT("concrete_rubble_pile_ujriaadga"));
+    UStaticMesh* Cement = Mega(TEXT("cement_rubble_rinet"));
+    UStaticMesh* Bricks = Mega(TEXT("brick_debris_tfcnacapa"));
+    UStaticMesh* Planks = Mega(TEXT("wooden_planks_vkbhceaqx"));
+    UStaticMesh* Keg = Mega(TEXT("wooden_barrel_tmgpcg2fa"));
+    UStaticMesh* DeadTree = Mega(TEXT("dead_tree_qletl"));
+    UStaticMesh* Trunk = Mega(TEXT("alder_tree_trunk_tkkobfdfa"));
+
+    // --- Military checkpoint that failed in front of Building 10.
+    Row(W, Barrier, FVector(1560, -1950, -10), FVector(1560, -300, -10), R);
+    Row(W, Barrier, FVector(1560, 380, -10), FVector(1560, 1950, -10), R);
+    Row(W, Sandbag, FVector(1880, -1500, -10), FVector(1880, -420, -10), R, 0.f);
+    Row(W, Sandbag, FVector(1880, 420, -10), FVector(1880, 1500, -10), R, 0.f);
+    for (const FVector& P : {FVector(1300, -900, -10), FVector(1280, 1150, -10), FVector(1700, 2000, -10)})
+        Place(W, Pallet, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), true);
+    for (int32 K = 0; K < 7; ++K)   // tire stack and strays
+        Place(W, Tire, FVector(1380 + (K < 4 ? 0 : R.FRandRange(-500.f, 300.f)), -1700 + (K < 4 ? 0 : R.FRandRange(-200.f, 600.f)),
+              -10 + (K < 4 ? K * 22.f : 0.f)), FRotator(K < 4 ? 0.f : 90.f, R.FRandRange(0.f, 360.f), K < 4 ? 90.f : 0.f), true);
+
+    // --- Burning drums: the only warm light left on the lawn.
+    const FVector Fires[] = {{1700, -560, -10}, {1700, 640, -10}, {-4900, 1530, -10}, {-9200, -1540, -10}, {-1800, -1250, -10}};
+    for (const FVector& P : Fires)
+    {
+        Place(W, Drum, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), true);
+        const float Top = Drum ? Drum->GetBoundingBox().GetExtent().Z * 2.f : 90.f;
+        Place(W, Firewood, P + FVector(0, 0, Top - 12), FRotator(0, R.FRandRange(0.f, 360.f), 0), false, 2.2f);
+        auto* Light = W->SpawnActor<APointLight>(P + FVector(0, 0, Top + 40), FRotator::ZeroRotator);
+        auto* L = Cast<UPointLightComponent>(Light->GetLightComponent());
+        L->SetMobility(EComponentMobility::Movable);
+        L->SetLightColor(FLinearColor(1.f, .45f, .14f));
+        L->SetIntensityUnits(ELightUnits::Candelas);
+        L->SetIntensity(700.f);
+        L->SetAttenuationRadius(1800.f);
+        L->SetSourceRadius(25.f);
+        L->SetCastShadows(true);
+        Flicker.Add(L);
+        // Flame body: an emissive core above the coals.
+        AActor* Flame = Place(W, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")),
+                              P + FVector(0, 0, Top - 5), FRotator::ZeroRotator, false, .32f);
+        if (Flame)
+            if (auto* SM = Flame->FindComponentByClass<UStaticMeshComponent>())
+            {
+                SM->SetWorldScale3D(FVector(.22f, .22f, .07f));
+                SM->SetCastShadow(false);
+                if (auto* Glow = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")), Flame))
+                {
+                    Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, .38f, .08f));
+                    Glow->SetScalarParameterValue(TEXT("Intensity"), 14.f);
+                    SM->SetMaterial(0, Glow);
+                }
+            }
+    }
+
+    // --- Collapse: rubble spilled from the wings and the portico.
+    const FVector Falls[] = {{-6300, 2020, -10}, {-2100, -2030, -10}, {-9700, -2000, -10}, {600, 2050, -10}, {2080, -1700, -10}};
+    for (const FVector& P : Falls)
+    {
+        Place(W, Rubble, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), true, R.FRandRange(.9f, 1.4f));
+        for (int32 K = 0; K < 3; ++K)
+            Place(W, K == 0 ? Cement : Bricks, P + FVector(R.FRandRange(-350.f, 350.f), R.FRandRange(-250.f, 250.f), 0),
+                  FRotator(0, R.FRandRange(0.f, 360.f), 0), false);
+    }
+
+    // --- Abandoned evacuation: litter, cones, kegs and a couple of dead trees.
+    for (int32 K = 0; K < 26; ++K)
+    {
+        const int32 Side = R.RandBool() ? 1 : -1;
+        const FVector P(R.FRandRange(-11800.f, 1300.f), Side * (1680.f + R.FRandRange(-260.f, 260.f)), -10);
+        UStaticMesh* M = K % 3 == 0 ? Box : Bag;
+        Place(W, M, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), false, R.FRandRange(.85f, 1.15f));
+    }
+    for (int32 K = 0; K < 9; ++K)
+        Place(W, Cone, FVector(R.FRandRange(-6000.f, 1400.f), R.FRandRange(-1900.f, 1900.f), -10),
+              K % 2 ? FRotator(0, R.FRandRange(0.f, 360.f), 0) : FRotator(R.FRandRange(-5.f, 5.f), R.FRandRange(0.f, 360.f), 88.f), false);
+    Place(W, Keg, FVector(-4400, -1450, -10), FRotator(0, 0, 90), true);
+    Place(W, DeadTree, FVector(-7400, 600, -10), FRotator(0, 40, 0), true);
+    Place(W, DeadTree, FVector(-11000, -900, -10), FRotator(0, 200, 0), true, 1.2f);
+    Place(W, Trunk, FVector(-3200, 1100, -10), FRotator(0, 70, 90), true);   // a fallen trunk across the lawn
+
+    // --- Overgrowth and leaf fall: instanced, culled with distance.
+    TArray<FTransform> Grass, Weeds, Leaves;
+    for (int32 K = 0; K < 2600; ++K)
+    {
+        const FVector P(R.FRandRange(-12600.f, 1350.f), R.FRandRange(-2080.f, 2080.f), -10);
+        const FTransform T(FRotator(0, R.FRandRange(0.f, 360.f), 0), P, FVector(R.FRandRange(.7f, 1.4f)));
+        if (!OnPath(P)) Grass.Add(T);
+        if (K < 1800) Leaves.Add(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), P + FVector(R.FRandRange(-90.f, 90.f), 0, 0),
+                                            FVector(R.FRandRange(.8f, 1.6f))));
+    }
+    for (int32 K = 0; K < 900; ++K)
+    {
+        // Weeds push up along path edges and at the foot of every wall.
+        const int32 Side = R.RandBool() ? 1 : -1;
+        const bool bWall = K % 3 == 0;
+        const FVector P(R.FRandRange(-12600.f, 1350.f), Side * (bWall ? R.FRandRange(2120.f, 2190.f) : 1680.f + (R.RandBool() ? 1 : -1) * R.FRandRange(150.f, 200.f)), -10);
+        Weeds.Add(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), P, FVector(R.FRandRange(.8f, 1.5f))));
+    }
+    const TCHAR* Vars[] = {TEXT("VarA"), TEXT("VarB"), TEXT("VarC"), TEXT("VarD"), TEXT("VarE"), TEXT("VarF")};
+    auto Split = [&](const TCHAR* Asset, const TArray<FTransform>& All, int32 NVar, float Cull, bool bShadow)
+    {
+        for (int32 V = 0; V < NVar; ++V)
+        {
+            TArray<FTransform> Part;
+            for (int32 K = V; K < All.Num(); K += NVar) Part.Add(All[K]);
+            if (UStaticMesh* M = Mega(Asset, Vars[V])) Scatter(W, M, Part, Cull, bShadow);
+        }
+    };
+    Split(TEXT("grass_clumps_qmbr2"), Grass, 3, 6000.f, false);
+    Split(TEXT("curbside_weeds_uldlfcwja"), Weeds, 4, 5000.f, false);
+    Split(TEXT("dead_leaves_rbtpo"), Leaves, 3, 4500.f, false);
+
+    // --- Surface storytelling with Megascans decals, each traced onto the real surface.
+    const FVector Down(0, 0, -1);
+    const TCHAR* LeafDecals[] = {TEXT("fallen_leaves_sksrbch"), TEXT("autumn_leaves_se1iobh"), TEXT("maple_leaves_slxobeo"), TEXT("scattered_leaves_tbzmqvl")};
+    for (int32 K = 0; K < 160; ++K)
+        Stamp(W, LeafDecals[K % 4], FVector(R.FRandRange(-12600.f, 2900.f), R.FRandRange(-2150.f, 2150.f), 400), Down,
+              R.FRandRange(110.f, 290.f), R.FRandRange(0.f, 360.f));
+    const TCHAR* MudDecals[] = {TEXT("mud_splash_vlpgefpv"), TEXT("mud_stain_wbhtbcev")};
+    for (int32 K = 0; K < 44; ++K)
+    {
+        const int32 Side = R.RandBool() ? 1 : -1;
+        Stamp(W, MudDecals[K % 2], FVector(R.FRandRange(-12000.f, 1800.f), Side * (1680.f + R.FRandRange(-420.f, 420.f)), 400), Down,
+              R.FRandRange(70.f, 210.f), R.FRandRange(0.f, 360.f));
+    }
+    const TCHAR* Cracks[] = {TEXT("concrete_crack_sfelnxg"), TEXT("asphalt_crack_rmopu2p2")};
+    for (int32 K = 0; K < 56; ++K)
+    {
+        const bool bForecourt = K % 4 == 0;
+        const FVector P = bForecourt ? FVector(R.FRandRange(1400.f, 2100.f), R.FRandRange(-1900.f, 1900.f), 400)
+                                     : FVector(R.FRandRange(-12500.f, 1300.f), (R.RandBool() ? 1 : -1) * (1680.f + R.FRandRange(-120.f, 120.f)), 400);
+        Stamp(W, Cracks[K % 2], P, Down, R.FRandRange(60.f, 190.f), R.FRandRange(0.f, 360.f));
+    }
+    for (int32 K = 0; K < 8; ++K)
+        Stamp(W, TEXT("oil_stain_sdfplbi"), FVector(R.FRandRange(1150.f, 1750.f), R.FRandRange(-1900.f, 1900.f), 400), Down,
+              R.FRandRange(70.f, 160.f), R.FRandRange(0.f, 360.f));
+    for (int32 K = 0; K < 4; ++K)
+        Stamp(W, TEXT("tire_tracks_on_mud_seymxkg"), FVector(R.FRandRange(1250.f, 1500.f), R.FRandRange(-1500.f, 1500.f), 400), Down,
+              R.FRandRange(220.f, 320.f), R.FRandRange(-20.f, 20.f));
+    FVector Walk(-4200, 300, 400);   // a muddy trail of prints heading for the checkpoint
+    for (int32 K = 0; K < 34; ++K)
+    {
+        Walk += FVector(170.f, R.FRandRange(-40.f, 40.f), 0);
+        Stamp(W, TEXT("mud_footprint_sfdlqwk"), Walk + FVector(0, K % 2 ? 14.f : -14.f, 0), Down, 26.f, R.FRandRange(-8.f, 8.f));
+    }
+    // Walls: water streaks down the wings, cracks, and moss creeping up from the ground.
+    const TCHAR* Leaks[] = {TEXT("leakage_tcumebvc"), TEXT("subtle_leakage_tdiledyc"), TEXT("industrial_decal_leak_02_tdlodebc")};
+    for (int32 K = 0; K < 60; ++K)
+    {
+        const int32 Side = K % 2 ? 1 : -1;
+        Stamp(W, Leaks[K % 3], FVector(R.FRandRange(-11500.f, 1900.f), 0, R.FRandRange(300.f, 1700.f)), FVector(0, Side, 0),
+              R.FRandRange(140.f, 340.f), 90.f, 30.f);
+    }
+    for (int32 K = 0; K < 22; ++K)
+        Stamp(W, TEXT("wall_crack_selgtvn"), FVector(R.FRandRange(-11500.f, 1900.f), 0, R.FRandRange(100.f, 1500.f)),
+              FVector(0, K % 2 ? 1 : -1, 0), R.FRandRange(80.f, 200.f), R.FRandRange(0.f, 360.f), 30.f);
+    for (int32 K = 0; K < 30; ++K)
+        Stamp(W, TEXT("moss_patch_tjxpndh"), FVector(R.FRandRange(-11500.f, 1900.f), 0, R.FRandRange(10.f, 90.f)),
+              FVector(0, K % 2 ? 1 : -1, 0), R.FRandRange(80.f, 170.f), R.FRandRange(0.f, 360.f), 30.f);
+}
+
+// ------------------------------------------------------------------ Memorial Drive, the Charles, Harvard Bridge
+namespace
+{
+constexpr double CambridgeBank = -20000, BostonBank = -73500, WaterZ = -195, Reach = 130000;
+const FVector BridgeStart(CambridgeBank, -18200, 0);
+const FVector2D BridgeDir(-1, 0);
+
+UPointLightComponent* Lantern(UWorld* W, const FVector& At, float Intensity, float Radius)
+{
+    auto* Light = W->SpawnActor<APointLight>(At, FRotator::ZeroRotator);
+    auto* L = Cast<UPointLightComponent>(Light->GetLightComponent());
+    L->SetMobility(EComponentMobility::Movable);
+    L->SetLightColor(FLinearColor(1.f, .74f, .45f));
+    L->SetIntensityUnits(ELightUnits::Candelas);
+    L->SetIntensity(Intensity);
+    L->SetAttenuationRadius(Radius);
+    L->SetSourceRadius(10.f);
+    L->SetCastShadows(false);
+    return L;
+}
+
+UInstancedStaticMeshComponent* Globes(AActor* Owner, float Intensity)
+{
+    auto* G = NewObject<UInstancedStaticMeshComponent>(Owner);
+    G->SetMobility(EComponentMobility::Movable);
+    G->SetupAttachment(Owner->GetRootComponent());
+    G->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+    G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    G->SetCastShadow(false);
+    G->RegisterComponent();
+    if (auto* Glow = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")), Owner))
+    {
+        Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, .7f, .4f));
+        Glow->SetScalarParameterValue(TEXT("Intensity"), Intensity);
+        G->SetMaterial(0, Glow);
+    }
+    return G;
+}
+}
+
+void River(UWorld* W)
+{
+    AActor* Owner = NewActor(W);
+    FMeshData Paving, Granite, Water, Road, Stripe, Median, Fence, Green;
+    const FLinearColor Slush(0,0,0,1), Snowy(0,0,0,1);
+    // Leave an unobstructed promenade between the granite coping and the trees.
+    // The utility tunnel has open approaches at each end.
+    for (const auto& Interval : {FVector2D(-Reach,-8200),FVector2D(-2600,Reach)})
+        Paving.Box({-14200,(Interval.X+Interval.Y)*.5,-18},{1050,(Interval.Y-Interval.X)*.5,12},Slush);
+    for (int S : {-1,1}) Paving.Box({-14200.+S*745,-5400,-18},{305,2800,12},Slush);
+    Road.Box({-16300,0,-24},{1050,Reach,12});
+    Green.Box({-18150,0,-20},{800,Reach,12},FLinearColor(1,0,0));
+    Paving.Box({-19450,0,-16},{500,Reach,12},Slush);
+    for (double X : {-15250.,-17350.,-18950.})
+        Granite.Box({X,0,-11},{10,Reach,9});
+    for (double Y=-Reach; Y<Reach; Y+=720)
+        for (int S : {-1,1})
+            Stripe.Box({-16300.+S*505,Y,-11},{6,170,.5});
+    for (int S : {-1,1})
+    {
+        Median.Box({-16300.+S*13,0,-11},{6,Reach,.5});
+        Stripe.Box({-16300.+S*970,0,-11},{7,Reach,.5});
+    }
+    for (double Y : {-22000., -1200., 1200., 6600., 14600., 25800.})
+        for (int I=-9; I<=9; ++I)
+            Stripe.Box({-16300.+I*110,Y,-9.5},{31,185,.5});
+    Granite.Box({CambridgeBank+50,0,-151},{50,Reach,147});
+    Granite.Box({BostonBank-50,0,-151},{50,Reach,147});
+    Paving.Box({BostonBank-1250,0,-16},{1150,Reach,12},Slush);
+    Road.Box({BostonBank-3250,0,-22},{850,Reach,10});
+    // Two horizontal rails with occasional stone posts. Gaps at both approaches and gangways.
+    for (int Side : {-1,1})
+    {
+        double X = Side>0 ? CambridgeBank+30 : BostonBank-30;
+        for (int I=-520; I<520; ++I)
+        {
+            double Y=250.*I;
+            if (FMath::Abs(Y+18200)<1300 || (Side>0 && FMath::Abs(Y-26000)<500)) continue;
+            Fence.Box({X,Y,47},{4,4,51});
+            for (int Z : {43,97}) Fence.Box({X,Y+125.,double(Z)},{4,126,3});
+            if (I%5==0) Granite.Box({X,Y,50},{14,14,54});
+        }
+    }
+    constexpr int NX=286, NY=1400;
+    for (int I=0; I<=NX; ++I)
+        for (int J=0; J<=NY; ++J)
+        {
+            const int A = Water.Vert({FMath::Lerp(BostonBank,CambridgeBank,double(I)/NX),
+                Reach*(2.*J/NY-1.), WaterZ}, FVector::UpVector);
+            if (I && J) Water.Quad(A-NY-2,A-NY-1,A,A-1);
+        }
+    Emit(Owner,Green,Mat(TEXT("MI_Ground")),true);
+    Emit(Owner,Paving,Mat(TEXT("MI_Ground")),true);
+    Emit(Owner,Granite,Mat(TEXT("MI_Granite")),true);
+    Emit(Owner,Fence,Paint(Owner,{.042f,.062f,.065f},.65f,.33f),true);
+    Emit(Owner,Stripe,Paint(Owner,{.67f,.65f,.55f},0,.47f),false);
+    Emit(Owner,Median,Paint(Owner,{.8f,.47f,.06f},0,.5f),false);
+    Emit(Owner,Road,Mat(TEXT("M_WetRoad")),true)->ComponentTags.Add("WetRoad");
+    Emit(Owner,Water,Mat(TEXT("M_Charles")),false)->ComponentTags.Add("Basin");
+    Owner->Tags.Add("WeatherSurface");
+
+    FRandomStream Rand(404);
+    UMaterialInterface* Bark = Mat(TEXT("MI_Bark"));
+    UStaticMesh* Lamp = Prop(TEXT("street_lamp_01"));
+    for (int I=-40; I<=40; ++I)
+    {
+        double Y=I*1800.;
+        if (FMath::Abs(Y+18200)<1850) continue;
+        for (int S : {-1,1})
+        {
+            const double X = S>0 ? -18700. : -74400.;
+            GrowTree(W,{X+Rand.FRandRange(-95,95),Y+Rand.FRandRange(-320,320),-12},Rand,5,Rand.FRandRange(.8,1.33),Bark);
+            if (I%2==0 && Lamp)
+            {
+                const FVector At(X-S*325,Y+500,-6);
+                Place(W,Lamp,At,FRotator(0,S*90,0),true);
+                if (FMath::Abs(Y)<36000) Lantern(W,At+FVector(0,0,358),810,1850);
+            }
+        }
+        if (I%3==0) Place(W,Prop(TEXT("modular_street_seating")),{-19020.,Y+740,-5},FRotator(0,90,0),true);
+    }
+    Waterfront(W);
+    // Harvard Bridge: arched steel spans on granite piers, sidewalks, railings and a long line of lamps.
+    const double Length = (CambridgeBank - BostonBank) / -BridgeDir.X;
+    const int32 Spans = 20;
+    const double SpanLen = Length / Spans;
+    AActor* Bridge = NewActor(W, BridgeStart + FVector(0, 0, 0));
+    Bridge->GetRootComponent()->SetWorldRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(BridgeDir.Y, BridgeDir.X)), 0));
+    FMeshData Deck, Steel, Piers, Rail;
+    Deck.Box(FVector(Length / 2, 0, 415), FVector(Length / 2, 760, 22), Slush);
+    for (int32 S : {-1, 1})
+        Deck.Box(FVector(Length / 2, S * 920, 430), FVector(Length / 2, 160, 26), Snowy);
+    auto Arch = [&](FMeshData& M, double X0, double X1, double Y, double Thick, double Top, double Low, double High)
+    {
+        constexpr int32 Seg = 10;
+        for (int32 K = 0; K < Seg; ++K)
+        {
+            const double T0 = double(K) / Seg, T1 = double(K + 1) / Seg;
+            const double XA = FMath::Lerp(X0, X1, T0), XB = FMath::Lerp(X0, X1, T1);
+            const double ZA = Low + (High - Low) * FMath::Sin(PI * T0), ZB = Low + (High - Low) * FMath::Sin(PI * T1);
+            for (int32 S : {-1, 1})
+            {
+                const FVector Nn(0, S, 0);
+                const double YY = Y + S * Thick / 2;
+                M.Quad(M.Vert(FVector(XA, YY, ZA), Nn), M.Vert(FVector(XB, YY, ZB), Nn),
+                       M.Vert(FVector(XB, YY, Top), Nn), M.Vert(FVector(XA, YY, Top), Nn));
+            }
+            FVector Under = FVector(-(ZB - ZA), 0, XB - XA).GetSafeNormal();
+            if (Under.Z > 0) Under = -Under;
+            M.Quad(M.Vert(FVector(XA, Y - Thick / 2, ZA), Under), M.Vert(FVector(XB, Y - Thick / 2, ZB), Under),
+                   M.Vert(FVector(XB, Y + Thick / 2, ZB), Under), M.Vert(FVector(XA, Y + Thick / 2, ZA), Under));
+        }
+    };
+    auto* LampGlobes = Globes(Bridge, 400.f);
+    for (int32 K = 0; K < Spans; ++K)
+    {
+        const double X0 = K * SpanLen, X1 = X0 + SpanLen;
+        for (int32 S : {-1, 1}) Arch(Steel, X0 + 120, X1 - 120, S * 1090, 34, 450, 150, 330);
+        for (const double Y : {-560.0, 0.0, 560.0}) Arch(Steel, X0 + 120, X1 - 120, Y, 26, 395, 170, 335);
+        Piers.Box(FVector(X1, 0, -330), FVector(170, 1220, 470));
+        Piers.Box({X1,0,153},{189,1240,24});
+        Steel.Box({X1,0,282},{96,1090,112});
+        for (int S : {-1,1})
+        {
+            Steel.Box({X0+SpanLen*.5,S*1090.,424},{SpanLen*.5,32,16});
+            for (int J=1; J<10; ++J)
+            {
+                const double H=154+178*FMath::Sin(PI*J/10.);
+                Steel.Box({X0+SpanLen*J/10,S*1107.,(420+H)*.5},{7,6,(420-H)*.5});
+            }
+        }
+        for (int32 S : {-1, 1})
+        {
+            Piers.Box(FVector(X1, S * 1340, -330), FVector(110, 130, 450));        // cutwaters
+            Piers.Box(FVector(X1, S * 1440, -330), FVector(55, 60, 430));
+        }
+        for (int32 S : {-1, 1})
+        {
+            // Lamp standard at every span joint, both sidewalks.
+            Rail.Tube(FVector(X0 + 40, S * 1050, 455), FVector(X0 + 40, S * 1050, 960), 7, 5, 8, false);
+            LampGlobes->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X0 + 40, S * 1050, 985), FVector(.7f)));
+        }
+    }
+    for (int32 S : {-1, 1})
+    {
+        Rail.Box(FVector(Length / 2, S * 1085, 560), FVector(Length / 2, 5, 4));
+        Rail.Box(FVector(Length / 2, S * 1085, 500), FVector(Length / 2, 3, 3));
+        for (double X = 0; X < Length; X += 260)
+            Rail.Box(FVector(X, S * 1085, 505), FVector(3, 3, 55));
+    }
+    // Sloping abutments meet the deck at walking height on both banks.
+    for (int End : {-1,1})
+    {
+        const double X = End<0 ? 0 : Length;
+        const double Run = End<0 ? 5100 : 2990;
+        for (int Lane=-1; Lane<=1; ++Lane)
+        {
+            const double Y=Lane*920., Width=Lane?160:760, Top=Lane?456:437;
+            FVector Nn(End*Top,0,Run);
+            Nn.Normalize();
+            Deck.Quad(Deck.Vert({X,Y-Width,Top},Nn),Deck.Vert({X,Y+Width,Top},Nn),
+                Deck.Vert({X+Run*End,Y+Width,-4},Nn),Deck.Vert({X+Run*End,Y-Width,-4},Nn));
+            if (Lane)
+            {
+                const double Edge=Lane*1078.;
+                const FVector Normal(0,Lane,0);
+                Piers.Quad(Piers.Vert({X,Edge,-50},Normal),Piers.Vert({X,Edge,456},Normal),
+                    Piers.Vert({X+Run*End,Edge,-4},Normal),Piers.Vert({X+Run*End,Edge,-50},Normal));
+                for (int H : {46,104}) Rail.Tube({X,Edge,456.+H},{X+Run*End,Edge,H-4.},5,5,8,true);
+                for (double T=0;T<=1;T+=.05)
+                    Rail.Box({X+Run*End*T,Edge,506.-460*T},{4,4,55});
+            }
+        }
+    }
+    FMeshData Lines;
+    for (double X=200;X<Length;X+=660)
+        for (int S : {-1,1}) Lines.Box({X,S*380.,438},{148,6,.5});
+    for (int S : {-1,1}) Lines.Box({Length*.5,S*12.,438},{Length*.5,5,.5});
+    Emit(Bridge,Lines,Paint(Bridge,{.68f,.62f,.49f},0,.44f),false);
+    Emit(Bridge,Deck,Mat(TEXT("M_WetRoad")),true)->ComponentTags.Add("WetRoad");
+    Bridge->Tags.Add("WeatherSurface");
+    Emit(Bridge, Steel, Paint(Bridge, FLinearColor(.07f, .085f, .1f), .55f, .48f), false);
+    Emit(Bridge, Piers, Mat(TEXT("MI_Granite")), true);
+    Emit(Bridge, Rail, Paint(Bridge, FLinearColor(.03f, .032f, .035f), .6f, .4f), true);
+    // A handful of real lights at the Cambridge end so the nearest standards light the snow and water.
+    for (int32 K = 0; K < Spans; ++K)
+        for (int32 S : {-1, 1})
+        {
+            const FVector Local(K * SpanLen + 40, S * 1050, 960);
+            Lantern(W, Bridge->GetActorTransform().TransformPosition(Local), 900.f, 2400.f);
+        }
+}
+
+// ------------------------------------------------------------------ the wider campus and city
+int32 CityBuildings(UWorld* W)
+{
+    TArray<uint8> Bytes;
+    const FString Path = FPaths::ProjectDir() / TEXT("SourceAssets/CampusWorld/world.bin");
+    if (!FFileHelper::LoadFileToArray(Bytes, *Path) || Bytes.Num() < 4) return 0;
+    int64 At = 0;
+    auto U32 = [&]() { uint32 V = 0; FMemory::Memcpy(&V, Bytes.GetData() + At, 4); At += 4; return V; };
+    auto F32 = [&]() { float V = 0; FMemory::Memcpy(&V, Bytes.GetData() + At, 4); At += 4; return V; };
+    UMaterialInterface* Styles[3] = {Mat(TEXT("MI_FacadeLimestone")), Mat(TEXT("MI_FacadeBrick")), Mat(TEXT("MI_FacadeModern"))};
+    AActor* Owner = NewActor(W);
+    const uint32 Chunks = U32();
+    int32 Tris = 0;
+    for (uint32 C = 0; C < Chunks && At < Bytes.Num(); ++C)
+    {
+        const uint8 Style = Bytes[At++];
+        const uint32 NV = U32();
+        TArray<FVector> P;
+        P.SetNumUninitialized(NV);
+        for (uint32 I = 0; I < NV; ++I) { const float X = F32(), Y = F32(), Z = F32(); P[I] = FVector(X, Y, Z); }
+        const uint32 NT = U32();
+        FMeshData M;
+        M.V.Reserve(NT * 3);
+        for (uint32 T = 0; T < NT; ++T)
+        {
+            const uint32 A = U32(), B = U32(), Cc = U32();
+            if (A >= NV || B >= NV || Cc >= NV) continue;
+            // The survey includes bridge and embankment solids that intersect the basin.
+            if (FMath::Min3(P[A].X,P[B].X,P[Cc].X)<-13150) continue;
+            // Same convention as the court survey: the visible side is Cross(C - A, B - A).
+            const FVector Nn = FVector::CrossProduct(P[Cc] - P[A], P[B] - P[A]).GetSafeNormal();
+            M.I.Append({M.Vert(P[A], Nn), M.Vert(P[B], Nn), M.Vert(P[Cc], Nn)});
+        }
+        Tris += M.I.Num() / 3;
+        if (!M.I.IsEmpty()) Emit(Owner, M, Styles[FMath::Min<uint8>(Style, 2)], true);
+    }
+    UE_LOG(LogTemp, Display, TEXT("City: %u chunks, %d triangles"), Chunks, Tris);
+
+    // Streets from OpenStreetMap (Tools/build_roads.py): asphalt carriageways, then concrete sidewalks.
+    TArray<uint8> RoadBytes;
+    if (FFileHelper::LoadFileToArray(RoadBytes, *(FPaths::ProjectDir() / TEXT("SourceAssets/CampusWorld/roads.bin"))))
+    {
+        Bytes = MoveTemp(RoadBytes);
+        At = 0;
+        UMaterialInterface* Surfaces[2] = {Mat(TEXT("MI_Asphalt")), Mat(TEXT("MI_Ground"))};
+        for (int32 Layer = 0; Layer < 2 && At + 4 <= Bytes.Num(); ++Layer)
+        {
+            const uint32 NV = U32();
+            FMeshData M;
+            for (uint32 I = 0; I < NV; ++I)
+            {
+                const float X = F32(), Y = F32(), Z = F32();
+                M.Vert(FVector(X, Y, Z), FVector::UpVector, FLinearColor(0, 0, 0, 1));   // R = 0: bare pavement, no leaf layer
+            }
+            const uint32 NT = U32();
+            for (uint32 T = 0; T < NT; ++T)
+            {
+                const uint32 A = U32(), B = U32(), Cc = U32();
+                if (A < NV && B < NV && Cc < NV && FMath::Min3(M.V[A].X,M.V[B].X,M.V[Cc].X)>-13150) M.I.Append({int32(A), int32(B), int32(Cc)});
+            }
+            Emit(Owner, M, Surfaces[Layer], false);
+            UE_LOG(LogTemp, Display, TEXT("Streets layer %d: %u triangles"), Layer, NT);
+        }
+    }
+    return int32(Chunks);
+}
+
+// ------------------------------------------------------------------ Back Bay skyline
+void Skyline(UWorld* W)
+{
+    UMaterialInterface* Facade = Mat(TEXT("M_Facade"));
+    auto Variant = [&](AActor* Owner, FLinearColor Wall, float Lit, float Intensity)
+    {
+        auto* M = UMaterialInstanceDynamic::Create(Facade, Owner);
+        M->SetVectorParameterValue(TEXT("WallColor"), Wall);
+        M->SetScalarParameterValue(TEXT("LitFraction"), Lit);
+        M->SetScalarParameterValue(TEXT("LitIntensity"), Intensity);
+        return M;
+    };
+    FRandomStream Rand(1873);
+    AActor* Owner = NewActor(W);
+    // Beacon Street row houses facing the river, then mid-rise blocks receding into the haze.
+    FMeshData Brown, Brick, Stone, Modern, Ground;
+    Ground.Box(FVector(-125000, 0, -30), FVector(48000, 170000, 20), FLinearColor(1, 0, 0, 1));
+    for (double Y = -126000; Y < 143000; )
+    {
+        const double Width = Rand.FRandRange(550, 1100), Height = Rand.FRandRange(1280, 2170);
+        FMeshData& Target = Rand.FRand() < .55f ? Brown : (Rand.FRand() < .6f ? Brick : Stone);
+        Target.Box(FVector(-79300, Y + Width / 2, Height / 2 - 20), FVector(1300, Width / 2 - 8, Height / 2));
+        Target.Box({-77960,Y+Width*.5,Height*.42},{85,Width*.27,Height*.42});
+        Target.Box({-78340,Y+Width*.7,Height+92},{50,65,128});
+        Target.Box({-77990,Y+Width*.5,Height-55},{60,Width*.5,38});
+        Y += Width;
+    }
+    for (int32 I = 0; I < 260; ++I)
+    {
+        const double X = Rand.FRandRange(-84000, -170000), Y = Rand.FRandRange(-90000, 160000);
+        const double Height = Rand.FRand() < .05f ? Rand.FRandRange(5000, 11000) : Rand.FRandRange(1500, 3600);
+        const double Sx = Rand.FRandRange(1500, 4200), Sy = Rand.FRandRange(1500, 4200);
+        (Height > 6000 ? Modern : (Rand.FRand() < .5f ? Brick : Stone)).Box(FVector(X, Y, Height / 2), FVector(Sx, Sy, Height / 2));
+    }
+    // The far bank needs a continuous tree line against the Beacon Street facades.
+    TArray<FTransform> Trees;
+    for (int I=0; I<310; ++I)
+    {
+        const double Y=Rand.FRandRange(-125000,126000);
+        if (FMath::Abs(Y+18200)>1550)
+            Trees.Emplace(FRotator(0,Rand.FRand()*360,0),FVector(-75500+Rand.FRandRange(-240,240),Y,-25),FVector(Rand.FRandRange(.65,1.3)));
+    }
+    Scatter(W,Mega(TEXT("dead_tree_qletl")),Trees,220000,true);
+    // Prudential Tower (~229 m) and its crown, about 1.4 km south and 0.8 km east of Killian Court.
+    const FVector Pru(-138000, 78000, 0);
+    Modern.Box(Pru + FVector(0, 0, 10800), FVector(2600, 2600, 10800));
+    Modern.Box(Pru + FVector(0, 0, 22100), FVector(2100, 2100, 500));
+    Modern.Box(Pru + FVector(0, 0, 23300), FVector(900, 900, 700));
+    Modern.Box(Pru - FVector(0, 0, 0) + FVector(0, 0, 900), FVector(9000, 6000, 900));
+    // Christmas Eve: most offices are dark; homes along Beacon Street are lit.
+    Emit(Owner, Brown, Variant(Owner, FLinearColor(.16f, .085f, .06f), .3f, 4.5f), true);
+    Emit(Owner, Brick, Variant(Owner, FLinearColor(.2f, .09f, .065f), .22f, 4.f), true);
+    Emit(Owner, Stone, Variant(Owner, FLinearColor(.36f, .33f, .3f), .18f, 4.f), true);
+    Emit(Owner, Modern, Variant(Owner, FLinearColor(.24f, .25f, .27f), .2f, 5.f), true);
+    Emit(Owner, Ground, Mat(TEXT("MI_Asphalt")), true);
+    // John Hancock Tower (~241 m): a thin rhomboid glass slab set at an angle to the street grid.
+    AActor* Hancock = NewActor(W, FVector(-111000, 140000, 0));
+    Hancock->GetRootComponent()->SetWorldRotation(FRotator(0, 31, 0));
+    FMeshData Slab;
+    Slab.Box(FVector(0, 0, 12050), FVector(4400, 1600, 12050));
+    Emit(Hancock, Slab, Variant(Hancock, FLinearColor(.035f, .05f, .07f), .25f, 5.f), false);
+}
+}

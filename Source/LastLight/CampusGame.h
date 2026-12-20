@@ -1,0 +1,424 @@
+﻿#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "CampusGame.generated.h"
+
+class UAnimSequence;
+class UCameraComponent;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class USpotLightComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
+class UPrimitiveComponent;
+
+enum class EWeapon : uint8 { Crowbar, Bat, Machete, Axe, Pistol, Rifle, Count };
+enum class EPickup : uint8 { Health, Ammo, Weapon };
+enum class ERun : uint8 { Story, Waves, Explore };
+enum class EStrain : uint8 { Drifter, Stalker, Screamer, Brute, Sleeper, Hunter };
+enum class EZombieKind : uint8 { Walker, Runner, Crawler };
+
+class USkeletalMeshComponent;
+
+struct FWeaponSpec
+{
+    const TCHAR* Name;
+    const TCHAR* Prop;      // world pickup mesh: /Game/Props/<Prop>/SM_<Prop>, or a full object path
+    float Damage;
+    float Cooldown;
+    float Reach;
+    bool bRanged;
+    bool bFlipGrip;         // melee: handle sits at the +end of the mesh's long axis
+    int32 ClipSize;         // firearms only
+    bool bAuto;             // hold to fire
+};
+const FWeaponSpec& WeaponSpec(EWeapon Weapon);
+
+DECLARE_DELEGATE_OneParam(FWeaponSlotDelegate, int32);
+
+UCLASS()
+class LASTLIGHT_API AStudentCharacter : public ACharacter
+{
+    GENERATED_BODY()
+public:
+    AStudentCharacter();
+    virtual void BeginPlay() override;
+    virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+    virtual void Tick(float DeltaSeconds) override;
+    void Hurt(float Amount);
+    bool CanAct() const;
+    void Give(EWeapon Weapon);
+    void Equip(EWeapon Weapon);
+    void ResetLoadout();
+    void StartReload();
+    void Attack();
+    void Shove();
+    void ThrowFlare();
+    void WeatherChange();
+    void Campaign();
+    void Survival();
+    void Roam();
+    void Travel();
+    void ToggleHUD();
+    void Inventory();
+    void Treat();
+    void Craft();
+    void BuildCover();
+    void Leave();
+    bool bPack=false, bCleanView=false, bSprint=false, bWinded=false;
+    float Energy=100, Infection=0, Held=0;
+    int32 Kits=0, Scrap=0;
+    float ShoveCooldown = 0;
+    float ShoveTime = 0;
+    int32 Flares = 2;
+
+    float Health = 100.f;
+    float AttackCooldown = 0.f;
+    float DamageFeedback = 0.f;
+    float HitFeedback = 0.f;
+    float Recoil = 0.f;
+    bool bInteracting = false;
+    bool bGodMode = false;
+    bool bTrigger = false;
+    bool bAiming = false;
+    int32 Ammo = 0;            // shared reserve rounds
+    int32 Clip = 0;            // rounds in the current firearm (mirrors Clips[Current])
+    int32 Clips[int32(EWeapon::Count)] = {};
+    float Reloading = 0.f;
+    float TracerTime = 0.f;
+    int32 Kills = 0;
+    EWeapon Current = EWeapon::Crowbar;
+    bool Owned[int32(EWeapon::Count)] = {};
+
+    UPROPERTY() UCameraComponent* Camera;
+    UPROPERTY() USpotLightComponent* Flashlight;
+    UPROPERTY() USkeletalMeshComponent* Arms;     // first-person mannequin arms (UE5 template)
+    UPROPERTY() USkeletalMeshComponent* Gun;      // template pistol / rifle
+    UPROPERTY() UStaticMeshComponent* Weapon;     // melee weapon held in the hand
+    UPROPERTY() UPointLightComponent* Muzzle;
+    UPROPERTY() UStaticMeshComponent* Tracer;
+    UPROPERTY() UStaticMeshComponent* Flash;
+private:
+    void Forward(float Value);
+    void Right(float Value);
+    void Turn(float Value);
+    void Look(float Value);
+    void ToggleLight();
+    void SprintOn();
+    void SprintOff();
+    void InteractOn();
+    void InteractOff();
+    void Restart();
+    void JumpOn();
+    void JumpOff();
+    void SkipCine();
+    void TriggerOn();
+    void TriggerOff();
+    void AimOn();
+    void AimOff();
+    void Slot(int32 Index);
+    void NextWeapon();
+    void PrevWeapon();
+    void Cycle(int32 Step);
+    void PlayArms(UAnimSequence* Anim, bool bLoop, float Rate = 1.f);
+    UAnimSequence* IdleClip() const;
+    UPROPERTY() UAnimSequence* PistolIdle;
+    UPROPERTY() UAnimSequence* PistolFire;
+    UPROPERTY() UAnimSequence* PistolReload;
+    UPROPERTY() UAnimSequence* PistolEquip;
+    UPROPERTY() UAnimSequence* RifleIdle;
+    UPROPERTY() UAnimSequence* RifleFire;
+    UPROPERTY() UAnimSequence* RifleReload;
+    UPROPERTY() UAnimSequence* RifleEquip;
+    UPROPERTY() UAnimSequence* Swings[3];
+    FName HandSocket = NAME_None;
+    float ArmsTimeLeft = 0.f;
+    int32 ArmsWarm = 0;
+    bool bArmsPlaced = false;
+    FVector ArmsBase = FVector::ZeroVector;
+    float AimAlpha = 0.f;
+    float BobTime = 0.f;
+    FVector2D Sway = FVector2D::ZeroVector;
+    int32 SwingIndex = 0;
+};
+
+UCLASS()
+class LASTLIGHT_API ACampusZombie : public ACharacter
+{
+    GENERATED_BODY()
+public:
+    ACampusZombie();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    void Setup(EZombieKind InKind, int32 Wave, FRandomStream& Rand);
+    // Hit at a world point. bHeavy: axe/bat-class blow. bHead: head shot. bBlade: can sever.
+    void TakeHit(float Damage, const FVector& From, const FVector& Point, bool bHeavy, bool bHead, bool bBlade);
+    bool IsAlive() const { return State != EState::Dying; }
+    void RecoilFrom(const FVector& Direction, float Duration, float Force);
+    void Alert(bool bShriek = true);
+    void MakeFeeder(const FVector& Victim);       // crouched over a body, unaware until disturbed
+    void MakeLurker();                            // stands swaying, unaware until it sees the player
+    void MakeCorpse(FRandomStream& Rand);         // a victim lying in the snow
+    FVector HeadLocation() const;
+    void BeginSink();                             // corpse sinks out of sight, then is removed
+    float DeadTime = 0.f;
+    bool bSinking = false;
+
+    EStrain Strain=EStrain::Drifter;
+    float CallCooldown=0, VaultCooldown=0;
+    bool bLimp=false;
+    EZombieKind Kind = EZombieKind::Walker;
+    float Health = 3.f;
+    float Speed = 180.f;
+    float Bite = 12.f;
+    float Blood = 0.f;
+    bool bAware = true;
+    bool bFeeder = false;
+    bool bCorpse = false;
+
+    UPROPERTY() UAnimSequence* Idle;
+    UPROPERTY() UAnimSequence* Walk;
+    UPROPERTY() UAnimSequence* Run;
+    UPROPERTY() UAnimSequence* Crawl;
+    UPROPERTY() UAnimSequence* CrawlRun;
+    UPROPERTY() UAnimSequence* Swipe;
+    UPROPERTY() UAnimSequence* Chomp;
+    UPROPERTY() UAnimSequence* Scream;
+    UPROPERTY() UAnimSequence* Death;
+    UPROPERTY() UAnimSequence* Death2;
+    UPROPERTY() UMaterialInstanceDynamic* Skin;
+private:
+    enum class EState : uint8 { Emerging, Chasing, Attacking, Dying };
+    void Play(UAnimSequence* Anim, bool bLoop, float Rate = 1.f);
+    void SetRate(float Rate);
+    void UpdatePose(float Dt, const FVector& Direction);
+    float BreathTimer = 0;
+    float StepDistance = 0;
+    float DistractImmunity = 0;
+    UPROPERTY() class USphereComponent* Skull;
+    UPROPERTY() UAnimSequence* NeckBite;
+    float StaggerLength = 0;
+    float StaggerSide = 0;
+    float PhaseOffset = 0;
+    float StrikeTime = 0;
+    float Pace = 1;
+    float Jaw = 0;
+    float AlertDelay = 0;
+    float StuckTime = 0;
+    float TurnSide = 1;
+    void StartChasing();
+    void Die(const FVector& Fling, bool bSever);
+    FName FindBone(const TCHAR* Token, const TCHAR* Avoid = nullptr) const;
+    UPROPERTY() UAnimSequence* Moving;
+    float MoveRate = 1.f;
+    EState State = EState::Emerging;
+    float StateTime = 0.f;
+    float StateLength = 0.f;
+    bool bStruck = false;
+    float Stagger = 0.f;          // reeling from a blow
+    float JerkTimer = 2.f;
+    float JerkTime = 0.f;         // spasm in progress
+    float Lunge = 0.f;            // lunge burst in progress
+    float LungeCooldown = 0.f;
+    float AwareTimer = 0.f;       // lurkers give up waiting eventually
+
+    FVector FeedAt = FVector::ZeroVector;
+    UPROPERTY() UAnimSequence* Playing;
+};
+
+// A blood droplet in flight (or a snow puff): simple ballistic particle, drawn as an instanced sphere.
+struct FDroplet
+{
+    FVector P, V;
+    float Size;
+    bool bSnow;
+    bool bEmber = false;
+};
+
+UCLASS()
+class LASTLIGHT_API ACampusPickup : public AActor
+{
+    GENERATED_BODY()
+public:
+    ACampusPickup();
+    virtual void Tick(float DeltaSeconds) override;
+    void Setup(EPickup InKind, EWeapon InWeapon, float RespawnSeconds);
+    EPickup Kind = EPickup::Health;
+    EWeapon WeaponKind = EWeapon::Crowbar;
+    float Respawn = 0.f;     // 0 = single use
+    float Hidden = 0.f;
+    UPROPERTY() UStaticMeshComponent* Mesh;
+    UPROPERTY() UPointLightComponent* Glint;
+};
+
+UCLASS()
+class LASTLIGHT_API ACampusGameMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    ACampusGameMode();
+    virtual void StartPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    void ResetRound();
+    ERun Run=ERun::Story;
+    int32 Stage=0, Stop=0;
+    bool bSaved=false;
+    float Hold=0, Rescue=0, EscapeTime=0;
+    FVector Guide(const FVector& P) const;
+    const TCHAR* Task() const;
+    bool AtTask(const FVector& P) const;
+    void Advance(AStudentCharacter* Player, bool Skip=false);
+    void ChangeMode(ERun Next);
+    void BeginStory(AStudentCharacter* Player);
+    void SwitchGrid(bool Powered);
+    void StoryTick(float Dt,AStudentCharacter* Player);
+    void VerifyStory(AStudentCharacter* Player);
+    void CallPack(const FVector& At);
+    UPROPERTY() TArray<AActor*> Crew;
+    UPROPERTY() AActor* Aircraft;
+    UPROPERTY() AActor* Blades;
+    UPROPERTY() TArray<AActor*> Cover;
+    UPROPERTY() TArray<class USkeletalMesh*> Variants;
+    UPROPERTY() class UPhysicsAsset* RagdollAsset = nullptr;
+    UPROPERTY() class ACharlesWeather* Weather;
+    int32 Alive() const;
+    int32 Remaining() const { return Alive() + ToSpawn; }
+    void Announce(const FString& Text, float Seconds = 3.f);
+    void Notify(const FString& Text);
+    void ZombieKilled(ACampusZombie* Zombie);
+    bool Frozen() const;
+    // Gore and impact feedback.
+    void Spray(const FVector& At, const FVector& Dir, int32 Count, float Speed, bool bSnow = false);
+    void Splat(const FVector& At, const FVector& Normal, float Size, float Wet = 1.f);
+    void Pool(const FVector& At, float Size);
+    void Fountain(USkeletalMeshComponent* Mesh, FName Bone, float Seconds);
+    void HitStop(float Seconds);
+    void Sound(FName Name, const FVector& At, float Gain = 1, float Pitch = 1);
+    void AlertNear(const FVector& At, float Radius);
+    void LaunchFlare(const FVector& Origin, const FVector& Aim);
+    float FlareTime = 0;
+    FVector FlareAt = FVector::ZeroVector;
+    bool bLanded = false;
+
+    enum class EPhase : uint8 { Intermission, Fighting, Barricade, Won };
+    static constexpr int32 FinalWave = 6;
+    EPhase Phase = EPhase::Intermission;
+    int32 Wave = 0;
+    int32 ToSpawn = 0;
+    float PhaseTimer = 0.f;
+    float SpawnTimer = 0.f;
+    FVector Entrance = FVector(2600, 0, 100);
+    float Barricade = 0.f;
+    float Elapsed = 0.f;
+    bool bWon = false;
+    bool bCapture = false;   // -HeroShot: deterministic beauty capture
+    bool bCaptureLive = false;
+    FString Banner;
+    float BannerTime = 0.f;
+    FString Toast;
+    float ToastTime = 0.f;
+    UPROPERTY() TArray<ACampusZombie*> Zombies;
+    UPROPERTY() TArray<ACampusPickup*> Pickups;
+    UPROPERTY() UInstancedStaticMeshComponent* Snow;     // drifting leaves
+    UPROPERTY() TArray<UPointLightComponent*> FlickerLights;
+    TArray<float> FlickerBase;
+    UPROPERTY() UMaterialInstanceDynamic* LobbyGlow;
+
+    // ---- Wave cinematics (Cinematics.cpp): a unique sequence when each wave starts and when it is cleared.
+    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory };
+    bool InCinematic() const { return Cine != ECine::None; }
+    void SkipCinematic();
+    float CineBars = 0.f;          // letterbox amount, 0..1 (eases in and out)
+    FString CineTitle, CineSubtitle;
+    float CineTitleAlpha = 0.f;
+    UPROPERTY() ACampusZombie* LastKilled = nullptr;
+private:
+    struct FCineShot
+    {
+        FVector From = FVector::ZeroVector, To = FVector::ZeroVector;   // camera path (eased)
+        FVector LookFrom = FVector::ZeroVector, LookTo = FVector::ZeroVector;   // aim point when no actor is tracked
+        TWeakObjectPtr<AActor> Track;          // aim at (and focus on) this actor
+        FVector TrackOffset = FVector::ZeroVector;
+        int32 TrackCast = -1;                  // >= 0: track the Nth zombie staged in this sequence
+        bool bOrbit = false;                   // circle Track / LookFrom instead of following From -> To
+        float Radius = 0, Height = 0, AngleFrom = 0, AngleTo = 0;
+        float FovFrom = 60, FovTo = 60, Duration = 3, Dilation = 1, FStop = 4, Shake = .35f;
+        FString Title, Subtitle;
+        uint8 Event = 0;                       // staging performed when the shot begins
+    };
+    ECine Cine = ECine::None;
+    TArray<FCineShot> CineShots;
+    int32 CineShot = -1;
+    float CineTime = 0.f;
+    bool bCineFrozen = false;      // review captures hold a shot at its midpoint
+    UPROPERTY() class ACameraActor* CineCamera;
+    UPROPERTY() TArray<ACampusZombie*> CineCast;   // zombies staged for the current sequence
+    int32 WaveKillBase = 0;
+    float WaveClock = 0.f;
+    int32 CineCheck = 0;
+    float CineCheckTime = 0.f;
+    void PlayCinematic(ECine Type);
+    void BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P);
+    void BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P, int32 Kills, float Seconds);
+    void BeginShot(int32 Index);
+    void TickCinematic(float RealDt);
+    void EndCinematic(bool bRestoreView);
+    void StageEvent(uint8 Event, const FVector& P);
+    void VerifyCinematics(float RealDt);
+    UPROPERTY() TMap<FName, class USoundWave*> Effects;
+    UPROPERTY() class USoundAttenuation* Falloff;
+    void BuildCampus();
+    void StartWave();
+    void SpawnZombie(const FVector& At, EZombieKind Kind, EStrain Strain=EStrain::Drifter);
+    bool FindSpawnPoint(FVector& Out);
+    void PlacePickups();
+    void PlaceVictims();
+    void TickCapture(float Dt);
+    void VerifyInfected(AStudentCharacter* Player);
+    void VerifyRagdoll(AStudentCharacter* Player);
+public:
+    class UPhysicsAsset* RagdollFor(class USkeletalMeshComponent* Mesh);
+    void TrimCorpses();
+private:
+    int32 CheckStep = 0;
+    bool bCheckPassed = true;
+    void TickBlood(float Dt);
+    void TickFlare(float Dt);
+    FVector FlareVelocity = FVector::ZeroVector;
+    UPROPERTY() AActor* Flare;
+    UPROPERTY() UPointLightComponent* FlareLight;
+    FRandomStream Rand;
+    TArray<FDroplet> Droplets;
+    struct FFountainJet { TWeakObjectPtr<USkeletalMeshComponent> Mesh; FName Bone; float Time; };
+    TArray<FFountainJet> Jets;
+    struct FPoolGrowth { TWeakObjectPtr<class UDecalComponent> Decal; float T; FVector Full; };
+    TArray<FPoolGrowth> Pools;
+    TArray<TWeakObjectPtr<class UDecalComponent>> Decals;
+    double HitStopUntil = 0;
+    UPROPERTY() UInstancedStaticMeshComponent* BloodDrops;
+    UPROPERTY() UInstancedStaticMeshComponent* SnowPuffs;
+    UPROPERTY() UInstancedStaticMeshComponent* Embers;
+    UPROPERTY() UMaterialInterface* DecalMaterial;
+    UPROPERTY() TArray<UMaterialInterface*> MegaBlood;   // scanned blood stains for pools
+    UPROPERTY() UPrimitiveComponent* Luggage;
+    int32 PhysicsCheckPhase = 0;
+    FVector RestPosition;
+    float ShotSettle = 0.f;
+    int32 ShotPhase = 0;
+    float CombatTimer = 0.f;
+    FString ShotPath;
+    UPROPERTY() TArray<AActor*> BarricadeActors;
+};
+
+UCLASS()
+class LASTLIGHT_API ACampusHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+private:
+    void Label(const FString& Text, float X, float Y, FLinearColor Color, float Scale, bool bCenter = false);
+};

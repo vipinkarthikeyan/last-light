@@ -1,0 +1,57 @@
+Quixel Megascans assets downloaded from Fab (https://www.fab.com/sellers/Quixel%20Megascans), "high" quality tier.
+Price: free. Licence: Fab Standard License (accepted by the project owner on their Epic account, 2026-12-19).
+Downloaded 2026-12-19 through the owner's signed-in browser at their request.
+
+Surfaces (glTF, 4K textures: base colour, ORM, normal, height)
+  forest_floor_sfjmafua            Forest Floor               https://www.fab.com/listings/dae56d09-862c-4f77-9e72-a41281c49633
+  sand_grass_pjwde0                Sand Grass                 https://www.fab.com/listings/36a26dff-bc3b-4a5f-810f-1f7c5f3efebf
+  wet_soil_ground_shqnchva         Wet Soil Ground            https://www.fab.com/listings/bfae5e52-8e11-47b9-9863-efc977f70577
+  cracked_asphalt_sivodcfa         Cracked Asphalt            https://www.fab.com/listings/cad1cf28-8109-4018-8d94-f041d00d44c7
+  concrete_pavement_wjvnbdv        Concrete Pavement          https://www.fab.com/listings/95544273-7917-4ce1-af1b-854b4d687596
+  rusty_metal_vmghfhro             Rusty Metal                https://www.fab.com/listings/0f3590ca-1022-4590-8e2f-2d016df91b8a
+
+3D assets (FBX + texture set)
+  sandbag_barrier_udtvegsfa        Sandbag Barrier            https://www.fab.com/listings/faf00b4b-6eac-4f9d-9f40-db96763cbd10
+  concrete_barrier_tlirffpfa       Concrete Barrier           https://www.fab.com/listings/8ce89649-c62a-4779-96fa-ca8ed4006287
+  industrial_junkyard_storage_pallet_wood_tarp_xiwcfassc  Pallet with Tarp  https://www.fab.com/listings/90893ea5-4909-4694-9e1b-416162109836
+  trash_bag_vdkiejjga              Trash Bag                  https://www.fab.com/listings/8b4faac0-7914-4198-b24c-cdbc5ee95c56
+  cardboard_box_tihmcgqva          Cardboard Box              https://www.fab.com/listings/e98f96d2-7f27-4a30-a12e-42c349162b8f
+  wooden_barrel_tmgpcg2fa          Wooden Barrel              https://www.fab.com/listings/a9d0d237-ef5b-47f3-b153-f6b4ab9733f1
+  rusty_metal_barrel_ui1maewga     Rusty Metal Barrel         https://www.fab.com/listings/5f4c0800-6c8d-4945-8fdf-6855ab6a566d
+  dead_leaves_rbtpo                Dead Leaves (scatter)      https://www.fab.com/listings/1b8a6ba2-0883-468c-8bdf-b46b93babe59
+  brick_debris_tfcnacapa           Brick Debris               https://www.fab.com/listings/91674610-cf54-4c23-8c11-a3c564b0016f
+  cement_rubble_rinet              Cement Rubble              https://www.fab.com/listings/00305c89-b94f-496b-85fd-978b43939c11
+  concrete_rubble_pile_ujriaadga   Concrete Rubble Pile       https://www.fab.com/listings/f07637e3-5af8-436d-bb47-4552285e539e
+  industrial_sawmill_vehicle_tire_rubber_weathered_01_yc2kdcsqx  Weathered Tire  https://www.fab.com/listings/38fce45f-30a3-4b84-ae6f-dc4fd90273c8
+  wooden_planks_vkbhceaqx          Wooden Planks              https://www.fab.com/listings/77ef7e40-4021-4203-894c-8f6a8039e85e
+  traffic_cone_uhrhabqfa           Traffic Cone               https://www.fab.com/listings/af905a0b-5d43-4d1f-8623-6213daed84af
+  burnt_firewood_ti2laacqx         Burnt Firewood             https://www.fab.com/listings/68655f7a-2586-4090-ac08-0840a0043188
+  curbside_weeds_uldlfcwja         Curbside Weeds (3D plant)  https://www.fab.com/listings/539d8f07-1517-4a91-a4ff-7f1c9fc010ea
+  grass_clumps_qmbr2               Grass Clumps (3D plant)    https://www.fab.com/listings/e6d0a66a-3db0-4049-a1db-a1cfe1c1073b
+  english_ivy_rkeit                English Ivy (3D plant)     https://www.fab.com/listings/3b14e8ce-d4fe-4efa-af61-16335108b36f
+  alder_tree_trunk_tkkobfdfa       Alder Tree Trunk           https://www.fab.com/listings/85be0523-547e-4c6f-81e6-8a349770ba3a
+  dead_tree_qletl                  Dead Tree                  https://www.fab.com/listings/c0c4ec3a-8773-4175-9136-4e505acc5140
+
+Not obtainable as files (Unreal Engine format only, needs the Fab plugin inside Unreal Editor):
+  Norway Maple, European Beech, European Hornbeam, European Black Alder (full trees with foliage).
+
+Decals (texture sets, 4K; wall crack 2K), Megascans via Fab, free, Fab Standard License
+  mud_splash_vlpgefpv              https://www.fab.com/listings/e234399a-3696-4ac2-be75-e99d8a6e615e
+  mud_stain_wbhtbcev               https://www.fab.com/listings/0c20290d-5a14-4003-aaec-eba1704a4f01
+  leakage_tcumebvc                 https://www.fab.com/listings/222f00a8-11a2-4e82-b429-d40d836de0c7
+  subtle_leakage_tdiledyc          https://www.fab.com/listings/184ee400-98af-4ada-913e-1b404bbf5a29
+  industrial_decal_leak_02_tdlodebc https://www.fab.com/listings/ff00c083-8e31-435e-8dfc-6b2c4528eea3
+  concrete_crack_sfelnxg           https://www.fab.com/listings/2766256e-9b07-45e7-b6f6-84e6b02c32b7
+  asphalt_crack_rmopu2p2           https://www.fab.com/listings/faf4ac0f-c456-44e1-9d72-895c67d3a860
+  wall_crack_selgtvn               https://www.fab.com/listings/47553167-f060-4903-bd60-7ec56d5eae0d
+  oil_stain_sdfplbi                https://www.fab.com/listings/8db4e28d-197e-4c65-8d18-03ca346920e3
+  moss_patch_tjxpndh               https://www.fab.com/listings/b5fad446-5ca0-44b1-96cf-74051936b0e6
+  fallen_leaves_sksrbch            https://www.fab.com/listings/b5f169f0-1b20-49aa-b363-df9c0f5d35dd
+  autumn_leaves_se1iobh            https://www.fab.com/listings/c303884b-503d-47c8-b906-26157f6e5ae0
+  maple_leaves_slxobeo             https://www.fab.com/listings/5a724a7b-468c-4a8b-a0c4-cbaf88ff3e2b
+  scattered_leaves_tbzmqvl         https://www.fab.com/listings/af3ec587-1641-4b32-a312-d343e6d52d58
+  mud_footprint_sfdlqwk            https://www.fab.com/listings/80f62861-e236-4b8b-99ad-5c813b432a21
+  tire_tracks_on_mud_seymxkg       https://www.fab.com/listings/045ed3f6-833e-496a-9a66-14a089a2f135
+  blood_stain_sg3bdgoc             https://www.fab.com/listings/b28be71e-db27-4b90-b822-3586319d8455
+  blood_stain_sheadaac             https://www.fab.com/listings/cce4d53a-6581-460a-834d-56e98ea121a4
+  blood_stain_shdvfihc             https://www.fab.com/listings/571bfffe-bffe-49b0-a953-eed1f7591c49

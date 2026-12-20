@@ -1,0 +1,2705 @@
+#include "CampusGame.h"
+#include "InfectedAnim.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "Components/SphereComponent.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundWave.h"
+#include "HeroScene.h"
+#include "CharlesWeather.h"
+#include "AIController.h"
+#include "ProceduralMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/InputComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "ContentStreaming.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ShaderCompiler.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+    const FWeaponSpec GWeapons[] = {
+        {TEXT("CROWBAR"),        TEXT("crowbar_01"),     1.0f, .55f, 215.f,  false, false, 0, false},
+        {TEXT("BASEBALL BAT"),   TEXT("baseball_bat"),   1.6f, .72f, 235.f,  false, false, 0, false},
+        {TEXT("MACHETE"),        TEXT("machete"),        1.5f, .42f, 205.f,  false, false, 0, false},
+        {TEXT("FIRE AXE"),       TEXT("wooden_axe"),     3.2f, 1.0f, 225.f,  false, false, 0, false},
+        {TEXT("SERVICE PISTOL"), TEXT("service_pistol"), 2.0f, .22f, 6000.f, true,  false, 12, false},
+        {TEXT("CARBINE"),        TEXT("/Game/Weapons/Rifle/Meshes/SM_Rifle.SM_Rifle"), 1.6f, .095f, 8000.f, true, false, 30, true},
+    };
+
+    void Tint(UStaticMeshComponent* Mesh, FLinearColor Color)
+    {
+        if (UMaterialInstanceDynamic* Mat = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+            Mat->SetVectorParameterValue(TEXT("Color"), Color);
+    }
+
+    AStaticMeshActor* Shape(UWorld* World, const TCHAR* MeshName, FVector Position,
+        FVector Scale, FLinearColor Color, bool bCollision = true, FRotator Rotation = FRotator::ZeroRotator)
+    {
+        auto* Actor = World->SpawnActor<AStaticMeshActor>(Position, Rotation);
+        auto* Mesh = Actor->GetStaticMeshComponent();
+        Mesh->SetMobility(EComponentMobility::Movable);
+        const FString Path = FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), MeshName, MeshName);
+        Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
+        Mesh->SetCollisionProfileName(bCollision ? TEXT("BlockAll") : TEXT("NoCollision"));
+        Actor->SetActorScale3D(Scale);
+        if (Color == FLinearColor(.55f, .52f, .44f))
+            Mesh->SetMaterial(0, Hero::Mat(TEXT("MI_DressedStone")));
+        else if (Color == FLinearColor(.72f, .81f, .92f))
+            Mesh->SetMaterial(0, Hero::Mat(TEXT("MI_Snow")));
+        else
+            Tint(Mesh, Color);
+        return Actor;
+    }
+
+    ACampusGameMode* Mode(const UWorld* World)
+    {
+        return Cast<ACampusGameMode>(UGameplayStatics::GetGameMode(World));
+    }
+
+    UAnimSequence* Clip(const TCHAR* Name)
+    {
+        return LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Characters/Zombie/%s.%s"), Name, Name));
+    }
+
+    int32 LongAxis(const FVector& E) { return (E.X >= E.Y && E.X >= E.Z) ? 0 : (E.Y >= E.Z ? 1 : 2); }
+    int32 ShortAxis(const FVector& E) { return (E.X <= E.Y && E.X <= E.Z) ? 0 : (E.Y <= E.Z ? 1 : 2); }
+}
+
+const FWeaponSpec& WeaponSpec(EWeapon Weapon) { return GWeapons[FMath::Clamp(int32(Weapon), 0, int32(EWeapon::Count) - 1)]; }
+
+// ================================================================== player
+namespace
+{
+    UAnimSequence* Manny(const TCHAR* Path)
+    {
+        return LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Characters/Mannequins/Anims/%s"), Path));
+    }
+
+    void FirstPerson(UPrimitiveComponent* C)
+    {
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->CastShadow = false;
+        C->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+    }
+}
+
+AStudentCharacter::AStudentCharacter()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
+    GetCharacterMovement()->MaxWalkSpeed = 470.f;
+    Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Eyes"));
+    Camera->SetupAttachment(GetRootComponent());
+    Camera->SetRelativeLocation(FVector(0, 0, 64));
+    Camera->bUsePawnControlRotation = true;
+    Camera->FieldOfView = 88.f;
+    // First-person rendering: arms and weapons get their own FOV and scale, so they never clip into walls.
+    Camera->SetEnableFirstPersonFieldOfView(true);
+    Camera->SetFirstPersonFieldOfView(68.f);
+    Camera->SetEnableFirstPersonScale(true);
+    Camera->SetFirstPersonScale(.6f);
+    Flashlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Flashlight"));
+    Flashlight->SetupAttachment(Camera);
+    Flashlight->SetRelativeLocation(FVector(15, 15, -15));
+    Flashlight->SetIntensityUnits(ELightUnits::Candelas);
+    Flashlight->SetIntensity(380.f);
+    Flashlight->SetAttenuationRadius(2400.f);
+    Flashlight->SetInnerConeAngle(9.f);
+    Flashlight->SetOuterConeAngle(22.f);
+    Flashlight->SetLightColor(FLinearColor(1.f, .93f, .82f));
+    Flashlight->SetSourceRadius(3.f);
+
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> MannyMesh(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+    Arms = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Arms"));
+    Arms->SetupAttachment(Camera);
+    if (MannyMesh.Succeeded()) Arms->SetSkeletalMesh(MannyMesh.Object);
+    Arms->SetRelativeRotation(FRotator(0, -90, 0));
+    Arms->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+    Arms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    FirstPerson(Arms);
+    Gun = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Gun"));
+    Gun->SetupAttachment(Arms);
+    FirstPerson(Gun);
+    Weapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MeleeWeapon"));
+    Weapon->SetupAttachment(Arms);
+    FirstPerson(Weapon);
+
+    Muzzle = CreateDefaultSubobject<UPointLightComponent>(TEXT("MuzzleFlash"));
+    Muzzle->SetupAttachment(Camera);
+    Muzzle->SetRelativeLocation(FVector(70, 14, -8));
+    Muzzle->SetLightColor(FLinearColor(1.f, .7f, .35f));
+    Muzzle->SetAttenuationRadius(900.f);
+    Muzzle->SetIntensity(0.f);
+    Muzzle->SetCastShadows(false);
+    auto* Fill = CreateDefaultSubobject<UPointLightComponent>(TEXT("CharacterFill"));
+    Fill->SetupAttachment(Camera);
+    Fill->SetRelativeLocation(FVector(-60, 40, 80));
+    Fill->SetIntensityUnits(ELightUnits::Candelas);
+    Fill->SetIntensity(105.f);
+    Fill->SetAttenuationRadius(3500.f);
+    Fill->SetLightColor(FLinearColor(.75f, .82f, 1.f));
+    Fill->SetCastShadows(false);
+    Fill->SetLightingChannels(false, true, false);
+    // A broad, cool bounce only on characters. Keep the backlit silhouettes
+    // legible across the court without bleaching faces at arm's length.
+    auto* Bounce = CreateDefaultSubobject<UPointLightComponent>(TEXT("SkyBounce"));
+    Bounce->SetupAttachment(Camera);
+    Bounce->SetRelativeLocation(FVector(-620, -210, 250));
+    Bounce->SetIntensityUnits(ELightUnits::Candelas);
+    Bounce->SetIntensity(1680.f);
+    Bounce->SetAttenuationRadius(5200);
+    Bounce->SetLightColor(FLinearColor(.75f,.84f,1.f));
+    Bounce->SetCastShadows(false);
+    Bounce->SetLightingChannels(false, true, false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    Tracer = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Tracer"));
+    Tracer->SetupAttachment(GetRootComponent());
+    Tracer->SetUsingAbsoluteLocation(true);
+    Tracer->SetUsingAbsoluteRotation(true);
+    Tracer->SetUsingAbsoluteScale(true);
+    Tracer->SetStaticMesh(Cylinder.Object);
+    Tracer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Tracer->CastShadow = false;
+    Tracer->SetVisibility(false);
+    Flash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Flash"));
+    Flash->SetupAttachment(Gun);
+    Flash->SetStaticMesh(Sphere.Object);
+    Flash->SetRelativeScale3D(FVector(.09f, .05f, .05f));
+    FirstPerson(Flash);
+    Flash->SetVisibility(false);
+}
+
+void AStudentCharacter::BeginPlay()
+{
+    Super::BeginPlay();
+    PistolIdle = Manny(TEXT("Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS"));
+    PistolFire = Manny(TEXT("Pistol/MM_Pistol_Fire.MM_Pistol_Fire"));
+    PistolReload = Manny(TEXT("Pistol/MM_Pistol_Reload.MM_Pistol_Reload"));
+    PistolEquip = Manny(TEXT("Pistol/MM_Pistol_Equip.MM_Pistol_Equip"));
+    RifleIdle = Manny(TEXT("Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"));
+    RifleFire = Manny(TEXT("Rifle/MM_Rifle_Fire.MM_Rifle_Fire"));
+    RifleReload = Manny(TEXT("Rifle/MM_Rifle_Reload.MM_Rifle_Reload"));
+    RifleEquip = Manny(TEXT("Rifle/MM_Rifle_Equip.MM_Rifle_Equip"));
+    Swings[0] = Manny(TEXT("Unarmed/Attack/MM_Attack_01.MM_Attack_01"));
+    Swings[1] = Manny(TEXT("Unarmed/Attack/MM_Attack_02.MM_Attack_02"));
+    Swings[2] = Manny(TEXT("Unarmed/Attack/MM_Attack_03.MM_Attack_03"));
+    // Only the arms belong in a first-person view.
+    for (const TCHAR* Bone : {TEXT("neck_01"), TEXT("thigh_l"), TEXT("thigh_r")})
+        Arms->HideBoneByName(Bone, PBO_None);
+    // The template attaches weapons to a grip socket on the right hand; find whichever this mesh carries.
+    FString Sockets;
+    for (const FName& S : Arms->GetAllSocketNames())
+    {
+        Sockets += S.ToString() + TEXT(" ");
+        const FString N = S.ToString();
+        if (N.Equals(TEXT("HandGrip_R"), ESearchCase::IgnoreCase)) HandSocket = S;
+    }
+    if (HandSocket == NAME_None) HandSocket = TEXT("hand_r");
+    UE_LOG(LogTemp, Display, TEXT("FP arms: hand socket %s (sockets: %s)"), *HandSocket.ToString(), *Sockets);
+    Gun->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
+    Weapon->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
+    PlayArms(IdleClip(), true);
+}
+
+void AStudentCharacter::SetupPlayerInputComponent(UInputComponent* Input)
+{
+    Super::SetupPlayerInputComponent(Input);
+    Input->BindAxis("Forward", this, &AStudentCharacter::Forward);
+    Input->BindAxis("Right", this, &AStudentCharacter::Right);
+    Input->BindAxis("Turn", this, &AStudentCharacter::Turn);
+    Input->BindAxis("Look", this, &AStudentCharacter::Look);
+    Input->BindAction("Attack", IE_Pressed, this, &AStudentCharacter::TriggerOn);
+    Input->BindAction("Attack", IE_Released, this, &AStudentCharacter::TriggerOff);
+    Input->BindAction("Aim", IE_Pressed, this, &AStudentCharacter::AimOn);
+    Input->BindAction("Aim", IE_Released, this, &AStudentCharacter::AimOff);
+    Input->BindKey(EKeys::F1, IE_Pressed, this, &AStudentCharacter::Campaign);
+    Input->BindKey(EKeys::F2, IE_Pressed, this, &AStudentCharacter::Survival);
+    Input->BindKey(EKeys::F3, IE_Pressed, this, &AStudentCharacter::Roam);
+    Input->BindKey(EKeys::F4, IE_Pressed, this, &AStudentCharacter::ToggleHUD);
+    Input->BindKey(EKeys::M, IE_Pressed, this, &AStudentCharacter::Travel);
+    Input->BindKey(EKeys::Tab, IE_Pressed, this, &AStudentCharacter::Inventory);
+    Input->BindKey(EKeys::H, IE_Pressed, this, &AStudentCharacter::Treat);
+    Input->BindKey(EKeys::C, IE_Pressed, this, &AStudentCharacter::Craft);
+    Input->BindKey(EKeys::B, IE_Pressed, this, &AStudentCharacter::BuildCover);
+    Input->BindKey(EKeys::G, IE_Pressed, this, &AStudentCharacter::Leave);
+    Input->BindAction("Weather", IE_Pressed, this, &AStudentCharacter::WeatherChange);
+    Input->BindAction("Shove", IE_Pressed, this, &AStudentCharacter::Shove);
+    Input->BindAction("Flare", IE_Pressed, this, &AStudentCharacter::ThrowFlare);
+    Input->BindAction("Flashlight", IE_Pressed, this, &AStudentCharacter::ToggleLight);
+    Input->BindAction("Sprint", IE_Pressed, this, &AStudentCharacter::SprintOn);
+    Input->BindAction("Sprint", IE_Released, this, &AStudentCharacter::SprintOff);
+    Input->BindAction("Interact", IE_Pressed, this, &AStudentCharacter::InteractOn);
+    Input->BindAction("Interact", IE_Released, this, &AStudentCharacter::InteractOff);
+    Input->BindAction("Restart", IE_Pressed, this, &AStudentCharacter::Restart);
+    Input->BindAction("Jump", IE_Pressed, this, &AStudentCharacter::JumpOn);
+    Input->BindAction("Jump", IE_Released, this, &AStudentCharacter::JumpOff);
+    Input->BindAction("Skip", IE_Pressed, this, &AStudentCharacter::SkipCine);
+    Input->BindAction("NextWeapon", IE_Pressed, this, &AStudentCharacter::NextWeapon);
+    Input->BindAction("PrevWeapon", IE_Pressed, this, &AStudentCharacter::PrevWeapon);
+    for (int32 I = 0; I < int32(EWeapon::Count); ++I)
+        Input->BindAction<FWeaponSlotDelegate>(*FString::Printf(TEXT("Weapon%d"), I + 1), IE_Pressed, this, &AStudentCharacter::Slot, I);
+}
+
+bool AStudentCharacter::CanAct() const
+{
+    const auto* GM = Mode(GetWorld());
+    return GM && Health > 0 && !GM->bWon && !GM->InCinematic();
+}
+void AStudentCharacter::Forward(float V) { if (CanAct()) AddMovementInput(GetActorForwardVector(), V); }
+void AStudentCharacter::Right(float V) { if (CanAct()) AddMovementInput(GetActorRightVector(), V); }
+void AStudentCharacter::Turn(float V) { if (Health > 0) { AddControllerYawInput(V); Sway.X = FMath::Clamp(Sway.X + V * .6f, -3.f, 3.f); } }
+void AStudentCharacter::Look(float V) { if (Health > 0) { AddControllerPitchInput(V); Sway.Y = FMath::Clamp(Sway.Y + V * .6f, -3.f, 3.f); } }
+void AStudentCharacter::ToggleLight() { Flashlight->ToggleVisibility(); }
+void AStudentCharacter::SprintOn() { bSprint = true; bAiming = false; }
+void AStudentCharacter::SprintOff() { bSprint = false; }
+void AStudentCharacter::InteractOn() { bInteracting = true; }
+void AStudentCharacter::InteractOff() { bInteracting = false; }
+void AStudentCharacter::JumpOn()
+{
+    if (auto* GM = Mode(GetWorld()); GM && GM->InCinematic()) { GM->SkipCinematic(); return; }
+    if (CanAct()) Jump();
+}
+void AStudentCharacter::SkipCine() { if (auto* GM = Mode(GetWorld())) GM->SkipCinematic(); }
+void AStudentCharacter::JumpOff() { StopJumping(); }
+void AStudentCharacter::TriggerOn() { bTrigger = true; Attack(); }
+void AStudentCharacter::TriggerOff() { bTrigger = false; }
+void AStudentCharacter::AimOn() { bAiming = WeaponSpec(Current).bRanged; }
+void AStudentCharacter::AimOff() { bAiming = false; }
+void AStudentCharacter::Restart()
+{
+    // R restarts only once the round is over; otherwise it reloads.
+    auto* GM = Mode(GetWorld());
+    if (GM && (Health <= 0 || GM->bWon)) GM->ResetRound();
+    else StartReload();
+}
+
+void AStudentCharacter::StartReload()
+{
+    const FWeaponSpec& S = WeaponSpec(Current);
+    if (!S.bRanged || Reloading > 0 || Clips[int32(Current)] >= S.ClipSize || Ammo <= 0 || !CanAct()) return;
+    UAnimSequence* Anim = Current == EWeapon::Rifle ? RifleReload : PistolReload;
+    PlayArms(Anim, false);
+    Reloading = Anim ? Anim->GetPlayLength() : 1.5f;
+    bAiming = false;
+}
+
+void AStudentCharacter::Slot(int32 Index) { if (CanAct()) Equip(EWeapon(Index)); }
+void AStudentCharacter::NextWeapon() { Cycle(1); }
+void AStudentCharacter::PrevWeapon() { Cycle(-1); }
+void AStudentCharacter::Cycle(int32 Step)
+{
+    const int32 Count = int32(EWeapon::Count);
+    for (int32 I = 1; I < Count; ++I)
+    {
+        const int32 Next = (int32(Current) + Step * I + Count * 4) % Count;
+        if (Owned[Next]) { Equip(EWeapon(Next)); return; }
+    }
+}
+
+void AStudentCharacter::ResetLoadout()
+{
+    for (bool& B : Owned) B = false;
+    for (int32& C : Clips) C = 0;
+    Ammo = 0;
+    Clip = 0;
+    Reloading = 0;
+    Kills = 0;
+    ShoveTime = ShoveCooldown = 0;
+    Flares = 2;
+    bTrigger = bAiming = false;
+    if (auto* Glow = UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Light")), this))
+    {
+        Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, .62f, .25f));
+        Glow->SetScalarParameterValue(TEXT("Intensity"), 160.f);
+        Tracer->SetMaterial(0, Glow);
+        Flash->SetMaterial(0, Glow);
+    }
+    Owned[int32(EWeapon::Crowbar)] = true;
+    Equip(EWeapon::Crowbar);
+}
+
+void AStudentCharacter::Give(EWeapon W)
+{
+    const FWeaponSpec& S = WeaponSpec(W);
+    if (S.bRanged)
+    {
+        if (!Owned[int32(W)]) Clips[int32(W)] = S.ClipSize;
+        Ammo += S.ClipSize * 2;
+    }
+    Owned[int32(W)] = true;
+    Equip(W);
+}
+
+UAnimSequence* AStudentCharacter::IdleClip() const
+{
+    return Current == EWeapon::Rifle ? RifleIdle : PistolIdle;   // melee weapons are held in the pistol-ready pose
+}
+
+void AStudentCharacter::PlayArms(UAnimSequence* Anim, bool bLoop, float Rate)
+{
+    if (!Anim || !Arms) return;
+    Arms->PlayAnimation(Anim, bLoop);
+    if (auto* Node = Arms->GetSingleNodeInstance()) Node->SetPlayRate(Rate);
+    ArmsTimeLeft = bLoop ? 0.f : Anim->GetPlayLength() / Rate;
+}
+
+void AStudentCharacter::Equip(EWeapon W)
+{
+    if (!Owned[int32(W)]) return;
+    const bool bChanged = W != Current;
+    Current = W;
+    Reloading = 0;
+    AttackCooldown = FMath::Max(AttackCooldown, .3f);
+    const FWeaponSpec& S = WeaponSpec(W);
+    Clip = Clips[int32(W)];
+    if (S.bRanged)
+    {
+        Gun->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, W == EWeapon::Rifle
+            ? TEXT("/Game/Weapons/Rifle/Meshes/SKM_Rifle.SKM_Rifle") : TEXT("/Game/Weapons/Pistol/Meshes/SKM_Pistol.SKM_Pistol")));
+        Gun->SetVisibility(true);
+        Weapon->SetVisibility(false);
+        const FName MuzzleSocket = Gun->DoesSocketExist(TEXT("Muzzle")) ? FName(TEXT("Muzzle")) : NAME_None;
+        Flash->AttachToComponent(Gun, FAttachmentTransformRules::SnapToTargetNotIncludingScale, MuzzleSocket);
+        if (MuzzleSocket == NAME_None && Gun->GetSkeletalMeshAsset())
+            Flash->SetRelativeLocation(FVector(0, Gun->GetSkeletalMeshAsset()->GetBounds().BoxExtent.Y * 1.8f, 8));
+        Muzzle->AttachToComponent(Flash, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+        if (bChanged) PlayArms(W == EWeapon::Rifle ? RifleEquip : PistolEquip, false, 1.4f);
+        else PlayArms(IdleClip(), true);
+    }
+    else
+    {
+        Gun->SetVisibility(false);
+        Weapon->SetVisibility(true);
+        UStaticMesh* M = Hero::Prop(S.Prop);
+        Weapon->SetStaticMesh(M);
+        if (M)
+        {
+            // Grip the handle end in the fist, the head of the weapon pointing forward and up.
+            const FBox B = M->GetBoundingBox();
+            const int32 Axis = LongAxis(B.GetExtent());
+            FVector Long = FVector::ZeroVector;
+            Long[Axis] = S.bFlipGrip ? -1 : 1;
+            FVector Grip = B.GetCenter();
+            Grip[Axis] = S.bFlipGrip ? B.Max[Axis] - 6.f : B.Min[Axis] + 6.f;
+            const FQuat Q = FQuat::FindBetweenNormals(Long, FVector(0, 0, 1));
+            Weapon->SetRelativeTransform(FTransform(Q, -Q.RotateVector(Grip)));
+        }
+        PlayArms(IdleClip(), true);
+    }
+}
+
+void AStudentCharacter::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    if (auto* Rules=Mode(GetWorld()); Rules && CanAct())
+    {
+        const bool Touring=Rules->Run==ERun::Explore;
+        const bool Running=bSprint && !bWinded && !bAiming && Held<=0;
+        Energy=Touring ? 100.f : FMath::Clamp(Energy+Dt*(Running && GetVelocity().Size2D()>200 ? -9.f : 16.f),0.f,100.f);
+        if (Energy<=0) bWinded=true;
+        if (Energy>=32) bWinded=false;
+        Held=FMath::Max(0.f,Held-Dt);
+        GetCharacterMovement()->MaxWalkSpeed=Held>0 ? 40 : (Running ? (Touring ? 980 : 730) : 470)
+            * (Health<35 ? .78f : 1.f) * (1.f-Infection*.002f);
+        if (Infection>=75) Health=FMath::Max(0.f,Health-Dt*1.2f);
+    }
+    ShoveTime = FMath::Max(0.f, ShoveTime - Dt);
+    ShoveCooldown = FMath::Max(0.f, ShoveCooldown - Dt);
+    AttackCooldown = FMath::Max(0.f, AttackCooldown - Dt);
+    DamageFeedback = FMath::Max(0.f, DamageFeedback - Dt);
+    HitFeedback = FMath::Max(0.f, HitFeedback - Dt);
+    Recoil = FMath::Max(0.f, Recoil - Dt * 7.f);
+    TracerTime = FMath::Max(0.f, TracerTime - Dt);
+    const bool HideHands=bCleanView || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
+    if (Arms->bHiddenInGame!=HideHands)
+    {
+        Arms->SetHiddenInGame(HideHands);
+        Gun->SetHiddenInGame(HideHands);
+        Weapon->SetHiddenInGame(HideHands);
+    }
+    Tracer->SetVisibility(TracerTime > 0);
+    Muzzle->SetIntensity(Recoil > .75f ? 9000.f * Recoil : 0.f);
+    Flash->SetVisibility(Recoil > .8f);
+    Flash->SetRelativeRotation(FRotator(0, 0, FMath::FRandRange(0.f, 360.f)));
+    const FWeaponSpec& S = WeaponSpec(Current);
+    if (bTrigger && S.bAuto && AttackCooldown <= 0) Attack();
+    if (ArmsTimeLeft > 0)
+    {
+        ArmsTimeLeft -= Dt;
+        if (ArmsTimeLeft <= 0) PlayArms(IdleClip(), true);
+    }
+    if (Reloading > 0)
+    {
+        Reloading -= Dt;
+        if (Reloading <= 0)
+        {
+            const int32 Take = FMath::Min(S.ClipSize - Clips[int32(Current)], Ammo);
+            Clips[int32(Current)] += Take;
+            Ammo -= Take;
+        }
+    }
+    Clip = Clips[int32(Current)];
+
+    // Seat the arms so the mannequin's eyes are the camera (once the idle pose has evaluated).
+    if (!bArmsPlaced && ++ArmsWarm > 2)
+    {
+        const FVector Head = Camera->GetComponentTransform().InverseTransformPosition(Arms->GetBoneLocation(TEXT("head")));
+        ArmsBase = Arms->GetRelativeLocation() - Head + FVector(-4.f, 0.f, -9.f);
+        bArmsPlaced = true;
+        UAnimSingleNodeInstance* Node = Arms->GetSingleNodeInstance();
+        UE_LOG(LogTemp, Display, TEXT("FP arms placed: head(cam space)=%s base=%s anim=%s playing=%d mesh=%s"), *Head.ToString(), *ArmsBase.ToString(),
+            Node && Node->GetCurrentAsset() ? *Node->GetCurrentAsset()->GetName() : TEXT("none"), Node ? int32(Node->IsPlaying()) : -1,
+            Arms->GetSkeletalMeshAsset() ? *Arms->GetSkeletalMeshAsset()->GetName() : TEXT("none"));
+    }
+    // Hip vs aim-down-sights, walk bob, look sway and recoil kick.
+    AimAlpha = FMath::FInterpTo(AimAlpha, bAiming && S.bRanged && Reloading <= 0 ? 1.f : 0.f, Dt, 12.f);
+    Camera->SetFieldOfView(FMath::Lerp(88.f, 62.f, AimAlpha));
+    const float SpeedFactor = FMath::Clamp(GetVelocity().Size2D() / 470.f, 0.f, 1.5f);
+    BobTime += Dt * (2.f + SpeedFactor * 7.f);
+    Sway = FMath::Vector2DInterpTo(Sway, FVector2D::ZeroVector, Dt, 6.f);
+    const float Calm = 1.f - .85f * AimAlpha + Infection*.005f;
+    const FVector Hip(0.f, 9.f, -7.f);
+    const float Thrust = FMath::Sin(PI * ShoveTime / .34f);
+    const FVector Bob(Thrust * 27.f - Recoil * (S.bAuto ? 3.f : 6.f),
+                      FMath::Sin(BobTime) * 1.2f * (.25f + SpeedFactor) * Calm - Sway.X * Calm,
+                      FMath::Abs(FMath::Cos(BobTime)) * -1.4f * (.25f + SpeedFactor) * Calm + Sway.Y * Calm);
+    Arms->SetRelativeLocation(ArmsBase + Hip * (1.f - AimAlpha) + Bob);
+    Arms->SetRelativeRotation(FRotator(Recoil * 2.5f + Thrust * 8, -90.f + Sway.X * .8f * Calm, -Thrust * 14));
+    if ((GetActorLocation().Z < -700 || (GetActorLocation().Z < -220 && GetActorLocation().X < -20000
+        && GetActorLocation().X > -73500)) && Health>0 && !bGodMode)
+    {
+        const bool Boston=GetActorLocation().X < -46750;
+        SetActorLocation(FVector(Boston?-74100:-19500,GetActorLocation().Y,140),false,nullptr,ETeleportType::TeleportPhysics);
+        GetCharacterMovement()->StopMovementImmediately();
+        Hurt(14);
+    }
+}
+
+void AStudentCharacter::Hurt(float Amount)
+{
+    if (!CanAct() || Amount <= 0 || bGodMode) return;
+    Infection=FMath::Min(100.f,Infection+Amount*.85f);
+    DamageFeedback = .45f;
+    Health = FMath::Max(0.f, Health - Amount);
+    AddControllerPitchInput(FMath::FRandRange(-.6f, .6f));
+    AddControllerYawInput(FMath::FRandRange(-.8f, .8f));
+    if (Health <= 0) GetCharacterMovement()->StopMovementImmediately();
+}
+
+void AStudentCharacter::Shove()
+{
+    if (Held>0) { Held=0; AttackCooldown=0; ShoveCooldown=0; }
+    if (!CanAct() || ShoveCooldown > 0 || AttackCooldown > 0) return;
+    auto* GM = Mode(GetWorld());
+    GM->Sound(TEXT("Swing"), GetActorLocation(), .46f, .8f);
+    ShoveCooldown = 3.2f;
+    ShoveTime = AttackCooldown = .34f;
+    bAiming = false;
+    Reloading = 0;
+    PlayArms(IdleClip(), true);
+    ArmsTimeLeft = 0;
+    const FVector At = GetActorLocation();
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(this);
+    for (auto* Z : GM->Zombies)
+    {
+        if (!IsValid(Z) || !Z->IsAlive()) continue;
+        const FVector Delta = Z->GetActorLocation() - At;
+        if (Delta.Size() > 205 || FVector::DotProduct(Delta.GetSafeNormal2D(), GetActorForwardVector()) < .32f) continue;
+        FHitResult Hit;
+        if (GetWorld()->LineTraceSingleByChannel(Hit, At, At + Delta, ECC_Visibility, Query) && Hit.GetActor() != Z) continue;
+        GM->Sound(TEXT("Impact"), Z->GetActorLocation(), .6f);
+        Z->RecoilFrom(Delta.GetSafeNormal2D(), .94f, 780.f);
+        HitFeedback = .12f;
+    }
+}
+
+void AStudentCharacter::WeatherChange()
+{
+    auto* GM=Mode(GetWorld());
+    if (!GM || !GM->Weather) return;
+    GM->Weather->CycleWeather();
+    const TCHAR* Types[]={TEXT("Dynamic weather"),TEXT("Clear"),TEXT("Thunderstorm"),TEXT("Night")};
+    GM->Notify(Types[GM->Weather->Preset]);
+}
+
+void AStudentCharacter::ThrowFlare()
+{
+    if (!CanAct() || AttackCooldown > 0 || Reloading > 0) return;
+    auto* GM = Mode(GetWorld());
+    if (GM->FlareTime > 0) return;
+    if (Flares == 0) { GM->Notify(TEXT("Out of flares. One arrives after each wave.")); return; }
+    --Flares;
+    AttackCooldown = ShoveTime = .34f;
+    bAiming = false;
+    GM->LaunchFlare(Camera->GetComponentLocation(), GetControlRotation().Vector());
+}
+
+void AStudentCharacter::Attack()
+{
+    auto* GM = Mode(GetWorld());
+    if (!GM || !CanAct() || AttackCooldown > 0 || Reloading > 0) return;
+    const FWeaponSpec& S = WeaponSpec(Current);
+    const FVector Start = Camera->GetComponentLocation();
+    const FVector Aim = GetControlRotation().Vector();
+    FCollisionQueryParams Params;
+    Params.AddIgnoredActor(this);
+    if (S.bRanged)
+    {
+        int32& Rounds = Clips[int32(Current)];
+        if (Rounds <= 0)
+        {
+            if (Ammo > 0) StartReload();
+            else GM->Notify(TEXT("OUT OF AMMO"));
+            AttackCooldown = .3f;
+            return;
+        }
+        GM->Sound(Current == EWeapon::Rifle ? TEXT("Carbine") : TEXT("Pistol"), Start, .87f, FMath::FRandRange(.95f,1.05f));
+        --Rounds;
+        GM->AlertNear(Start, Current == EWeapon::Rifle ? 4600.f : 3400.f);
+        Clip = Rounds;
+        AttackCooldown = S.Cooldown;
+        Recoil = 1.f;
+        PlayArms(Current == EWeapon::Rifle ? RifleFire : PistolFire, false, Current == EWeapon::Rifle ? 1.6f : 1.f);
+        AddControllerPitchInput(Current == EWeapon::Rifle ? -.22f : -.5f);
+        AddControllerYawInput(FMath::FRandRange(-.12f, .12f));
+        const float Spread = FMath::Lerp(Current == EWeapon::Rifle ? .022f : .016f, .003f, AimAlpha);
+        const FVector Dir = (Aim + FMath::VRand() * Spread).GetSafeNormal();
+        FVector End = Start + Dir * S.Reach;
+        FHitResult Hit;
+        if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+        {
+            End = Hit.ImpactPoint;
+            if (auto* Z = Cast<ACampusZombie>(Hit.GetActor()))
+            {
+                if (Z->IsAlive())
+                {
+                    const FVector ToHead = Z->HeadLocation() - Start;
+                    const bool bHead = (ToHead - Dir * FVector::DotProduct(ToHead, Dir)).Size() < 17.f;
+                    Z->TakeHit(S.Damage * (bHead ? 3.f : 1.f), Start, Hit.ImpactPoint, false, bHead, false);
+                    GM->Spray(Hit.ImpactPoint + Dir * 25, Dir, bHead ? 40 : 18, 700.f);   // exit wound
+                    HitFeedback = bHead ? .3f : .18f;
+                    GM->HitStop(.02f);
+                }
+            }
+            else GM->Spray(Hit.ImpactPoint, Hit.ImpactNormal, 14, 260.f, true);   // dirt / stone puff
+        }
+        if (FParse::Param(FCommandLine::Get(), TEXT("VerifyInfected")))
+            UE_LOG(LogTemp, Display, TEXT("Shot from %s to %s hit %s on %s"),
+                   *Start.ToString(), *End.ToString(), *GetNameSafe(Hit.GetComponent()), *GetNameSafe(Hit.GetActor()));
+        const FVector MuzzlePoint = Flash->GetComponentLocation();
+        const FVector Span = End - MuzzlePoint;
+        Tracer->SetWorldLocationAndRotation(MuzzlePoint + Span * .5f, FRotationMatrix::MakeFromZ(Span.GetSafeNormal()).Rotator());
+        Tracer->SetWorldScale3D(FVector(.012f, .012f, Span.Size() / 100.f));
+        TracerTime = .045f;
+        return;
+    }
+    // Melee: a full-body swing (template attack clips) with the weapon in the fist.
+    AttackCooldown = S.Cooldown;
+    GM->Sound(TEXT("Swing"), Start, .47f, FMath::FRandRange(.86f,1.16f));
+    PlayArms(Swings[SwingIndex++ % 3], false, 1.35f);
+    ACampusZombie* Target = nullptr;
+    float Nearest = S.Reach;
+    for (auto* Zombie : GM->Zombies)
+    {
+        if (!IsValid(Zombie) || !Zombie->IsAlive()) continue;
+        const float Height = Zombie->Kind == EZombieKind::Crawler ? 0.f : 40.f;
+        const FVector Delta = Zombie->GetActorLocation() + FVector(0, 0, Height) - Start;
+        const float Distance = Delta.Size();
+        if (Distance > Nearest || FVector::DotProduct(Aim, Delta.GetSafeNormal()) < .5f) continue;
+        FHitResult Hit;
+        GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Delta, ECC_Visibility, Params);
+        if (!Hit.bBlockingHit || Hit.GetActor() == Zombie) { Target = Zombie; Nearest = Distance; }
+    }
+    if (Target)
+    {
+        const bool bHeavy = Current == EWeapon::Axe || Current == EWeapon::Bat;
+        const bool bBlade = Current == EWeapon::Axe || Current == EWeapon::Machete;
+        const float Height = Target->Kind == EZombieKind::Crawler ? 0.f : 45.f;
+        const FVector Point = Target->GetActorLocation() + FVector(0, 0, Height)
+            - (Target->GetActorLocation() - Start).GetSafeNormal2D() * 25.f;
+        Target->TakeHit(S.Damage, Start, Point, bHeavy, false, bBlade);
+        HitFeedback = .18f;
+        GM->HitStop(bHeavy ? .085f : .05f);
+        AddControllerPitchInput(bHeavy ? .5f : .3f);
+        AddControllerYawInput(FMath::FRandRange(-.4f, .4f));
+    }
+}
+
+// ================================================================== zombies
+ACampusZombie::ACampusZombie()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+    AIControllerClass = AAIController::StaticClass();
+    GetCapsuleComponent()->InitCapsuleSize(35, 88);
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    GetMesh()->LightingChannels.bChannel1 = true;   // character fill light
+    GetCharacterMovement()->MaxWalkSpeed = 180.f;
+    GetCharacterMovement()->bOrientRotationToMovement = true;
+    GetCharacterMovement()->RotationRate = FRotator(0, 240, 0);
+    bUseControllerRotationYaw = false;
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Model(TEXT("/Game/Characters/Zombie/SK_Zombie.SK_Zombie"));
+    if (Model.Succeeded())
+    {
+        const auto Bounds = Model.Object->GetImportedBounds();
+        const float Scale = 180.f / FMath::Max(1.f, float(Bounds.BoxExtent.Z * 2));
+        GetMesh()->SetSkeletalMesh(Model.Object);
+        GetMesh()->SetRelativeScale3D(FVector(Scale));
+        GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
+        GetMesh()->SetRelativeLocation(FVector(0, 0, -88 - Scale * (Bounds.Origin.Z - Bounds.BoxExtent.Z)));
+    }
+    // Crawlers and lunging heads extend past the movement capsule.
+    Skull = CreateDefaultSubobject<USphereComponent>(TEXT("HeadTarget"));
+    Skull->SetupAttachment(GetMesh(), TEXT("Head"));
+    Skull->SetAbsolute(false, false, true);
+    const int32 Tip = GetMesh()->GetBoneIndex(TEXT("HeadTop_End"));
+    if (Tip != INDEX_NONE)
+        Skull->SetRelativeLocation(GetMesh()->GetSkeletalMeshAsset()->GetRefSkeleton().GetRefBonePose()[Tip].GetTranslation() * .38f);
+    Skull->InitSphereRadius(15.f);
+    Skull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Skull->SetGenerateOverlapEvents(false);
+    Skull->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Skull->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+}
+
+void ACampusZombie::BeginPlay()
+{
+    Super::BeginPlay();
+    Idle = Clip(TEXT("A_Zombie_Idle"));
+    Walk = Clip(TEXT("A_Zombie_Walk"));
+    Run = Clip(TEXT("A_Zombie_Run"));
+    Crawl = Clip(TEXT("A_Zombie_Crawl"));
+    CrawlRun = Clip(TEXT("A_Zombie_CrawlRun"));
+    Swipe = Clip(TEXT("A_Zombie_Attack"));
+    Chomp = Clip(TEXT("A_Zombie_Bite"));
+    Scream = Clip(TEXT("A_Zombie_Scream"));
+    Death = Clip(TEXT("A_Zombie_Death"));
+    Death2 = Clip(TEXT("A_Zombie_Death2"));
+    NeckBite = Clip(TEXT("A_Zombie_NeckBite"));
+    GetMesh()->SetAnimInstanceClass(UInfectedAnim::StaticClass());
+    auto* SkinMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Characters/Zombie/M_Infected.M_Infected"));
+    Skin = GetMesh()->CreateDynamicMaterialInstance(0, SkinMaterial);
+    if (Skin) Skin->SetScalarParameterValue(TEXT("ScaleCM"), GetMesh()->GetRelativeScale3D().Z);
+    Moving = Walk;
+    Play(Idle, true);
+    static bool bLogged = false;
+    if (!bLogged)
+    {
+        bLogged = true;
+        FString Bones;
+        for (int32 I = 0; I < GetMesh()->GetNumBones(); ++I) Bones += GetMesh()->GetBoneName(I).ToString() + TEXT(" ");
+        UE_LOG(LogTemp, Display, TEXT("Zombie bones: %s | ragdoll=%s"), *Bones, GetMesh()->GetPhysicsAsset() ? TEXT("yes") : TEXT("no"));
+    }
+}
+
+FName ACampusZombie::FindBone(const TCHAR* Token, const TCHAR* Avoid) const
+{
+    for (int32 I = 0; I < GetMesh()->GetNumBones(); ++I)
+    {
+        const FString Name = GetMesh()->GetBoneName(I).ToString();
+        if (Name.Contains(Token, ESearchCase::IgnoreCase) && (!Avoid || !Name.Contains(Avoid, ESearchCase::IgnoreCase)))
+            return GetMesh()->GetBoneName(I);
+    }
+    return NAME_None;
+}
+
+FVector ACampusZombie::HeadLocation() const
+{
+    return FMath::Lerp(GetMesh()->GetBoneLocation(TEXT("Head")), GetMesh()->GetBoneLocation(TEXT("HeadTop_End")), .38f);
+}
+
+void ACampusZombie::Play(UAnimSequence* Anim, bool bLoop, float Rate)
+{
+    if (!Anim) return;
+    Playing = Anim;
+    if (auto* Node = Cast<UInfectedAnim>(GetMesh()->GetAnimInstance()))
+    {
+        Node->Sequence = Anim;
+        auto& Motion = Node->Motion;
+        Motion.Loop = bLoop;
+        Motion.Feeding = bFeeder;
+        Motion.Travel = Anim == Walk ? .71f : Anim == Run ? 1.28f : Anim == Crawl ? 1.16f : Anim == CrawlRun ? .75f : 0;
+        Motion.Time = bLoop ? FMath::FRandRange(0.f, Anim->GetPlayLength()) : 0.f;
+        if (bFeeder) Motion.Time = FMath::FRandRange(1.3f, 4.45f);
+        Motion.Rate = Rate;
+        Motion.BlendSeconds = bFeeder || State == EState::Emerging ? .34f : bLoop ? .21f : .14f;
+        ++Motion.Revision;
+    }
+}
+
+void ACampusZombie::SetRate(float Rate)
+{
+    if (auto* Node = Cast<UInfectedAnim>(GetMesh()->GetAnimInstance())) Node->Motion.Rate = Rate;
+}
+
+void ACampusZombie::Setup(EZombieKind InKind, int32 Wave, FRandomStream& R)
+{
+    Kind = InKind;
+    BreathTimer = FMath::FRandRange(.3f,2.4f);
+    const float Ramp = 1.f + .035f * (Wave - 1);
+    switch (Kind)
+    {
+    case EZombieKind::Runner:
+        Speed = R.FRandRange(340.f, 396.f) * Ramp;  Health = 2.f + .35f * Wave;  Moving = Run;  MoveRate = Speed / 288.f;
+        break;
+    case EZombieKind::Crawler:
+    {
+        const bool bFast = Wave >= 4 && R.FRand() < .5f;
+        Speed = bFast ? 232.f : 57.f;  Health = 2.f + .3f * Wave;  Moving = bFast ? CrawlRun : Crawl;  MoveRate = 1.f;
+        break;
+    }
+    default:
+        Speed = R.FRandRange(175.f, 223.f) * Ramp;  Health = 2.5f + .5f * Wave;  Moving = Walk;  MoveRate = 1.3f;
+    }
+    MoveRate = FMath::Clamp(MoveRate, .75f, 1.35f);
+    Bite = (9.f + 1.5f * Wave) * (Kind == EZombieKind::Crawler ? .7f : 1.f);
+    if (Strain==EStrain::Brute) { Speed*=.82f; Bite*=1.6f; Health*=2.25f; }
+    if (Strain==EStrain::Hunter) Speed*=1.12f;
+    GetCharacterMovement()->MaxWalkSpeed = Speed;
+    SetActorScale3D(FVector(Strain==EStrain::Brute ? 1.14f : R.FRandRange(.93f, 1.07f)));
+    PhaseOffset = R.FRandRange(0.f, 2 * PI);
+    TurnSide = R.FRand() < .5f ? -1.f : 1.f;
+    if (Kind == EZombieKind::Crawler)
+    {
+        GetCapsuleComponent()->SetCapsuleHalfHeight(38);
+        GetMesh()->AddLocalOffset(FVector(0,0,50));
+    }
+    JerkTimer = R.FRandRange(.5f, 3.f);
+    if (Skin)
+    {
+        const FLinearColor Tones[] = {{1.f, 1.f, 1.f}, {.86f, .92f, .84f}, {.95f, .86f, .82f}, {.78f, .8f, .86f}};
+        const FLinearColor Jackets[] = {{.53f,.71f,1.f}, {1.35f,.61f,.44f}, {.63f,.87f,.48f}, {1.15f,1.f,.86f}};
+        Skin->SetVectorParameterValue(TEXT("Jacket"), Strain==EStrain::Screamer ? FLinearColor(1.65f,.39f,.2f) :
+            Strain==EStrain::Brute ? FLinearColor(.34f,.4f,.54f) : Jackets[R.RandRange(0,3)]);
+        Skin->SetScalarParameterValue(TEXT("Seed"), PhaseOffset);
+        Skin->SetVectorParameterValue(TEXT("Tint"), Tones[R.RandRange(0, 3)]);
+        Skin->SetScalarParameterValue(TEXT("Pallor"), R.FRandRange(.2f, .55f));
+        Skin->SetScalarParameterValue(TEXT("Grime"), R.FRandRange(.1f, .5f));
+        Blood = R.FRandRange(.1f, .45f);
+        Skin->SetScalarParameterValue(TEXT("Blood"), Blood);
+    }
+    if (Strain==EStrain::Sleeper && Death)
+    {
+        MakeLurker();
+        AwareTimer=24;
+        Play(Death,false);
+        if (auto* Node=Cast<UInfectedAnim>(GetMesh()->GetAnimInstance()))
+        {
+            Node->Motion.Time=Death->GetPlayLength()-.03f;
+            Node->Motion.Rate=0;
+        }
+        return;
+    }
+    if (Strain==EStrain::Screamer) { StartChasing(); return; }
+    if (Kind != EZombieKind::Crawler && Scream && R.FRand() < .6f)
+    {
+        State = EState::Emerging;
+        StateTime = 0.f;
+        StateLength = Scream->GetPlayLength() * .9f;
+        Play(Scream, false);
+    }
+    else StartChasing();
+}
+
+void ACampusZombie::MakeLurker()
+{
+    bAware = false;
+    State = EState::Chasing;
+    AwareTimer = FMath::FRandRange(8.f, 16.f);
+    Play(Idle, true, FMath::FRandRange(.35f, .6f));
+}
+
+void ACampusZombie::MakeFeeder(const FVector& Victim)
+{
+    bAware = false;
+    bFeeder = true;
+    State = EState::Chasing;
+    FeedAt = Victim;
+    AwareTimer = 1e6f;
+    SetActorRotation((Victim - GetActorLocation()).GetSafeNormal2D().Rotation() + FRotator(0, -36, 0));
+    Play(Chomp ? Chomp : Idle, true, FMath::FRandRange(.6f, .85f));
+}
+
+void ACampusZombie::MakeCorpse(FRandomStream& R)
+{
+    bCorpse = true;
+    State = EState::Dying;
+    Skull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetCharacterMovement()->DisableMovement();
+    GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
+    UAnimSequence* Pose = R.FRand() < .5f || !Death2 ? Death : Death2;
+    Play(Pose, false);
+    if (auto* Node = Cast<UInfectedAnim>(GetMesh()->GetAnimInstance()))
+        if (Pose) { Node->Motion.Time = Pose->GetPlayLength() - .02f; Node->Motion.Rate = 0; }
+    if (Skin)
+    {
+        // A victim: living skin tone, soaked in blood.
+        Skin->SetScalarParameterValue(TEXT("Pallor"), .05f);
+        Skin->SetScalarParameterValue(TEXT("Grime"), .1f);
+        Skin->SetScalarParameterValue(TEXT("Blood"), 1.f);
+        Skin->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.1f, 1.f, .95f));
+    }
+}
+
+void ACampusZombie::StartChasing()
+{
+    State = EState::Chasing;
+    StateTime = 0.f;
+    Play(Moving ? Moving : Walk, true, MoveRate);
+}
+
+void ACampusZombie::Alert(bool bShriek)
+{
+    if (bAware || !IsAlive()) return;
+    bAware = true;
+    bFeeder = false;
+    if (bShriek && Scream && Kind != EZombieKind::Crawler)
+    {
+        State = EState::Emerging;
+        StateTime = 0.f;
+        StateLength = Scream->GetPlayLength() * .8f;
+        Play(Scream, false, 1.15f);
+        AlertDelay = .45f; // a quick hit can silence the call
+    }
+    else StartChasing();
+}
+
+void ACampusZombie::TakeHit(float Damage, const FVector& From, const FVector& Point, bool bHeavy, bool bHead, bool bBlade)
+{
+    if (!IsAlive()) return;
+    auto* GM = Mode(GetWorld());
+    const FVector Dir = (Point - From).GetSafeNormal();
+    if (GM)
+    {
+        GM->Sound(TEXT("Impact"), Point, .72f, FMath::FRandRange(.82f,1.13f));
+        GM->Spray(Point, Dir + FVector(0, 0, .35f), 14 + int32(Damage * 9), bHeavy ? 620.f : 430.f);
+        GM->Splat(GetActorLocation() + Dir * 60 + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), 0.f),
+                  FVector::UpVector, FMath::FRandRange(45.f, 85.f));
+    }
+    if (!bLimp && Kind!=EZombieKind::Crawler && Point.Z<GetActorLocation().Z-24)
+    {
+        Speed*=.56f;
+        bLimp=true;
+    }
+    Health -= Damage;
+    Blood = FMath::Min(1.f, Blood + .22f + Damage * .08f);
+    if (Skin) Skin->SetScalarParameterValue(TEXT("Blood"), Blood);
+    if (!bAware) Alert(false);
+    if (Health <= 0)
+    {
+        const bool bSever = bHead || (bBlade && FMath::FRand() < .65f) || (bHeavy && Damage >= 3.f && FMath::FRand() < .5f);
+        Die(Dir * (bHeavy ? 520.f : 330.f) + FVector(0, 0, bHeavy ? 220.f : 120.f), bSever);
+        return;
+    }
+    RecoilFrom(Dir.GetSafeNormal2D(), bHeavy ? .65f : .32f, bHeavy ? 490.f : 265.f);
+}
+
+void ACampusZombie::RecoilFrom(const FVector& Direction, float Duration, float Force)
+{
+    if (!bAware) Alert(false);
+    DistractImmunity = 3;
+    Lunge = AlertDelay = 0;
+    LungeCooldown = 2;
+    GetCharacterMovement()->MaxWalkSpeed = Speed;
+    if (State != EState::Chasing || Playing != Moving) StartChasing();
+    if (Strain==EStrain::Brute) { Duration*=.65f; Force*=.38f; }
+    Stagger = StaggerLength = Duration;
+    StaggerSide = FVector::DotProduct(Direction, GetActorRightVector());
+    if (FMath::Abs(StaggerSide) < .22f) StaggerSide = FMath::RandBool() ? .4f : -.4f;
+    SetRate(.18f);
+    LaunchCharacter(Direction * Force + FVector(0,0,60), true, true);
+}
+
+void ACampusZombie::UpdatePose(float Dt, const FVector& Direction)
+{
+    auto* Node = Cast<UInfectedAnim>(GetMesh()->GetAnimInstance());
+    if (!Node) return;
+    auto& Pose = Node->Motion;
+    const float T = GetWorld()->GetTimeSeconds() + PhaseOffset;
+    const float Flinch = Stagger > 0 ? FMath::Sin(PI * FMath::Sqrt(1.f - Stagger / StaggerLength)) : 0;
+    const float Turn = bAware ? FMath::Clamp(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Direction.Rotation().Yaw), -48., 48.) : 0;
+    const float Twitch = JerkTime > 0 ? FMath::Sin(PI * JerkTime / .34f) * TurnSide : 0;
+    const bool bLow = Kind == EZombieKind::Crawler;
+    const bool bStrike = State == EState::Attacking;
+    const bool Vaulting=VaultCooldown>1 && GetCharacterMovement()->IsFalling();
+    Pose.Climb=FMath::FInterpTo(Pose.Climb,Vaulting ? 1.f : 0.f,Dt,10);
+    const bool Trace=!bLow && bAware && !bFeeder && GetCharacterMovement()->IsMovingOnGround()
+        && GetMesh()->WasRecentlyRendered(.2f);
+    for (int I=0;I<2;++I)
+    {
+        float Lift=0;
+        if (Trace)
+        {
+            const FVector Foot=GetMesh()->GetBoneLocation(I ? TEXT("RightFoot") : TEXT("LeftFoot"));
+            const float Floor=GetActorLocation().Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+            const FVector Origin(Foot.X,Foot.Y,Floor+28);
+            FHitResult Result;
+            FCollisionQueryParams Q;
+            Q.AddIgnoredActor(this);
+            if (GetWorld()->LineTraceSingleByChannel(Result,Origin,Origin-FVector(0,0,57),ECC_Visibility,Q)
+                && Result.ImpactNormal.Z>.62)
+            {
+                const float Scale=FMath::Max(1.f,float(GetMesh()->GetComponentScale().Z));
+                Lift=FMath::Clamp(float(Result.ImpactPoint.Z-Floor+2),-11.f,19.f)/Scale;
+            }
+        }
+        Pose.FootLift[I]=FMath::FInterpTo(Pose.FootLift[I],Lift,Dt,18);
+    }
+    const float Snap = bStrike ? FMath::Max(0.f, 1.f - FMath::Abs(StateTime-StrikeTime)/.27f) : 0;
+    const float Sway = FMath::Sin(T*2.2f);
+    const float Lean = bLow ? 0.f : (bLimp ? -10.f : -3.f) - 3.f * FMath::Sin(PhaseOffset);
+    const FRotator Torso(Lean + Flinch*21 - Snap*(bLow ? 0 : 7), Turn*.18f + Flinch*StaggerSide*31,
+                         2*Sway - Flinch*StaggerSide*16 + (bLimp ? FMath::Sin(T*6)*7 : 0));
+    const FRotator Gaze(2*Sway + Flinch*15 + (bLow ? 10*Snap : -5*Snap),
+                        .62f*Turn + 6*FMath::Sin(T*1.3f) + Twitch*16, Twitch*12 + FMath::Sin(PhaseOffset)*5);
+    Pose.Spine = FMath::RInterpTo(Pose.Spine, Torso, Dt, 19);
+    Pose.Head = FMath::RInterpTo(Pose.Head, Gaze, Dt, 15);
+    if (Skin)
+    {
+        const float Open = State == EState::Emerging ? 1.f : bFeeder ? .5f+.48f*FMath::Sin(T*8)
+            : bStrike ? FMath::Clamp((StrikeTime-StateTime)*6,0.f,1.f) : .32f+.17f*Sway+.25f*Flinch;
+        Jaw = FMath::FInterpTo(Jaw, Open, Dt, bStrike ? 19.f : 8.f);
+        const FVector Up = (GetMesh()->GetBoneLocation(TEXT("HeadTop_End")) - GetMesh()->GetBoneLocation(TEXT("Head"))).GetSafeNormal();
+        const FVector Shift = (Up + GetActorForwardVector()*.19f) * (1.55f - Jaw*2.85f) * GetActorScale3D().Z;
+        Skin->SetVectorParameterValue(TEXT("JawOffset"), FLinearColor(Shift.X,Shift.Y,Shift.Z));
+    }
+}
+
+void ACampusZombie::Die(const FVector& Fling, bool bSever)
+{
+    State = EState::Dying;
+    if (Skin) Skin->SetVectorParameterValue(TEXT("JawOffset"), FLinearColor::Black);
+    auto* GM = Mode(GetWorld());
+    Skull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->DisableMovement();
+    const FVector Head = HeadLocation();
+    if (bSever)
+    {
+        const FName HeadBone = FindBone(TEXT("head"), TEXT("end"));
+        const FName Neck = FindBone(TEXT("neck"));
+        if (HeadBone != NAME_None)
+        {
+            GetMesh()->HideBoneByName(HeadBone, PBO_None);
+            if (GM)
+            {
+                GM->Spray(Head, Fling.GetSafeNormal() + FVector(0, 0, .9f), 70, 650.f);
+                GM->Fountain(GetMesh(), Neck != NAME_None ? Neck : HeadBone, 2.4f);
+            }
+        }
+    }
+    if (UPhysicsAsset* Body = GM ? GM->RagdollFor(GetMesh()) : nullptr) GetMesh()->SetPhysicsAsset(Body, true);
+    if (GetMesh()->GetPhysicsAsset())
+    {
+        // Ragdoll: the body is thrown along the line of the blow. Freeze the clip so the
+        // bones without bodies (hands, neck) keep their last pose instead of walking on.
+        SetRate(0);
+        GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
+        GetMesh()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+        GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+        GetMesh()->SetSimulatePhysics(true);
+        GetMesh()->SetEnableGravity(true);
+        GetMesh()->WakeAllRigidBodies();
+        GetMesh()->SetAllPhysicsLinearVelocity(Fling);
+    }
+    else Play(FMath::RandBool() || !Death2 ? Death : Death2, false);
+    DeadTime = 0.f;
+    if (GM)
+    {
+        GM->Pool(GetActorLocation() + Fling.GetSafeNormal2D() * 90, FMath::FRandRange(110.f, 170.f));
+        GM->ZombieKilled(this);
+        GM->TrimCorpses();
+    }
+    SetLifeSpan(90.f);   // safety net; corpses normally leave through BeginSink
+}
+
+// Bodies stay for half a minute, then sink into the ground (or vanish at once when out of view).
+void ACampusZombie::BeginSink()
+{
+    if (bSinking || bCorpse) return;
+    bSinking = true;
+    DeadTime = FMath::Max(DeadTime, 30.f);
+    if (!GetMesh()->WasRecentlyRendered(1.f)) { Destroy(); return; }
+    GetMesh()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);   // stop resting on the ground
+    GetMesh()->SetEnableGravity(false);
+    GetMesh()->WakeAllRigidBodies();
+    SetLifeSpan(4.f);
+}
+
+void ACampusGameMode::TrimCorpses()
+{
+    // Keep the newest 16 ragdolls; older ones sink away.
+    TArray<ACampusZombie*> Dead;
+    for (auto* Z : Zombies) if (IsValid(Z) && !Z->IsAlive() && !Z->bCorpse && !Z->bSinking) Dead.Add(Z);
+    Dead.Sort([](const ACampusZombie& A, const ACampusZombie& B) { return A.DeadTime > B.DeadTime; });
+    for (int32 I = 0; I + 16 < Dead.Num(); ++I) Dead[I]->BeginSink();
+}
+
+void ACampusZombie::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    if (State == EState::Dying)
+    {
+        if (bCorpse) return;
+        DeadTime += Dt;
+        if (bSinking)
+        {
+            GetMesh()->SetAllPhysicsLinearVelocity(FVector(0, 0, -22.f));
+            GetMesh()->SetAllPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+        }
+        else if (DeadTime > 30.f) BeginSink();
+        else if (DeadTime > 6.f && DeadTime - Dt <= 6.f && GetMesh()->IsSimulatingPhysics())
+            GetMesh()->PutAllRigidBodiesToSleep();   // settled: stop twitching on the ground
+        return;
+    }
+    StateTime += Dt;
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    auto* GM = Mode(GetWorld());
+    if (!Player || !GM || GM->Frozen() || Player->Health <= 0 || GM->bWon)
+    {
+        ConsumeMovementInputVector();
+        GetCharacterMovement()->StopMovementImmediately();
+        if (bAware && State != EState::Emerging && Playing != Idle && Kind != EZombieKind::Crawler) Play(Idle, true);
+        if (State == EState::Chasing) StateTime = 0.f;
+        return;
+    }
+    FVector Delta = Player->GetActorLocation() - GetActorLocation();
+    Delta.Z = 0;
+    const float Distance = Delta.Size();
+    const bool bLow = Kind == EZombieKind::Crawler;
+    BreathTimer -= Dt;
+    DistractImmunity -= Dt;
+    if (Distance < 1900 && BreathTimer <= 0)
+    {
+        BreathTimer = FMath::FRandRange(3.8f,7.f);
+        GM->Sound(TEXT("Rasp"), HeadLocation(), bAware ? .34f : .18f, .88f + .16f*FMath::Sin(PhaseOffset));
+    }
+    const bool bLured = DistractImmunity <= 0 && GM->FlareTime > 0 && GM->bLanded && Distance > 220 && State == EState::Chasing
+        && FVector::Dist2D(GetActorLocation(), GM->FlareAt) < 2500;
+    if (bLured) Delta = GM->FlareAt - GetActorLocation();
+    const FVector Direction = Delta.GetSafeNormal2D();
+    if (Strain==EStrain::Sleeper && !bAware)
+    {
+        if (Distance<485 || (AwareTimer-=Dt)<=0) Alert(false);
+        return;
+    }
+    UpdatePose(Dt, Direction);
+    CallCooldown-=Dt;
+    VaultCooldown-=Dt;
+
+    if (!bAware)
+    {
+        // Lurking or feeding: notices the player by proximity, by sight, or eventually by scent.
+        AwareTimer -= Dt;
+        FHitResult Sight;
+        FCollisionQueryParams Q;
+        Q.AddIgnoredActor(this);
+        Q.AddIgnoredActor(Player);
+        const bool bSees = Distance < 2600.f && FVector::DotProduct(GetActorForwardVector(), Direction) > .2f
+            && !GetWorld()->LineTraceSingleByChannel(Sight, GetActorLocation() + FVector(0, 0, 60), Player->GetActorLocation(), ECC_Visibility, Q);
+        if (Distance < (bFeeder ? 850.f : 1500.f) || bSees || AwareTimer <= 0 || GM->Phase == ACampusGameMode::EPhase::Barricade)
+        {
+            Alert(true);
+            return;
+        }
+        return;
+    }
+    if (Stagger > 0)
+    {
+        Stagger -= Dt;
+        ConsumeMovementInputVector();
+        if (Stagger <= 0) SetRate(MoveRate);
+        return;
+    }
+    const float Facing = FVector::DotProduct(GetActorForwardVector(), Direction);
+    if (Strain==EStrain::Screamer && Scream && State==EState::Chasing &&
+        !bLured && CallCooldown<=0 && Distance<1700 && Distance>220)
+    {
+        CallCooldown=17;
+        AlertDelay=.94f;
+        State=EState::Emerging;
+        StateTime=0;
+        StateLength=1.65f;
+        Play(Scream,false,1.08f);
+        GM->Notify(TEXT("SCREAMER    Interrupt the call with a hit!"));
+    }
+    if (State == EState::Emerging)
+    {
+        SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Direction.Rotation(), Dt, 148.f));
+        if (AlertDelay > 0 && (AlertDelay -= Dt) <= 0)
+        {
+            GM->Sound(TEXT("Cry"), HeadLocation(), .57f, FMath::FRandRange(.82f,1.06f));
+            GM->AlertNear(GetActorLocation(), 2200.f);
+            if (Strain==EStrain::Screamer) GM->CallPack(GetActorLocation());
+        }
+        if (StateTime >= StateLength) StartChasing();
+        return;
+    }
+    if (State == EState::Attacking)
+    {
+        // Commit to the strike. A late sidestep or a jump over a crawler can dodge it.
+        if (StateTime < StrikeTime*.6f)
+            SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Direction.Rotation(), Dt, 155.f));
+        if (!bStruck && StateTime >= StrikeTime)
+        {
+            bStruck = true;
+            FHitResult Hit;
+            FCollisionQueryParams Params;
+            Params.AddIgnoredActor(this);
+            const float Height = Player->GetActorLocation().Z - GetActorLocation().Z;
+            if (Distance < (bLow ? 138.f : 165.f) && Facing > .48f && FMath::Abs(Height) < (bLow ? 93 : 125)
+                && (!GetWorld()->LineTraceSingleByChannel(Hit, GetActorLocation(), Player->GetActorLocation(),
+                ECC_Visibility, Params) || Hit.GetActor() == Player))
+            {
+                GM->Sound(TEXT("Impact"), Player->GetActorLocation(), .69f, .8f);
+                Player->Hurt(Bite);
+                if (Playing==NeckBite && !Player->bGodMode) Player->Held=1.16f;
+                GM->Spray(Player->GetActorLocation() + FVector(0, 0, bLow ? -62 : 45) - Direction * 20,
+                          -Direction + FVector(0, 0, .4f), 16, 300.f);
+            }
+        }
+        if (StateTime >= StateLength) StartChasing();
+        return;
+    }
+    if (bLured && Delta.Size2D() < 155)
+    {
+        Lunge = 0;
+        GetCharacterMovement()->MaxWalkSpeed = Speed;
+        SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Direction.Rotation(), Dt, 145.f));
+        if (!bLow && Playing != Idle) Play(Idle, true, .87f);
+        if (bLow) SetRate(.21f);
+        return;
+    }
+    if (!bLured && Distance < (bLow ? 113.f : 129.f) && Facing > .63f)
+    {
+        const bool bGrab = !bLow && NeckBite && Distance < 118 && (Strain==EStrain::Brute || FMath::FRand() < .35f);
+        State = EState::Attacking;
+        StateTime = 0;
+        bStruck = false;
+        Lunge = 0;
+        LungeCooldown = 2;
+        GetCharacterMovement()->MaxWalkSpeed = Speed;
+        GetCharacterMovement()->StopMovementImmediately();
+        StateLength = bLow ? 1.38f : bGrab ? 2.f : FMath::FRandRange(1.55f,1.84f);
+        StrikeTime = bLow ? .47f : bGrab ? .92f : .84f;
+        GM->Sound(TEXT("Snap"), HeadLocation(), .54f, FMath::FRandRange(.78f,1.14f));
+        if (bLow) Play(CrawlRun, false, .95f);
+        else Play(bGrab ? NeckBite : Swipe, false, bGrab ? 1.36f : 1.25f);
+        return;
+    }
+    JerkTime = FMath::Max(0.f, JerkTime-Dt);
+    if ((JerkTimer -= Dt) <= 0)
+    {
+        JerkTimer = FMath::FRandRange(1.7f,4.6f);
+        JerkTime = .34f;
+    }
+    LungeCooldown -= Dt;
+    Lunge = FMath::Max(0.f, Lunge-Dt);
+    if (!bLured && Kind == EZombieKind::Walker && LungeCooldown <= 0 && Distance > 290 && Distance < 520 &&
+        Facing > .9f && FMath::FRand() < Dt * 1.65f)
+    {
+        Lunge = .7f;
+        LungeCooldown = FMath::FRandRange(3.f,6.f);
+    }
+    // Root displacements measured at 180 cm: walk 128 cm / 4.03 s,
+    // run 230 / .8, prone crawl 209 / 5.13, scramble 135 / .67.
+    const bool bRush = Lunge > 0 || (Kind == EZombieKind::Walker && (Delta.Size2D() > 520 || bLured));
+    const bool bScramble = bLow && (Moving == CrawlRun || Delta.Size2D() > 730);
+    UAnimSequence* Gait = bScramble ? CrawlRun : bRush ? Run : Moving;
+    const bool Watched=Strain==EStrain::Stalker && Distance>390 && !bLured
+        && FVector::DotProduct(Player->GetActorForwardVector(),Direction)<-.72;
+    const float Target = Watched ? 74.f : Lunge > 0 ? (bLimp ? 212.f : 430.f) : Gait == Walk ? Speed * .215f :
+        bScramble && Moving == Crawl ? 159.f : Speed;
+    GetCharacterMovement()->MaxWalkSpeed = Target * FMath::Clamp(.5f + Facing, .15f, 1.f);
+    const float Stride = (Gait == Run ? 288.f : Gait == Walk ? 32.f : Gait == Crawl ? 41.f : 202.f) * GetActorScale3D().Z;
+    StepDistance += float(GetVelocity().Size2D()) * Dt;
+    if (StepDistance >= (Gait == Run ? 115 : bLow ? 65 : 38))
+    {
+        StepDistance = 0;
+        if (Distance < 1300) GM->Sound(TEXT("Step"), GetActorLocation(), bLow ? .18f : .28f, FMath::FRandRange(.8f,1.12f));
+    }
+    Pace = FMath::FInterpTo(Pace, FMath::Clamp(float(GetVelocity().Size2D()) / Stride, .14f, 1.55f), Dt, 12.f);
+    if (Playing != Gait) Play(Gait, true, Pace);
+    else SetRate(Pace);
+    // Steering: short obstacle feelers plus separation so the horde fans out instead of stacking.
+    FVector Move = Direction;
+    if (!bLured && Distance>310 && Distance<1350 && (Strain==EStrain::Hunter || Strain==EStrain::Stalker))
+    {
+        if (Strain==EStrain::Hunter && CallCooldown<=0)
+        {
+            GM->AlertNear(GetActorLocation(),1200);
+            CallCooldown=5;
+        }
+        Move+=FVector(-Direction.Y,Direction.X,0)*TurnSide*(Watched ? 1.45f : .58f);
+    }
+    FHitResult Obstacle;
+    FCollisionQueryParams Params;
+    Params.AddIgnoredActor(this);
+    Params.AddIgnoredActor(Player);
+    for (auto* Z : GM->Zombies) if (IsValid(Z)) Params.AddIgnoredActor(Z);
+    StuckTime = GetVelocity().Size2D() < 10 ? StuckTime + Dt : 0;
+    if (StuckTime > 1.25f) { TurnSide *= -1; StuckTime = 0; }
+    if (GetWorld()->SweepSingleByChannel(Obstacle, GetActorLocation(), GetActorLocation() + Direction * 120,
+        FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(25), Params))
+    {
+        if (Strain==EStrain::Brute && GM->Cover.RemoveSingleSwap(Obstacle.GetActor()))
+        {
+            GM->Sound(TEXT("Impact"),Obstacle.ImpactPoint,1,.65f);
+            Obstacle.GetActor()->Destroy();
+            return;
+        }
+        if (!bLow && Strain!=EStrain::Brute && VaultCooldown<=0 && GetCharacterMovement()->IsMovingOnGround()
+            && !GM->Cover.Contains(Obstacle.GetActor()))
+        {
+            const FVector High=GetActorLocation()+FVector(0,0,70);
+            if (!GetWorld()->SweepTestByChannel(High,High+Direction*170,FQuat::Identity,ECC_Pawn,
+                FCollisionShape::MakeSphere(22),Params))
+            {
+                VaultCooldown=2;
+                LaunchCharacter(Direction*265+FVector(0,0,545),true,true);
+                return;
+            }
+        }
+        FVector Tangent(-Obstacle.ImpactNormal.Y, Obstacle.ImpactNormal.X, 0);
+        const float Along = FVector::DotProduct(Tangent, Direction);
+        if (FMath::Abs(Along) > .3f) TurnSide = FMath::Sign(Along);
+        Move = Tangent * TurnSide + Obstacle.ImpactNormal.GetSafeNormal2D() * .14f;
+    }
+    for (auto* Other : GM->Zombies)
+    {
+        if (Other == this || !IsValid(Other) || !Other->IsAlive()) continue;
+        const FVector Away = GetActorLocation() - Other->GetActorLocation();
+        const float D = Away.Size2D();
+        if (D < 120.f && D > 1.f) Move += Away.GetSafeNormal2D() * (1.f - D / 120.f) * 1.2f;
+    }
+    AddMovementInput(Move.GetSafeNormal2D());
+}
+
+// ================================================================== pickups
+ACampusPickup::ACampusPickup()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+    Mesh->SetMobility(EComponentMobility::Movable);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    RootComponent = Mesh;
+    Glint = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glint"));
+    Glint->SetupAttachment(Mesh);
+    Glint->SetMobility(EComponentMobility::Movable);
+    Glint->SetLightColor(FLinearColor(.8f, .88f, 1.f));
+    Glint->SetIntensity(140.f);
+    Glint->SetAttenuationRadius(180.f);
+    Glint->SetCastShadows(false);
+}
+
+void ACampusPickup::Setup(EPickup InKind, EWeapon InWeapon, float RespawnSeconds)
+{
+    Kind = InKind;
+    WeaponKind = InWeapon;
+    Respawn = RespawnSeconds;
+    const TCHAR* PropName = Kind == EPickup::Health ? TEXT("medical_box") : Kind == EPickup::Ammo ? TEXT("ammo_box") : WeaponSpec(WeaponKind).Prop;
+    UStaticMesh* M = FCString::Strchr(PropName, TEXT('/')) ? LoadObject<UStaticMesh>(nullptr, PropName) : Hero::Prop(PropName);
+    Mesh->SetStaticMesh(M);
+    if (!M) return;
+    // Lay the item flat on the snow: its thinnest axis points up.
+    const FBox B = M->GetBoundingBox();
+    FVector Thin = FVector::ZeroVector;
+    Thin[ShortAxis(B.GetExtent())] = 1;
+    const FQuat Q = FQuat(FVector::UpVector, FMath::FRandRange(0.f, 2 * PI)) * FQuat::FindBetweenNormals(Thin, FVector::UpVector);
+    const FBox Rotated = B.TransformBy(FTransform(Q));
+    FVector P = GetActorLocation();
+    P.Z += -9.f - Rotated.Min.Z;
+    SetActorLocationAndRotation(P, Q);
+    Glint->SetWorldLocation(GetActorLocation() + FVector(0, 0, 60));
+}
+
+void ACampusPickup::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    if (Hidden > 0)
+    {
+        Hidden -= Dt;
+        if (Hidden <= 0) { SetActorHiddenInGame(false); Glint->SetVisibility(true); }
+        return;
+    }
+    Glint->SetIntensity(110.f + 50.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f));
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    auto* GM = Mode(GetWorld());
+    if (!Player || !GM || !Player->CanAct()) return;
+    const FVector D = Player->GetActorLocation() - GetActorLocation();
+    if (D.Size2D() > 115.f || FMath::Abs(D.Z) > 180.f) return;
+    switch (Kind)
+    {
+    case EPickup::Health:
+        if (Player->Health >= 100) return;
+        Player->Health = FMath::Min(100.f, Player->Health + 40.f);
+        GM->Notify(TEXT("+40 HEALTH"));
+        break;
+    case EPickup::Ammo:
+        Player->Ammo += 12;
+        GM->Notify(TEXT("+12 ROUNDS"));
+        break;
+    case EPickup::Weapon:
+        if (Player->Owned[int32(WeaponKind)] && !WeaponSpec(WeaponKind).bRanged) return;
+        Player->Give(WeaponKind);
+        GM->Notify(FString(WeaponSpec(WeaponKind).Name));
+        break;
+    }
+    GM->Sound(TEXT("Supply"), GetActorLocation(), .32f);
+    if (Respawn > 0) { Hidden = Respawn; SetActorHiddenInGame(true); Glint->SetVisibility(false); }
+    else Destroy();
+}
+
+// ================================================================== game mode
+ACampusGameMode::ACampusGameMode()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    DefaultPawnClass = AStudentCharacter::StaticClass();
+    HUDClass = ACampusHUD::StaticClass();
+}
+
+void ACampusGameMode::StartPlay()
+{
+    for (const TCHAR* Name : {TEXT("Step"), TEXT("Cry"), TEXT("Rasp"), TEXT("Impact"), TEXT("Snap"),
+                              TEXT("Pistol"), TEXT("Carbine"), TEXT("Swing"), TEXT("Flare"), TEXT("Supply")})
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Audio/Court/%s.%s"), Name, Name);
+        Effects.Add(Name, LoadObject<USoundWave>(nullptr, *Path));
+    }
+    Falloff = NewObject<USoundAttenuation>(this);
+    Falloff->Attenuation.bSpatialize = true;
+    Falloff->Attenuation.AttenuationShapeExtents = FVector(140);
+    Falloff->Attenuation.FalloffDistance = 2350;
+    Rand.Initialize(1225);
+    bCapture = FParse::Value(FCommandLine::Get(), TEXT("HeroShot="), ShotPath);
+    if ((bCapture && !FParse::Param(FCommandLine::Get(),TEXT("StoryHUD"))) || FParse::Param(FCommandLine::Get(),TEXT("Waves")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyInfected"))
+        || FParse::Param(FCommandLine::Get(),TEXT("VerifyCourtPhysics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyCinematics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyRagdoll"))) Run=ERun::Waves;
+    if (FParse::Param(FCommandLine::Get(),TEXT("Explore"))) Run=ERun::Explore;
+    for (const TCHAR* Name : {TEXT("Heavy"),TEXT("Hollow"),TEXT("Caller")})
+        Variants.Add(LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Characters/Zombie/SK_%s.SK_%s"),Name,Name)));
+    BuildCampus();
+    Super::StartPlay();
+    ResetRound();
+}
+
+void ACampusGameMode::Sound(FName Name, const FVector& At, float Gain, float Pitch)
+{
+    if (auto* Sample = Effects.FindRef(Name))
+        UGameplayStatics::PlaySoundAtLocation(this, Sample, At, Gain, Pitch, 0, Falloff);
+}
+
+bool ACampusGameMode::Frozen() const { return bCapture && !bCaptureLive; }
+
+void ACampusGameMode::BuildCampus()
+{
+    UWorld* W = GetWorld();
+    const FLinearColor SnowColor(.72f, .81f, .92f), Stone(.55f, .52f, .44f);
+    // Base plate beneath the sculpted snow; the terrain mesh sits just above it.
+    // City ground (streets, lots) under the whole campus; the court's sculpted ground sits on top.
+    if (auto* Base = Shape(W, TEXT("Cube"), FVector(58425, 0, -80), FVector(1431.5, 2600, 1), SnowColor))   // stops at Memorial Drive
+        Base->GetStaticMeshComponent()->SetMaterial(0, Hero::Mat(TEXT("MI_Asphalt")));
+    // City survey model roofs and facades share one coordinate frame.
+    #include "CampusSurvey.inl"
+    auto* Architecture = W->SpawnActor<AActor>();
+    auto* Shell = NewObject<UProceduralMeshComponent>(Architecture);
+    Architecture->SetRootComponent(Shell);
+    Shell->RegisterComponent();
+    Shell->bUseComplexAsSimpleCollision = true;
+    TArray<FVector> V, N;
+    TArray<int32> Faces;
+    TArray<FVector2D> UV;
+    struct FWall { FVector A, B, C, Normal; };
+    TArray<FWall> Walls;
+    for (int32 I = 0; I < UE_ARRAY_COUNT(Triangles); I += 3)
+    {
+        const FVector A = Positions[Triangles[I]], B = Positions[Triangles[I+1]], C = Positions[Triangles[I+2]];
+        const FVector Mid = (A + B + C) / 3;
+        if (FVector2D(Mid.X - 6500, Mid.Y).Size() < 1950 && Mid.Z > 3650) continue;
+        const FVector Normal = FVector::CrossProduct(C - A, B - A).GetSafeNormal();
+        if (FMath::Abs(Normal.Z) < .15f && FVector::CrossProduct(B - A, C - A).Size() * .5 > 160000.0)
+            Walls.Add({A, B, C, Normal});
+        for (const FVector& P : {A, B, C})
+        {
+            Faces.Add(V.Add(P)); N.Add(Normal);
+            UV.Add(FVector2D(0, 0));
+        }
+    }
+    Shell->CreateMeshSection_LinearColor(0, V, Faces, N, UV, {}, {}, true);
+    Shell->SetMaterial(0, Hero::Mat(TEXT("MI_Ashlar")));
+    // Great Dome: revolved stepped profile from the winter reference.
+    V.Reset(); N.Reset(); UV.Reset(); Faces.Reset();
+    const FVector2D Profile[] = {{1770,3520},{1800,3560},{1800,3600},{1740,3625},{1740,3800},
+        {1760,3810},{1760,3840},{1650,3870},{1640,3900},{1500,3930},{1480,3960},
+        {1350,4080},{1170,4190},{950,4300},{720,4380},{460,4440},{300,4460},{300,4480},{1,4480}};
+    constexpr int32 Sides = 96;
+    for (int32 Ring = 0; Ring < UE_ARRAY_COUNT(Profile); ++Ring)
+    {
+        const FVector2D Slope = (Profile[FMath::Min(Ring+1, int32(UE_ARRAY_COUNT(Profile))-1)] - Profile[FMath::Max(Ring-1, 0)]).GetSafeNormal();
+        for (int32 J = 0; J <= Sides; ++J)
+        {
+            const double Theta = 2 * PI * J / Sides;
+            const FVector Radial(FMath::Cos(Theta), FMath::Sin(Theta), 0);
+            V.Add(FVector(6500, 0, Profile[Ring].Y) + Radial * Profile[Ring].X);
+            N.Add(Radial * Slope.Y + FVector::UpVector * (-Slope.X));
+            UV.Add(FVector2D(4. * J / Sides, -Profile[Ring].Y / 1200));
+            if (Ring && J) { const int32 K = V.Num() - 1; Faces.Append({K-Sides-2, K-1, K, K-Sides-2, K, K-Sides-1}); }
+        }
+    }
+    Shell->CreateMeshSection_LinearColor(1, V, Faces, N, UV, {}, {}, false);
+    Shell->SetMaterial(1, Hero::Mat(TEXT("MI_DressedStone")));
+
+    // Recessed windows on every large survey wall: stone surround, sill, dark sash bars and glass
+    // set back into the reveal. A world-aligned grid keeps adjacent triangles of one wall in step.
+    Hero::FMeshData Trim, Glass, Lobby, Sash;
+    UStaticMesh* PlankMesh = Hero::Mega(TEXT("wooden_planks_vkbhceaqx"));
+    TArray<FTransform> Boards;
+    FRandomStream WinRand(77);
+    int32 WindowCount = 0;
+    for (const FWall& Wall : Walls)
+    {
+        const FVector Out = FVector(Wall.Normal.X, Wall.Normal.Y, 0).GetSafeNormal();
+        const FVector Along(-Out.Y, Out.X, 0);
+        const FVector Mid = (Wall.A + Wall.B + Wall.C) / 3;
+        if (FVector2D(Mid.X + 2000, Mid.Y).Size() > 16000 || WindowCount > 1400) continue;
+        if (FVector2D(Mid.X - 6500, Mid.Y).Size() < 2700 && Mid.Z > 2300) continue;   // no windows on the Dome's base
+        // Lobby 10: the tall windows behind the portico blaze warm at dusk.
+        const bool bLobby = Out.X < -.9f && Mid.X > 2700 && Mid.X < 3200 && FMath::Abs(Mid.Y) < 2300;
+        double UMin = 1e9, UMax = -1e9, ZMin = 1e9, ZMax = -1e9;
+        for (const FVector& P : {Wall.A, Wall.B, Wall.C})
+        {
+            UMin = FMath::Min(UMin, FVector::DotProduct(P, Along)); UMax = FMath::Max(UMax, FVector::DotProduct(P, Along));
+            ZMin = FMath::Min(ZMin, P.Z); ZMax = FMath::Max(ZMax, P.Z);
+        }
+        const double Plane = FVector::DotProduct(Wall.A, Out);
+        for (double U = FMath::CeilToDouble(UMin / 340) * 340 + 170; U < UMax - 120; U += 340)
+            for (double Z = 230; Z < ZMax - 180; Z += 430)
+            {
+                if (Z < ZMin + 120) continue;
+                // Point on the wall plane at (U, Z); test that the whole opening lies inside this triangle.
+                const FVector Ctr = Along * U + Out * Plane + FVector(0, 0, Z);
+                auto Inside = [&](const FVector& P)
+                {
+                    const FVector E0 = Wall.B - Wall.A, E1 = Wall.C - Wall.A, E2 = P - Wall.A;
+                    const double D00 = E0 | E0, D01 = E0 | E1, D11 = E1 | E1, D20 = E2 | E0, D21 = E2 | E1;
+                    const double Den = D00 * D11 - D01 * D01;
+                    if (FMath::Abs(Den) < 1e-6) return false;
+                    const double Bv = (D11 * D20 - D01 * D21) / Den, Cv = (D00 * D21 - D01 * D20) / Den;
+                    return Bv >= 0 && Cv >= 0 && Bv + Cv <= 1;
+                };
+                const FVector Wd = Along * 95, Ht = FVector(0, 0, 140);
+                if (!Inside(Ctr) || !Inside(Ctr - Wd - Ht) || !Inside(Ctr + Wd + Ht) || !Inside(Ctr - Wd + Ht) || !Inside(Ctr + Wd - Ht))
+                    continue;
+                ++WindowCount;
+                auto Box = [&](Hero::FMeshData& M, const FVector& C, double W, double D, double H)
+                {
+                    M.Box(C, FVector(FMath::Abs(Along.X) * W + FMath::Abs(Out.X) * D, FMath::Abs(Along.Y) * W + FMath::Abs(Out.Y) * D, H));
+                };
+                const bool bBoarded = !bLobby && Z < 300 && WinRand.FRand() < .4f;
+                const bool bLit = bLobby || (!bBoarded && WinRand.FRand() < .15f);
+                if (bBoarded && PlankMesh)
+                {
+                    const FVector E = PlankMesh->GetBoundingBox().GetExtent();
+                    FVector Long = FVector::ZeroVector;
+                    const int32 Axis = E.X >= E.Y && E.X >= E.Z ? 0 : (E.Y >= E.Z ? 1 : 2);
+                    Long[Axis] = 1;
+                    const float S = 215.f / (2.f * E[Axis]);
+                    for (int32 K = -1; K <= 1; ++K)
+                    {
+                        const FQuat Q = FQuat(Out, FMath::DegreesToRadians(WinRand.FRandRange(-28.f, 28.f))) * FQuat::FindBetweenNormals(Long, Along);
+                        Boards.Add(FTransform(Q, Ctr + Out * (24 + K * 2) + FVector(0, 0, K * 62 + WinRand.FRandRange(-8.f, 8.f)), FVector(S)));
+                    }
+                }
+                const FLinearColor Light(bLobby ? 1.f : bLit ? WinRand.FRandRange(.45f, 1.f) : WinRand.FRandRange(0.f, .04f),
+                                         !bLobby && WinRand.FRand() < .25f ? .6f : 0.f, 0, 1);
+                Hero::FMeshData& Pane = bLobby ? Lobby : Glass;
+                Box(Pane, Ctr + Out * 4, 72, 1, 117);
+                for (int32 K = Pane.C.Num() - 24; K < Pane.C.Num(); ++K) Pane.C[K] = Light;
+                for (int32 S : {-1, 1})
+                {
+                    Box(Trim, Ctr + Along * (S * 81) + Out * 13, 9, 13, 126);                    // jambs
+                    Box(Sash, Ctr + Along * (S * 69) + Out * 7, 3, 3, 117);                     // sash stiles
+                    Box(Sash, Ctr + Along * (S * 24) + Out * 8, 1.5, 2, 117);                   // muntins
+                    Box(Sash, Ctr + FVector(0, 0, S * 39) + Out * 8, 72, 2, 1.5);
+                    Box(Sash, Ctr + FVector(0, 0, S * 114) + Out * 7, 72, 3, 3);
+                }
+                Box(Trim, Ctr + FVector(0, 0, 136) + Out * 15, 98, 17, 10);                     // head
+                Box(Trim, Ctr + FVector(0, 0, 150) + Out * 19, 104, 21, 4);                     // drip cap
+                Box(Trim, Ctr - FVector(0, 0, 125) + Out * 17, 95, 19, 7);                      // sill
+            }
+    }
+    Hero::Emit(Architecture, Trim, Hero::Mat(TEXT("MI_DressedStone")), false);
+    if (auto* GlassMesh = Hero::Emit(Architecture, Glass, Hero::Mat(TEXT("M_Glass")), false))
+        if (auto* Lit = GlassMesh->CreateDynamicMaterialInstance(0))
+            Lit->SetScalarParameterValue(TEXT("Interior"), 2.5f);
+    if (Lobby.V.Num())
+        if (auto* LobbyMesh = Hero::Emit(Architecture, Lobby, Hero::Mat(TEXT("M_Glass")), false))
+            if (auto* Lit = LobbyMesh->CreateDynamicMaterialInstance(0))
+            {
+                Lit->SetScalarParameterValue(TEXT("Interior"), 40.f);
+                LobbyGlow = Lit;
+            }
+    Hero::Emit(Architecture, Sash, Hero::Paint(Architecture, FLinearColor(.02f, .022f, .025f), .4f, .45f), false);
+    if (PlankMesh && Boards.Num())
+    {
+        auto* Planks = NewObject<UInstancedStaticMeshComponent>(Architecture);
+        Planks->SetMobility(EComponentMobility::Movable);
+        Planks->SetupAttachment(Architecture->GetRootComponent());
+        Planks->SetStaticMesh(PlankMesh);
+        Planks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Planks->RegisterComponent();
+        Planks->AddInstances(Boards, false, true);
+    }
+
+    Hero::Atmosphere(W);
+    Hero::Ground(W);
+    Hero::Portico(W);
+    Hero::Trees(W);
+    Hero::Props(W, FlickerLights);
+    Hero::Apocalypse(W, FlickerLights);
+    for (UPointLightComponent* L : FlickerLights) FlickerBase.Add(L ? L->Intensity : 0.f);
+    Hero::River(W);
+    Hero::Stations(W);
+    Hero::CityBuildings(W);
+    Hero::Skyline(W);
+    Weather=W->SpawnActor<ACharlesWeather>();
+
+    // The waterfront and bridge now provide continuous walkable routes.
+    // The student's abandoned suitcase: a Chaos rigid body (11 kg).
+    if (auto* Body = Hero::SpawnProp(W, Hero::Prop(TEXT("vintage_suitcase")),
+        FTransform(FRotator(0, 18, 0), FVector(-4150, 140, 60)), true))
+    {
+        Body->SetMassOverrideInKg(NAME_None, 11.f);
+        Body->SetLinearDamping(.15f);
+        Body->SetAngularDamping(.55f);
+        Luggage = Body;
+    }
+
+    DecalMaterial = Hero::Mat(TEXT("M_BloodDecal"));
+    for (const TCHAR* Name : {TEXT("blood_stain_sg3bdgoc"), TEXT("blood_stain_sheadaac"), TEXT("blood_stain_shdvfihc")})
+        if (auto* M = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"), Name, Name, Name)))
+            MegaBlood.Add(M);
+    auto Particles = [&](const TCHAR* Name, UMaterialInterface* Material)
+    {
+        auto* C = NewObject<UInstancedStaticMeshComponent>(this, Name);
+        C->SetMobility(EComponentMobility::Movable);
+        C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetCastShadow(false);
+        C->RegisterComponent();
+        C->SetMaterial(0, Material);
+        return C;
+    };
+    BloodDrops = Particles(TEXT("BloodDrops"), Hero::Mat(TEXT("M_Blood")));
+    SnowPuffs = Particles(TEXT("SnowPuffs"), Hero::Paint(this, FLinearColor(.35f, .3f, .24f), 0.f, .9f));   // dirt and leaf puffs
+    UMaterialInstanceDynamic* EmberGlow = UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Light")), this);
+    if (EmberGlow)
+    {
+        EmberGlow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, .4f, .08f));
+        EmberGlow->SetScalarParameterValue(TEXT("Intensity"), 120.f);
+    }
+    Embers = Particles(TEXT("Embers"), EmberGlow);
+    Snow = NewObject<UInstancedStaticMeshComponent>(this, TEXT("Snowfall"));
+    Snow->SetMobility(EComponentMobility::Movable);
+    Snow->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+    Snow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Snow->SetCastShadow(false);
+    Snow->RegisterComponent();
+    Snow->SetMaterial(0, Hero::Paint(this, FLinearColor(.32f, .12f, .03f), 0.f, .7f));
+    for (int32 I = 0; I < 260; ++I)
+        Snow->AddInstance(FTransform(FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0),
+            FVector(FMath::FRandRange(-2800.f, 3300.f), FMath::FRandRange(-2100.f, 2100.f), FMath::FRandRange(0.f, 1300.f)),
+            FVector(.045f, .03f, .003f)), true);
+}
+
+void ACampusGameMode::PlacePickups()
+{
+    struct FSpot { FVector At; EPickup Kind; EWeapon Weapon; float Respawn; };
+    const FSpot Spots[] = {
+        {{-6300, -1760, 0}, EPickup::Weapon, EWeapon::Bat, 0},
+        {{-1500, 1720, 0},  EPickup::Weapon, EWeapon::Machete, 0},
+        {{1650, -640, 0},   EPickup::Weapon, EWeapon::Axe, 0},
+        {{2420, 820, 0},    EPickup::Weapon, EWeapon::Pistol, 0},
+        {{1950, -1150, 0},  EPickup::Weapon, EWeapon::Rifle, 0},
+        {{-9000, 1680, 0},  EPickup::Health, EWeapon::Crowbar, 45},
+        {{-2600, -1680, 0}, EPickup::Health, EWeapon::Crowbar, 45},
+        {{900, 1680, 0},    EPickup::Health, EWeapon::Crowbar, 45},
+        {{-7600, -1680, 0}, EPickup::Ammo, EWeapon::Crowbar, 40},
+        {{300, -1560, 0},   EPickup::Ammo, EWeapon::Crowbar, 40},
+    };
+    for (const FSpot& S : Spots)
+        if (auto* P = GetWorld()->SpawnActor<ACampusPickup>(S.At, FRotator::ZeroRotator))
+        {
+            P->Setup(S.Kind, S.Weapon, S.Respawn);
+            Pickups.Add(P);
+        }
+}
+
+void ACampusGameMode::LaunchFlare(const FVector& Origin, const FVector& Aim)
+{
+    Sound(TEXT("Flare"), Origin, .52f);
+    FlareTime = 8;
+    FlareAt = Origin;
+    FlareVelocity = Aim * 1450 + FVector(0,0,330);
+    bLanded = false;
+    auto* Core = Shape(GetWorld(), TEXT("Sphere"), Origin, FVector(.085f), FLinearColor::Red, false);
+    Flare = Core;
+    if (auto* Glow = UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Light")), Core))
+    {
+        Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f,.045f,.009f));
+        Glow->SetScalarParameterValue(TEXT("Intensity"), 1500);
+        Core->GetStaticMeshComponent()->SetMaterial(0, Glow);
+    }
+    FlareLight = NewObject<UPointLightComponent>(Core);
+    FlareLight->SetupAttachment(Core->GetRootComponent());
+    FlareLight->SetCastShadows(false);
+    FlareLight->SetIntensityUnits(ELightUnits::Candelas);
+    FlareLight->SetLightColor(FLinearColor(1.f,.065f,.02f));
+    FlareLight->SetAttenuationRadius(1300);
+    FlareLight->RegisterComponent();
+    FlareLight->SetWorldLocation(Origin + FVector(0,0,30));
+}
+
+void ACampusGameMode::TickFlare(float Dt)
+{
+    if (FlareTime <= 0) return;
+    FlareTime = FMath::Max(0.f, FlareTime - Dt);
+    if (FlareTime == 0)
+    {
+        Flare->Destroy();
+        FlareLight = nullptr;
+        Flare = nullptr;
+        return;
+    }
+    if (!bLanded)
+    {
+        FlareVelocity.Z -= 980 * Dt;
+        const FVector Next = FlareAt + FlareVelocity * Dt;
+        FHitResult Hit;
+        if (GetWorld()->LineTraceSingleByObjectType(Hit, FlareAt, Next, FCollisionObjectQueryParams::AllStaticObjects))
+        {
+            FlareAt = Hit.ImpactPoint + Hit.ImpactNormal * 6;
+            if (Hit.ImpactNormal.Z > .55f) bLanded = true;
+            else FlareVelocity = FlareVelocity.MirrorByVector(Hit.ImpactNormal) * .32f;
+        }
+        else FlareAt = Next;
+        if (FlareAt.Z < 6) { FlareAt.Z = 6; bLanded = true; }
+        Flare->SetActorLocation(FlareAt);
+        if (bLanded) AlertNear(FlareAt, 2500);
+    }
+    FlareLight->SetIntensity(FMath::Min(1.f, FlareTime) * FMath::FRandRange(630.f,900.f));
+    if (Droplets.Num() < 700 && FMath::FRand() < Dt * 50)
+        Droplets.Add({FlareAt, FMath::VRand()*65 + FVector(0,0,145), .85f, false, true});
+}
+
+void ACampusGameMode::ResetRound()
+{
+    if (IsValid(Flare)) Flare->Destroy();
+    Flare = nullptr;
+    FlareLight = nullptr;
+    FlareTime = 0;
+    for (auto* Z : Zombies) if (IsValid(Z)) Z->Destroy();
+    Zombies.Empty();
+    for (auto* P : Pickups) if (IsValid(P)) P->Destroy();
+    Pickups.Empty();
+    for (auto* A : BarricadeActors) if (IsValid(A)) A->Destroy();
+    BarricadeActors.Empty();
+    for (auto* A : Cover) if (IsValid(A)) A->Destroy();
+    Cover.Empty();
+    for (auto* A : Crew) if (IsValid(A)) A->Destroy();
+    Crew.Empty();
+    if (IsValid(Aircraft)) Aircraft->Destroy();
+    if (IsValid(Blades)) Blades->Destroy();
+    Aircraft=Blades=nullptr;
+    SwitchGrid(Run!=ERun::Story);
+    Stop=Stage=0;
+    Hold=Rescue=EscapeTime=0;
+    bSaved=false;
+    for (auto& D : Decals) if (D.IsValid()) D->DestroyComponent();
+    Decals.Empty();
+    Pools.Empty();
+    Jets.Empty();
+    Droplets.Empty();
+    if (InCinematic()) EndCinematic(true);
+    CineBars = 0;
+    LastKilled = nullptr;
+    UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.f);
+    HitStopUntil = 0;
+    if (IsValid(Luggage) && Luggage->IsSimulatingPhysics())
+    {
+        Luggage->SetWorldLocationAndRotation(FVector(-4150, 140, 80), FRotator(0, 18, 8), false, nullptr, ETeleportType::TeleportPhysics);
+        Luggage->SetPhysicsLinearVelocity(FVector::ZeroVector);
+        Luggage->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+        Luggage->WakeAllRigidBodies();
+    }
+    bWon = false; Barricade = 0; Elapsed = 0;
+    Wave = 0; ToSpawn = 0; SpawnTimer = 0;
+    Phase = EPhase::Intermission;
+    PhaseTimer = 8.f;
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    if (Player)
+    {
+        Player->Health = 100; Player->AttackCooldown = 0; Player->bInteracting = false;
+        Player->DamageFeedback = 0; Player->HitFeedback = 0;
+        Player->StopJumping();
+        Player->ConsumeMovementInputVector();
+        Player->GetCharacterMovement()->StopMovementImmediately();
+        if (!FParse::Param(FCommandLine::Get(), TEXT("ShotZ"))) Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        Player->GetCharacterMovement()->MaxWalkSpeed = 470;
+        float Yaw = 0, Pitch = 0;
+        if (auto* PC=Cast<APlayerController>(Player->GetController())) PC->SetViewTarget(Player);
+        Player->Held=Player->Infection=0;
+        Player->Energy=100;
+        Player->bPack=Player->bSprint=Player->bWinded=Player->bCleanView=Player->bGodMode=false;
+        Player->Kits=1; Player->Scrap=2;
+        FVector Start(-4300, 0, 100);
+        if (Run!=ERun::Waves) { Start={-19550,25050,100}; Yaw=143; Pitch=-4; }
+        FParse::Value(FCommandLine::Get(), TEXT("ShotYaw="), Yaw);
+        FParse::Value(FCommandLine::Get(), TEXT("ShotPitch="), Pitch);
+        FParse::Value(FCommandLine::Get(), TEXT("ShotX="), Start.X);
+        FParse::Value(FCommandLine::Get(), TEXT("ShotY="), Start.Y);
+        float ShotZ = 0;
+        if (FParse::Value(FCommandLine::Get(), TEXT("ShotZ="), ShotZ) && bCapture)
+        {
+            Start.Z = ShotZ;   // aerial review camera: hover instead of falling
+            Player->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+            Player->GetCharacterMovement()->GravityScale = 0.f;
+        }
+        Player->SetActorLocationAndRotation(Start, FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
+        if (Player->GetController()) Player->GetController()->SetControlRotation(FRotator(Pitch, Yaw, 0));
+        Player->Flashlight->SetVisibility(false);
+        Player->ResetLoadout();
+    }
+    PlacePickups();
+    if (Run!=ERun::Waves)
+    {
+        BeginStory(Player);
+        if (bCapture) BannerTime=ToastTime=0;
+        return;
+    }
+    PlaceVictims();
+    Announce(TEXT("KILLIAN COURT  -  41 DAYS AFTER"), 5.f);
+    Notify(TEXT("Survive six waves and seal the Dome. Find firearms on the paths near the steps."));
+    if (bCapture && Player)
+    {
+        // Beauty capture: a mid-game moment with a mixed group approaching through the court.
+        Player->bGodMode = true;
+        int32 ShotWeapon = 0;
+        if (FParse::Value(FCommandLine::Get(), TEXT("ShotWeapon="), ShotWeapon))
+            Player->Give(EWeapon(FMath::Clamp(ShotWeapon, 0, int32(EWeapon::Count) - 1)));
+        Player->bAiming = FParse::Param(FCommandLine::Get(), TEXT("ShotAim"));
+        Phase = EPhase::Fighting;
+        Wave = 3;
+        BannerTime = 0; ToastTime = 0;
+        FString CineSpec;
+        if (FParse::Value(FCommandLine::Get(), TEXT("ShotCine="), CineSpec))
+        {
+            FString Kind, ShotText;
+            if (!CineSpec.Split(TEXT(":"), &Kind, &ShotText)) Kind = CineSpec;
+            const ECine Type = Kind.StartsWith(TEXT("start")) ? ECine::WaveStart : Kind.StartsWith(TEXT("clear")) ? ECine::WaveClear : ECine::Victory;
+            Wave = FMath::Clamp(FCString::Atoi(*Kind.RightChop(5)), 1, FinalWave);
+            ToSpawn = 20;
+            if (Type == ECine::WaveClear)
+            {
+                SpawnZombie(Player->GetActorLocation() + FVector(420, 60, 40), EZombieKind::Walker);
+                if (Zombies.Num() && IsValid(Zombies.Last()))
+                    Zombies.Last()->TakeHit(500, Player->GetActorLocation(), Zombies.Last()->HeadLocation(), true, false, false);
+            }
+            PlayCinematic(Type);
+            const int32 Target = FMath::Clamp(FCString::Atoi(*ShotText), 0, FMath::Max(0, CineShots.Num() - 1));
+            for (int32 I = 1; I <= Target; ++I) BeginShot(I);
+            bCineFrozen = true;
+            CineBars = 1;
+            return;
+        }
+        if (FParse::Param(FCommandLine::Get(), TEXT("ShotDuel")))
+        {
+            const FVector At = Player->GetActorLocation() + FVector(158, -18, 0);
+            int32 Variant=0;
+            FParse::Value(FCommandLine::Get(),TEXT("Strain="),Variant);
+            SpawnZombie(At, EZombieKind::Walker,EStrain(FMath::Clamp(Variant,0,5)));
+            Zombies.Last()->MakeLurker();
+            Zombies.Last()->SetActorRotation(FRotator(0,180,0));
+            return;
+        }
+        if (FParse::Param(FCommandLine::Get(), TEXT("ShotCorpses")))
+        {
+            // Four kills just ahead of the camera: shows where ragdolls come to rest.
+            const FVector Fwd = Player->GetActorForwardVector().GetSafeNormal2D(), Right(-Fwd.Y, Fwd.X, 0);
+            const float Lateral[] = { -170.f, -40.f, 90.f, 220.f };
+            for (int32 I = 0; I < 4; ++I)
+            {
+                SpawnZombie(Player->GetActorLocation() + Fwd * (360 + 90 * (I % 2)) + Right * Lateral[I] + FVector(0, 0, 10),
+                            I == 3 ? EZombieKind::Crawler : EZombieKind::Walker, EStrain(I % 4));
+                if (IsValid(Zombies.Last()))
+                    Zombies.Last()->TakeHit(500, Player->GetActorLocation(), Zombies.Last()->HeadLocation(), I % 2 == 0, I == 1, false);
+            }
+            if (Player->GetController()) Player->GetController()->SetControlRotation(FRotator(-17, Fwd.Rotation().Yaw, 0));
+            return;
+        }
+        const FVector2D Group[] = {{-1900, -520}, {-1250, 420}, {-600, -980}, {-150, 760}, {450, -260}, {-2500, 1000}, {900, 1150}};
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Group); ++I)
+            SpawnZombie(FVector(Group[I].X, Group[I].Y, 100), I == 2 ? EZombieKind::Crawler : I == 4 ? EZombieKind::Runner : EZombieKind::Walker);
+    }
+}
+
+void ACampusGameMode::Announce(const FString& Text, float Seconds) { Banner = Text; BannerTime = Seconds; }
+void ACampusGameMode::Notify(const FString& Text) { Toast = Text; ToastTime = 3.f; }
+
+int32 ACampusGameMode::Alive() const
+{
+    int32 Count = 0;
+    for (auto* Z : Zombies) if (IsValid(Z) && Z->IsAlive() && !Z->bFeeder) ++Count;
+    return Count;
+}
+
+void ACampusGameMode::StartWave()
+{
+    Zombies.RemoveAll([](const ACampusZombie* Z) { return !IsValid(Z); });   // removed corpses
+    ++Wave;
+    ToSpawn = 5 + 3 * Wave;
+    SpawnTimer = 0.f;
+    Phase = EPhase::Fighting;
+    Announce(Wave == FinalWave ? FString::Printf(TEXT("WAVE %d  -  FINAL WAVE"), Wave) : FString::Printf(TEXT("WAVE %d"), Wave), 3.5f);
+    if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) WaveKillBase = Player->Kills;
+    WaveClock = 0;
+    if (Run == ERun::Waves && !bCapture) PlayCinematic(ECine::WaveStart);
+}
+
+bool ACampusGameMode::FindSpawnPoint(FVector& Out)
+{
+    auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+    if (!Player) return false;
+    const FVector Eye = Player->GetActorLocation();
+    const FVector View = Player->GetControlRotation().Vector().GetSafeNormal2D();
+    for (int32 Try = 0; Try < 40; ++Try)
+    {
+        const FVector P(Rand.FRandRange(-12300.f, 1700.f), Rand.FRandRange(-2050.f, 2050.f), 100.f);
+        const FVector To = P - Eye;
+        const float Dist = To.Size2D();
+        if (Dist < 1650.f || (Try < 32 && Dist > 5300.f)) continue;
+        if (Try < 28 && FVector::DotProduct(View, To.GetSafeNormal2D()) > .35f) continue;   // prefer out of sight
+        Out = P;
+        return true;
+    }
+    return false;
+}
+
+void ACampusGameMode::SpawnZombie(const FVector& At, EZombieKind Kind, EStrain Strain)
+{
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+    const FRotator Facing(0, Rand.FRandRange(0.f, 360.f), 0);
+    if (auto* Z = GetWorld()->SpawnActor<ACampusZombie>(At, Facing, Params))
+    {
+        Z->Strain=Strain;
+        const int32 Body=Strain==EStrain::Brute ? 0 : Strain==EStrain::Screamer ? 2 :
+            Strain==EStrain::Stalker || Strain==EStrain::Sleeper ? 1 : -1;
+        if (Variants.IsValidIndex(Body) && Variants[Body])
+        {
+            Z->GetMesh()->SetSkeletalMesh(Variants[Body]);
+            if (Z->Skin) Z->GetMesh()->SetMaterial(0,Z->Skin);
+        }
+        Z->Setup(Kind, FMath::Max(1, Wave), Rand);
+        Zombies.Add(Z);
+    }
+}
+
+void ACampusGameMode::ZombieKilled(ACampusZombie* Zombie)
+{
+    LastKilled = Zombie;
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    if (Player) { ++Player->Kills; if (Player->Kills%2==0) ++Player->Scrap; }
+    const float Roll = Rand.FRand();
+    EPickup Drop;
+    if (Roll < .08f) Drop = EPickup::Health;
+    else if (Player && (Player->Owned[int32(EWeapon::Pistol)] || Player->Owned[int32(EWeapon::Rifle)]) && Roll < .26f) Drop = EPickup::Ammo;
+    else return;
+    FVector At = Zombie->GetActorLocation() + FVector(Rand.FRandRange(-60.f, 60.f), Rand.FRandRange(-60.f, 60.f), 0);
+    FHitResult Floor;
+    FCollisionQueryParams Ignore;
+    Ignore.AddIgnoredActor(Zombie);
+    if (!GetWorld()->LineTraceSingleByChannel(Floor,At,At-FVector(0,0,450),ECC_WorldStatic,Ignore)) return;
+    At.Z=Floor.ImpactPoint.Z+9;
+    if (auto* P = GetWorld()->SpawnActor<ACampusPickup>(At, FRotator::ZeroRotator))
+    {
+        P->Setup(Drop, EWeapon::Crowbar, 0);
+        Pickups.Add(P);
+    }
+}
+
+void ACampusGameMode::TickCapture(float Dt)
+{
+    if (!bCapture) return;
+    const bool bBusy = GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
+    ShotSettle = bBusy ? 0.f : ShotSettle + Dt;
+    bCaptureLive = bCaptureLive || ShotSettle > 1.f;
+    if (bCaptureLive && ShotPhase == 0 && FParse::Param(FCommandLine::Get(), TEXT("ShotLure")))
+        if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+            if (Player->Flares == 2) Player->ThrowFlare();
+    // -ShotCombat: the player fights for a few seconds before the frame is taken, exercising hits,
+    // spray, splats, ragdolls and severing in the real game rather than in a staged pose.
+    if (bCaptureLive && ShotPhase == 0 && FParse::Param(FCommandLine::Get(), TEXT("ShotCombat")))
+        if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+        {
+            CombatTimer -= Dt;
+            ACampusZombie* Target = nullptr;
+            float Best = 3500.f;
+            for (auto* Z : Zombies)
+                if (IsValid(Z) && Z->IsAlive() && FVector::Dist(Z->GetActorLocation(), Player->GetActorLocation()) < Best)
+                {
+                    Best = FVector::Dist(Z->GetActorLocation(), Player->GetActorLocation());
+                    Target = Z;
+                }
+            if (Target && CombatTimer <= 0)
+            {
+                CombatTimer = .32f;
+                const FVector Aim = FMath::RandBool() ? Target->HeadLocation() : Target->GetActorLocation() + FVector(0, 0, 30);
+                if (Player->GetController())
+                    Player->GetController()->SetControlRotation((Aim - Player->Camera->GetComponentLocation()).Rotation());
+                Player->Attack();
+            }
+        }
+    float ShotTime = 4.5f;
+    FParse::Value(FCommandLine::Get(), TEXT("ShotTime="), ShotTime);
+    if (ShotPhase == 0 && ShotSettle > ShotTime)
+    {
+        IStreamingManager::Get().StreamAllResources(8.f);
+        if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+            PC->ConsoleCommand(FString::Printf(TEXT("HighResShot 1920x1080 filename=%s"), *ShotPath));
+        ShotPhase = 1;
+        ShotSettle = 0;
+    }
+    else if (ShotPhase == 1 && ShotSettle > 2.f)
+    {
+        ShotPhase = 2;
+        UE_LOG(LogTemp, Display, TEXT("HeroShot captured %s"), *ShotPath);
+        FPlatformMisc::RequestExit(false);
+    }
+}
+
+// Opt-in smoke test exercises the same inputs and collision queries as play.
+void ACampusGameMode::VerifyInfected(AStudentCharacter* Player)
+{
+    auto Check = [this](bool bOK, const TCHAR* Label)
+    {
+        bCheckPassed &= bOK;
+        UE_LOG(LogTemp, Display, TEXT("Infected check %s | %s"), bOK ? TEXT("PASS") : TEXT("FAIL"), Label);
+    };
+    if (CheckStep == 0 && Elapsed > .5f)
+    {
+        Player->Give(EWeapon::Pistol);
+        SpawnZombie(Player->GetActorLocation()+FVector(135,0,10), EZombieKind::Walker);
+        Zombies.Last()->MakeLurker();
+        ++CheckStep;
+    }
+    else if (CheckStep == 1 && Elapsed > 1)
+    {
+        auto* Z = Zombies.Last();
+        Check(Z->Skin && Cast<UInfectedAnim>(Z->GetMesh()->GetAnimInstance()), TEXT("skin and pose driver"));
+        Player->Shove();
+        Check(Player->HitFeedback > 0 && Player->ShoveCooldown > 3, TEXT("shove interrupts attack"));
+        ++CheckStep;
+    }
+    else if (CheckStep == 2 && Elapsed > 1.5f)
+    {
+        Check(FVector::Dist2D(Zombies.Last()->GetActorLocation(), Player->GetActorLocation()) > 155, TEXT("knockback"));
+        Player->ThrowFlare();
+        SpawnZombie(Player->GetActorLocation()+FVector(310,-160,10), EZombieKind::Crawler);
+        ++CheckStep;
+    }
+    else if (CheckStep == 3 && Elapsed > 3.1f)
+    {
+        Check(FlareTime > 0 && bLanded && Player->Flares == 1, TEXT("flare landed"));
+        auto* Z = Zombies.Last();
+        const FVector Head = Z->HeadLocation();
+        UE_LOG(LogTemp, Display, TEXT("Crawler head %s, velocity %s, flare %s"), *Head.ToString(), *Z->GetVelocity().ToString(), *FlareAt.ToString());
+        Check(Head.Z > 10 && Head.Z < 92, TEXT("crawler pose near ground"));
+        Check(FVector::DotProduct(Z->GetVelocity(), FlareAt - Z->GetActorLocation()) > 0, TEXT("crawler follows flare"));
+        Player->GetController()->SetControlRotation((Head - Player->Camera->GetComponentLocation()).Rotation());
+        ++CheckStep;
+    }
+    else if (CheckStep == 4)
+    {
+        auto* Target = Zombies.Last();
+        Player->GetController()->SetControlRotation((Target->HeadLocation() - Player->Camera->GetComponentLocation()).Rotation());
+        Player->Attack();
+        Check(!Zombies.Last()->IsAlive() && Player->Kills == 1, TEXT("crawler headshot"));
+        ++CheckStep;
+    }
+    else if (CheckStep == 5 && Elapsed > 4)
+    {
+        ResetRound();
+        Check(!Flare && FlareTime == 0 && Player->Flares == 2 && Player->ShoveCooldown == 0 && Alive() == 0, TEXT("restart and dormant feeders"));
+        UE_LOG(LogTemp, Display, TEXT("Infected checks %s"), bCheckPassed ? TEXT("PASSED") : TEXT("FAILED"));
+        ++CheckStep;
+        FPlatformMisc::RequestExit(false);
+    }
+}
+
+// -VerifyRagdoll: kills one infected of each body, then checks that every corpse lies on the ground.
+void ACampusGameMode::VerifyRagdoll(AStudentCharacter* Player)
+{
+    static TArray<TWeakObjectPtr<ACampusZombie>> Dead;
+    if (CheckStep == 0 && Elapsed > .5f)
+    {
+        const EStrain Kinds[] = { EStrain::Drifter, EStrain::Brute, EStrain::Screamer, EStrain::Stalker };
+        for (int32 I = 0; I < 4; ++I)
+        {
+            const FVector Dir = FRotator(0, I * 90.f + 45.f, 0).Vector();
+            SpawnZombie(Player->GetActorLocation() + Dir * 380 + FVector(0, 0, 10), I == 3 ? EZombieKind::Crawler : EZombieKind::Walker, Kinds[I]);
+            Dead.Add(Zombies.Last());
+        }
+        ++CheckStep;
+    }
+    else if (CheckStep == 1 && Elapsed > 1.5f)
+    {
+        for (int32 I = 0; I < Dead.Num(); ++I)
+            if (Dead[I].IsValid())
+            {
+                Dead[I]->TakeHit(99, Player->GetActorLocation(), Dead[I]->HeadLocation(), I % 2 == 0, I == 2, I == 1);
+            }
+        ++CheckStep;
+    }
+    else if (CheckStep == 2 && Elapsed > 7.5f)
+    {
+        bool bOK = true;
+        for (auto& W : Dead)
+        {
+            ACampusZombie* Z = W.Get();
+            if (!Z) { bOK = false; UE_LOG(LogTemp, Display, TEXT("Ragdoll: corpse destroyed early")); continue; }
+            auto* M = Z->GetMesh();
+            const FVector Hips = M->GetBoneLocation(TEXT("Hips"));
+            FHitResult Hit;
+            FCollisionQueryParams Q;
+            Q.AddIgnoredActor(Z);
+            const bool bGround = GetWorld()->LineTraceSingleByChannel(Hit, Hips + FVector(0, 0, 150), Hips - FVector(0, 0, 3000), ECC_WorldStatic, Q);
+            const float Height = bGround ? float(Hips.Z - Hit.ImpactPoint.Z) : 9999.f;
+            const int32 Simulated = (M->IsSimulatingPhysics(TEXT("Hips")) ? 10 : 0) + (M->IsAnySimulatingPhysics() ? 1 : 0);
+            UE_LOG(LogTemp, Display, TEXT("Ragdoll %s mesh=%s pa=%s sim=%d/%d hips=%s ground=%s(%s) height=%.1f actorZ=%.1f life=%.1f"),
+                   *Z->GetName(), *GetNameSafe((UObject*)M->GetSkeletalMeshAsset()), *GetNameSafe((UObject*)M->GetPhysicsAsset()), Simulated, M->Bodies.Num(),
+                   *Hips.ToString(), *Hit.ImpactPoint.ToString(), *GetNameSafe((UObject*)Hit.GetComponent()), Height, Z->GetActorLocation().Z, Z->GetLifeSpan());
+            bOK &= Height < 45.f;
+        }
+        bCheckPassed &= bOK;
+        for (auto& W : Dead) if (W.IsValid()) W->BeginSink();
+        ++CheckStep;
+    }
+    else if (CheckStep == 3 && Elapsed > 13.f)
+    {
+        int32 Left = 0;
+        for (auto& W : Dead) Left += W.IsValid() ? 1 : 0;
+        UE_LOG(LogTemp, Display, TEXT("Ragdoll: %d of %d corpses remain after sinking"), Left, Dead.Num());
+        bCheckPassed &= Left == 0;
+        UE_LOG(LogTemp, Display, TEXT("Ragdoll checks %s"), bCheckPassed ? TEXT("PASSED") : TEXT("FAILED"));
+        ++CheckStep;
+        FPlatformMisc::RequestExit(false);
+    }
+}
+
+void ACampusGameMode::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    Elapsed += Dt;
+    BannerTime = FMath::Max(0.f, BannerTime - Dt);
+    ToastTime = FMath::Max(0.f, ToastTime - Dt);
+    TickCapture(Dt);
+    TickFlare(Dt);
+    TickBlood(Dt);
+    const float RealDt = Dt / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), .001f);
+    TickCinematic(RealDt);
+    if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCinematics")))
+    {
+        VerifyCinematics(RealDt);
+        return;
+    }
+    for (UPointLightComponent* L : FlickerLights)
+        if (L && L->CastShadows && FMath::FRand() < Dt * 9.f && Droplets.Num() < 700)
+            Droplets.Add({L->GetComponentLocation() - FVector(0, 0, 45) + FMath::VRand() * 12.f,
+                          FVector(FMath::FRandRange(-25.f, 25.f), FMath::FRandRange(-25.f, 25.f), FMath::FRandRange(60.f, 160.f)),
+                          FMath::FRandRange(.25f, .6f), false, true});
+    // Fires breathe; failing lamps stutter and drop out.
+    for (int32 I = 0; I < FlickerLights.Num(); ++I)
+        if (UPointLightComponent* L = FlickerLights[I])
+        {
+            const float T = GetWorld()->GetTimeSeconds() * (L->CastShadows ? 7.f : 13.f) + I * 3.7f;
+            float K = L->CastShadows
+                ? .75f + .25f * FMath::PerlinNoise1D(T) + .12f * FMath::Sin(T * 2.3f)
+                : (FMath::PerlinNoise1D(T * .4f) > .25f ? .05f : 1.f);
+            L->SetIntensity(FlickerBase.IsValidIndex(I) ? FlickerBase[I] * K : L->Intensity);
+        }
+    if (LobbyGlow)
+        LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Stage>=2 ? 50.f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? 6.f : 40.f);
+    if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCourtPhysics")) && IsValid(Luggage))
+    {
+        if (PhysicsCheckPhase == 0 && Elapsed > 2)
+        {
+            RestPosition = Luggage->GetComponentLocation();
+            UE_LOG(LogTemp, Display, TEXT("Luggage settled Z=%.2f speed=%.2f mass=%.2f"), RestPosition.Z,
+                Luggage->GetPhysicsLinearVelocity().Size(), Luggage->GetMass());
+            Luggage->AddImpulse(FVector(2500, 0, 1800));
+            ++PhysicsCheckPhase;
+        }
+        else if (PhysicsCheckPhase == 1 && Elapsed > 2.4)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Luggage impulse displacement=%.2f"), FVector::Dist(RestPosition, Luggage->GetComponentLocation()));
+            ++PhysicsCheckPhase;
+            ResetRound();
+            UE_LOG(LogTemp, Display, TEXT("Luggage reset Z=%.2f speed=%.2f"), Luggage->GetComponentLocation().Z,
+                Luggage->GetPhysicsLinearVelocity().Size());
+        }
+    }
+    if (Snow)
+    {
+        for (int32 I = 0; I < Snow->GetInstanceCount(); ++I)
+        {
+            FTransform T;
+            Snow->GetInstanceTransform(I, T, true);
+            const float Sway = FMath::Sin(Elapsed * (1.3f + (I % 7) * .2f) + I) * 60.f;
+            FVector P = T.GetLocation() + FVector(-40 + Sway, 25 + Sway * .5f, -45 - I % 25) * Dt;
+            T.SetRotation(FQuat(FVector(1, .3f, .2f).GetSafeNormal(), Dt * (2.f + I % 5)) * T.GetRotation());
+            if (P.Z < 0) P.Z = 1300;
+            if (P.X < -2800) P.X = 3300;
+            if (P.Y > 2100) P.Y = -2100;
+            T.SetLocation(P);
+            Snow->UpdateInstanceTransform(I, T, true, I == Snow->GetInstanceCount() - 1, true);
+        }
+    }
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    if (Player && FParse::Param(FCommandLine::Get(), TEXT("VerifyInfected")))
+    {
+        VerifyInfected(Player);
+        return;
+    }
+    if (Player && FParse::Param(FCommandLine::Get(), TEXT("VerifyRagdoll")))
+    {
+        VerifyRagdoll(Player);
+        return;
+    }
+    if (Weather && Player)
+    {
+        float Tension=0;
+        for (auto* Z : Zombies)
+            if (IsValid(Z) && Z->IsAlive() && Z->bAware)
+                Tension=FMath::Max(Tension,1.f-float(FVector::Distance(Z->GetActorLocation(),Player->GetActorLocation()))/2250.f);
+        Weather->Danger=bWon ? 0 : FMath::Clamp(Tension+(Player->Health<35 ? .4f : 0.f),0.f,1.f);
+        Weather->Evacuation=Stage==5 ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0;
+    }
+    if (!Player || Player->Health <= 0 || bWon || bCapture) return;
+    if (Run==ERun::Explore) return;
+    if (Run==ERun::Story)
+    {
+        if (FParse::Param(FCommandLine::Get(),TEXT("VerifyExpedition"))) VerifyStory(Player);
+        StoryTick(Dt,Player);
+        return;
+    }
+
+    if (InCinematic()) return;   // timers and spawning wait for the sequence
+    switch (Phase)
+    {
+    case EPhase::Intermission:
+        PhaseTimer -= Dt;
+        if (PhaseTimer <= 0) StartWave();
+        return;
+    case EPhase::Fighting:
+    {
+        WaveClock += Dt;
+        SpawnTimer -= Dt;
+        const int32 MaxAlive = FMath::Min(6 + 2 * Wave, 18);
+        if (ToSpawn > 0 && SpawnTimer <= 0 && Alive() < MaxAlive)
+        {
+            FVector P;
+            if (FindSpawnPoint(P))
+            {
+                const float Roll = Rand.FRand();
+                const float Runner = FMath::Clamp(.12f * (Wave - 2), 0.f, .45f);
+                const float Crawler = Wave >= 2 ? .15f : 0.f;
+                const auto Kind=Roll<Runner ? EZombieKind::Runner : Roll<Runner+Crawler ? EZombieKind::Crawler : EZombieKind::Walker;
+                const auto Archetype=Kind==EZombieKind::Runner ? (Rand.FRand()<.5f ? EStrain::Stalker : EStrain::Hunter) :
+                    Kind==EZombieKind::Crawler || Rand.FRand()<.54f ? EStrain::Drifter :
+                    Wave>=3 && Rand.FRand()<.36f ? EStrain::Brute : Wave>=2 && Rand.FRand()<.45f ? EStrain::Screamer : EStrain::Sleeper;
+                SpawnZombie(P,Kind,Archetype);
+                if (Zombies.Num() && Archetype==EStrain::Drifter && Kind==EZombieKind::Walker && Rand.FRand() < .35f)
+                    Zombies.Last()->MakeLurker();
+                --ToSpawn;
+            }
+            SpawnTimer = FMath::Max(.5f, 2.4f - .3f * Wave);
+        }
+        if (ToSpawn == 0 && Alive() == 0)
+        {
+            if (Wave >= FinalWave)
+            {
+                Phase = EPhase::Barricade;
+                SpawnTimer = 6.f;
+                Announce(TEXT("SEAL THE DOME"), 4.f);
+                Notify(TEXT("Reach the entrance beneath the Dome and hold E to barricade it."));
+                PlayCinematic(ECine::WaveClear);
+            }
+            else
+            {
+                Phase = EPhase::Intermission;
+                PhaseTimer = 12.f;
+                Player->Flares = FMath::Min(3, Player->Flares + 1);
+                Notify(TEXT("Flare resupplied   /   Q to lure the infected"));
+                Announce(FString::Printf(TEXT("WAVE %d SURVIVED"), Wave), 3.f);
+                PlayCinematic(ECine::WaveClear);
+            }
+        }
+        return;
+    }
+    case EPhase::Barricade:
+    {
+        // Stragglers keep coming while the player works on the door.
+        SpawnTimer -= Dt;
+        FVector P;
+        if (SpawnTimer <= 0 && Alive() < 6 && FindSpawnPoint(P))
+        {
+            SpawnZombie(P, Rand.FRand() < .6f ? EZombieKind::Runner : EZombieKind::Walker);
+            SpawnTimer = 6.f;
+        }
+        const FVector PlayerLocation = Player->GetActorLocation();
+        FHitResult DoorObstruction;
+        FCollisionQueryParams DoorQuery;
+        DoorQuery.AddIgnoredActor(Player);
+        const bool bDoorBlocked = GetWorld()->LineTraceSingleByChannel(DoorObstruction, PlayerLocation, Entrance, ECC_Visibility, DoorQuery);
+        const bool bAtDoor = FVector::Dist2D(PlayerLocation, Entrance) < 260
+            && FMath::Abs(PlayerLocation.Z - Entrance.Z) < 120 && !bDoorBlocked;
+        if (bAtDoor && Player->bInteracting)
+        {
+            Barricade = FMath::Min(3.f, Barricade + Dt);
+            if (Barricade >= 3)
+            {
+                bWon = true;
+                Phase = EPhase::Won;
+                Player->GetCharacterMovement()->StopMovementImmediately();
+                PlayCinematic(ECine::Victory);
+                for (int32 I = 0; I < 3; ++I)
+                    BarricadeActors.Add(Shape(GetWorld(), TEXT("Cube"), FVector(2490, 0, 70 + I * 90),
+                        FVector(.15f, 4.5f, .28f), FLinearColor(.3f, .15f, .06f), false, FRotator(0, 0, I % 2 ? 12 : -12)));
+            }
+        }
+        else Barricade = FMath::Max(0.f, Barricade - Dt);
+        return;
+    }
+    default:
+        return;
+    }
+}
+
+// ================================================================== gore and impact feedback
+void ACampusGameMode::Spray(const FVector& At, const FVector& Dir, int32 Count, float Speed, bool bSnow)
+{
+    const FVector Base = Dir.GetSafeNormal();
+    for (int32 I = 0; I < Count && Droplets.Num() < 700; ++I)
+    {
+        const FVector V = (Base + FMath::VRand() * .55f).GetSafeNormal() * Speed * FMath::FRandRange(.35f, 1.15f);
+        Droplets.Add({At + FMath::VRand() * 4.f, V, bSnow ? FMath::FRandRange(1.5f, 3.5f) : FMath::FRandRange(.6f, 2.2f), bSnow});
+    }
+}
+
+void ACampusGameMode::Splat(const FVector& At, const FVector& Normal, float Size, float Wet)
+{
+    if (!DecalMaterial) return;
+    // Project onto whatever is below / behind the point.
+    FHitResult Hit;
+    FCollisionQueryParams Q;
+    Q.bTraceComplex = true;
+    FVector Point = At, N = Normal;
+    if (GetWorld()->LineTraceSingleByChannel(Hit, At + Normal * 30, At - Normal * 400, ECC_WorldStatic, Q))
+    {
+        Point = Hit.ImpactPoint;
+        N = Hit.ImpactNormal;
+    }
+    FRotator Rot = (-N).Rotation();
+    Rot.Roll = FMath::FRandRange(0.f, 360.f);
+    UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), DecalMaterial, FVector(24, Size, Size), Point, Rot, 0.f);
+    if (!Decal) return;
+    if (auto* M = Decal->CreateDynamicMaterialInstance())
+    {
+        M->SetScalarParameterValue(TEXT("Seed"), FMath::FRandRange(0.f, 100.f));
+        M->SetScalarParameterValue(TEXT("Wet"), Wet);
+    }
+    Decal->SetSortOrder(Decals.Num() % 16);
+    Decals.Add(Decal);
+    while (Decals.Num() > 320)
+    {
+        if (Decals[0].IsValid()) Decals[0]->DestroyComponent();
+        Decals.RemoveAt(0);
+    }
+}
+
+void ACampusGameMode::Pool(const FVector& At, float Size)
+{
+    const int32 Before = Decals.Num();
+    UMaterialInterface* Procedural = DecalMaterial;
+    if (MegaBlood.Num()) DecalMaterial = MegaBlood[FMath::RandRange(0, MegaBlood.Num() - 1)];
+    Splat(At + FVector(0, 0, 40), FVector::UpVector, Size, 1.f);
+    DecalMaterial = Procedural;
+    if (Decals.Num() > Before && Decals.Last().IsValid())
+    {
+        UDecalComponent* D = Decals.Last().Get();
+        Pools.Add({D, 0.f, D->DecalSize});
+        D->DecalSize = FVector(24, Size * .15f, Size * .15f);
+        D->MarkRenderStateDirty();
+    }
+}
+
+void ACampusGameMode::Fountain(USkeletalMeshComponent* Mesh, FName Bone, float Seconds)
+{
+    Jets.Add({Mesh, Bone, Seconds});
+}
+
+void ACampusGameMode::HitStop(float Seconds)
+{
+    if (bCapture) return;
+    UGameplayStatics::SetGlobalTimeDilation(GetWorld(), .05f);
+    HitStopUntil = FPlatformTime::Seconds() + Seconds;
+}
+
+void ACampusGameMode::AlertNear(const FVector& At, float Radius)
+{
+    for (auto* Z : Zombies)
+        if (IsValid(Z) && Z->IsAlive() && !Z->bAware && FVector::Dist(Z->GetActorLocation(), At) < Radius)
+            Z->Alert(false);
+}
+
+void ACampusGameMode::TickBlood(float Dt)
+{
+    if (HitStopUntil > 0 && FPlatformTime::Seconds() >= HitStopUntil)
+    {
+        UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.f);
+        HitStopUntil = 0;
+    }
+    // Arterial jets from severed necks.
+    for (int32 I = Jets.Num() - 1; I >= 0; --I)
+    {
+        FFountainJet& J = Jets[I];
+        J.Time -= Dt;
+        if (!J.Mesh.IsValid() || J.Time <= 0) { Jets.RemoveAt(I); continue; }
+        const FTransform Neck = J.Mesh->GetBoneTransform(J.Mesh->GetBoneIndex(J.Bone));
+        const float Pulse = .55f + .45f * FMath::Sin(GetWorld()->GetTimeSeconds() * 11.f);
+        Spray(Neck.GetLocation(), Neck.GetRotation().GetUpVector() + FVector(0, 0, .8f), int32(6 * Pulse * FMath::Min(1.f, J.Time)), 420.f * Pulse);
+    }
+    // Pools spread out over a few seconds.
+    for (int32 I = Pools.Num() - 1; I >= 0; --I)
+    {
+        FPoolGrowth& P = Pools[I];
+        if (!P.Decal.IsValid()) { Pools.RemoveAt(I); continue; }
+        P.T = FMath::Min(1.f, P.T + Dt / 7.f);
+        const float S = FMath::InterpEaseOut(.15f, 1.f, P.T, 2.f);
+        P.Decal->DecalSize = FVector(P.Full.X, P.Full.Y * S, P.Full.Z * S);
+        P.Decal->MarkRenderStateDirty();
+        if (P.T >= 1.f) Pools.RemoveAt(I);
+    }
+    // Droplets: ballistic flight, then a splat where they land.
+    TArray<FTransform> Red, White, Glow;
+    FCollisionQueryParams Q;
+    Q.bTraceComplex = true;
+    for (int32 I = Droplets.Num() - 1; I >= 0; --I)
+    {
+        FDroplet& D = Droplets[I];
+        if (D.bEmber)
+        {
+            // Hot sparks: carried up on the fire's draught, drifting, burning out.
+            D.V += FVector(FMath::FRandRange(-60.f, 60.f), FMath::FRandRange(-60.f, 60.f), 40.f) * Dt;
+            D.P += D.V * Dt;
+            D.Size -= Dt * .22f;
+            if (D.Size <= 0) { Droplets.RemoveAtSwap(I); continue; }
+            Glow.Add(FTransform(FRotator::ZeroRotator, D.P, FVector(D.Size * .012f)));
+            continue;
+        }
+        D.V.Z -= 980.f * Dt;
+        D.V *= 1.f - (D.bSnow ? 2.5f : .6f) * Dt;
+        const FVector Next = D.P + D.V * Dt;
+        FHitResult Hit;
+        if (GetWorld()->LineTraceSingleByChannel(Hit, D.P, Next, ECC_WorldStatic, Q) || Next.Z < -400.f)
+        {
+            if (!D.bSnow && FMath::FRand() < .28f)
+                Splat(Hit.bBlockingHit ? Hit.ImpactPoint : Next, Hit.bBlockingHit ? Hit.ImpactNormal : FVector::UpVector,
+                      FMath::FRandRange(8.f, 22.f) * D.Size);
+            Droplets.RemoveAtSwap(I);
+            continue;
+        }
+        D.P = Next;
+        const FVector Stretch(1.f, 1.f, 1.f + FMath::Min(D.V.Size() / 300.f, 2.5f));
+        const FTransform T(FRotationMatrix::MakeFromZ(D.V.GetSafeNormal()).Rotator(), D.P, Stretch * D.Size * .012f);
+        (D.bSnow ? White : Red).Add(T);
+    }
+    if (BloodDrops) { BloodDrops->ClearInstances(); if (Red.Num()) BloodDrops->AddInstances(Red, false, true); }
+    if (SnowPuffs) { SnowPuffs->ClearInstances(); if (White.Num()) SnowPuffs->AddInstances(White, false, true); }
+    if (Embers) { Embers->ClearInstances(); if (Glow.Num()) Embers->AddInstances(Glow, false, true); }
+}
+
+void ACampusGameMode::PlaceVictims()
+{
+    // People who did not make it: bodies in the snow, some with something still feeding on them.
+    struct FScene { FVector At; int32 Feeders; float Yaw; };
+    const FScene Scenes[] = {
+        {{-2950, 520, 0}, 1, 30.f},       // beside the student's suitcase trail
+        {{-7900, -1450, 0}, 2, 160.f},    // on the west walk
+        {{-500, 1620, 0}, 1, 250.f},      // under the lamps by the east wing
+        {{1250, -980, 0}, 0, 90.f},       // fell on the forecourt
+    };
+    for (const FScene& S : Scenes)
+    {
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        if (auto* Body = GetWorld()->SpawnActor<ACampusZombie>(S.At + FVector(0, 0, 90), FRotator(0, S.Yaw, 0), Params))
+        {
+            Body->MakeCorpse(Rand);
+            Zombies.Add(Body);
+        }
+        Pool(S.At, Rand.FRandRange(150.f, 220.f));
+        for (int32 K = 0; K < 6; ++K)
+            Splat(S.At + FVector(Rand.FRandRange(-260.f, 260.f), Rand.FRandRange(-260.f, 260.f), 0), FVector::UpVector,
+                  Rand.FRandRange(18.f, 60.f), .6f);
+        for (int32 F = 0; F < S.Feeders; ++F)
+        {
+            const FVector Off = FRotator(0, S.Yaw + 90.f + F * 150.f, 0).Vector() * 95.f;
+            FActorSpawnParameters ZP;
+            ZP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+            if (auto* Z = GetWorld()->SpawnActor<ACampusZombie>(S.At + Off + FVector(0, 0, 100), FRotator::ZeroRotator, ZP))
+            {
+                Z->Setup(EZombieKind::Walker, 1, Rand);
+                Z->MakeFeeder(S.At);
+                Zombies.Add(Z);
+            }
+        }
+    }
+}
+
+// ================================================================== HUD
+void ACampusHUD::Label(const FString& Text, float X, float Y, FLinearColor Color, float Scale, bool bCenter)
+{
+    UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+    float W = 0, H = 0;
+    if (bCenter) { GetTextSize(Text, W, H, Font, Scale); X -= W / 2; }
+    DrawText(Text, FLinearColor(0, 0, 0, Color.A * .7f), X + 1.5f, Y + 1.5f, Font, Scale);
+    DrawText(Text, Color, X, Y, Font, Scale);
+}
+
+void ACampusHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    auto* GM = Mode(GetWorld());
+    auto* Player = Cast<AStudentCharacter>(GetOwningPawn());
+    if (!Canvas || !GM || !Player) return;
+    const float W = Canvas->SizeX, H = Canvas->SizeY;
+    const float S = FMath::Clamp(H / 1080.f, .6f, 2.f);
+    const FLinearColor Soft(.88f, .9f, .95f, .92f), Dim(.7f, .74f, .8f, .75f), Warm(1.f, .78f, .45f, 1.f);
+    const float M = 36 * S;
+
+    // Wave cinematics: letterbox, title card in the lower third, skip hint. The normal HUD waits.
+    if (GM->CineBars > 0.f)
+    {
+        const float Bar = H * .115f * FMath::InterpEaseInOut(0.f, 1.f, GM->CineBars, 2.f);
+        DrawRect(FLinearColor::Black, 0, 0, W, Bar);
+        DrawRect(FLinearColor::Black, 0, H - Bar, W, Bar);
+    }
+    if (GM->InCinematic())
+    {
+        const float A = GM->CineTitleAlpha;
+        if (A > 0.f && !GM->CineTitle.IsEmpty())
+        {
+            const float Y = H * .69f;
+            DrawRect(FLinearColor(Warm.R, Warm.G, Warm.B, .85f * A), W / 2 - 34 * S, Y - 14 * S, 68 * S, 2 * S);
+            Label(GM->CineTitle, W / 2, Y, FLinearColor(1.f, .93f, .82f, A), 2.3f * S, true);
+            if (!GM->CineSubtitle.IsEmpty())
+                Label(GM->CineSubtitle.ToUpper(), W / 2, Y + 50 * S, FLinearColor(Soft.R, Soft.G, Soft.B, .9f * A), .95f * S, true);
+        }
+        if (!GM->bCapture)
+            Label(TEXT("SPACE   SKIP"), W - M - 120 * S, H - H * .115f + 22 * S, FLinearColor(Dim.R, Dim.G, Dim.B, .6f * GM->CineBars), .8f * S);
+        return;
+    }
+
+    if (GM->bCapture && FParse::Param(FCommandLine::Get(),TEXT("Scenic"))) return;
+    if (Player->bCleanView && !GM->bWon && Player->Health>0) return;
+    if (GM->Run==ERun::Explore)
+    {
+        Label(TEXT("FREE ROAM     /     M   Next landmark     F4   Photo view     F6   Weather"),M,M,Soft,S);
+    }
+    else if (GM->Run==ERun::Story && !GM->bWon)
+    {
+        const FVector P=Player->GetActorLocation();
+        const FVector To=GM->Guide(P)-P;
+        const float Angle=FMath::FindDeltaAngleDegrees(Player->GetControlRotation().Yaw,To.Rotation().Yaw);
+        const TCHAR* Direction=FMath::Abs(Angle)>145 ? TEXT("BEHIND") : Angle<-15 ? TEXT("< LEFT") :
+            Angle>15 ? TEXT("RIGHT >") : TEXT("AHEAD");
+        DrawRect({.009f,.019f,.026f,.69f},M-13*S,M-9*S,443*S,83*S);
+        DrawRect(Warm,M-13*S,M-9*S,3*S,83*S);
+        Label(FString::Printf(TEXT("DAY 41     /     0%d     +     %dm   %s"),GM->Stage+1,
+            FMath::RoundToInt(float(To.Size()/100)),Direction),M,M,Warm,.84f*S);
+        Label(GM->Task(),M,M+31*S,Soft,1.1f*S);
+        if (GM->Rescue>0)
+            Label(FString::Printf(TEXT("RESCUE    %02ds"),FMath::CeilToInt(GM->Rescue)),W/2,M,Warm,1.25f*S,true);
+        else if (GM->AtTask(P))
+        {
+            const TCHAR* Prompt=GM->Stage!=2 ? TEXT("HOLD E") : Player->Kits>0 ?
+                TEXT("HOLD E    Rescue with 1 kit      /      G    Leave them") :
+                TEXT("HOLD E    Rescue for 15 health      /      G    Leave them");
+            Label(Prompt,W/2,H*.61f,Warm,1.14f*S,true);
+            DrawRect({0,0,0,.55f},W/2-120*S,H*.66f,240*S,4*S);
+            DrawRect(Warm,W/2-120*S,H*.66f,240*S*GM->Hold/1.35f,4*S);
+        }
+        else if (FMath::Abs(Angle)<39)
+        {
+            const FVector Screen=Project(P+To+FVector(0,0,78));
+            if (Screen.Y>110*S && Screen.Y<H-140*S)
+            {
+                for (int I : {-1,1}) for (int J : {-1,1})
+                    DrawLine(Screen.X+I*9*S,Screen.Y,Screen.X,Screen.Y+J*9*S,Warm,2*S);
+            }
+        }
+    }
+    else if (GM->Run==ERun::Waves)
+    {
+    // Wave status, top left.
+    FString Status;
+    if (GM->Phase == ACampusGameMode::EPhase::Intermission)
+        Status = GM->Wave == 0 ? TEXT("FIRST LIGHT") : FString::Printf(TEXT("NEXT WAVE IN %d"), FMath::CeilToInt(GM->PhaseTimer));
+    else if (GM->Phase == ACampusGameMode::EPhase::Barricade) Status = TEXT("SEAL THE DOME  -  HOLD E AT THE ENTRANCE");
+    else if (GM->Phase == ACampusGameMode::EPhase::Fighting) Status = FString::Printf(TEXT("WAVE %d / %d"), GM->Wave, ACampusGameMode::FinalWave);
+    Label(Status, M, M, Soft, 1.15f * S);
+    if (GM->Phase == ACampusGameMode::EPhase::Fighting)
+        Label(FString::Printf(TEXT("INFECTED  %d"), GM->Remaining()), M, M + 30 * S, Dim, .85f * S);
+    Label(FString::Printf(TEXT("KILLS  %d"), Player->Kills), M, M + 52 * S, Dim, .85f * S);
+
+    // Point toward the last threats, so a distant lurker cannot stall the round.
+    const bool bDoor = GM->Phase == ACampusGameMode::EPhase::Barricade;
+    if (bDoor || (GM->Phase == ACampusGameMode::EPhase::Fighting && GM->ToSpawn == 0 && GM->Alive() <= 3))
+    {
+        FVector Target = GM->Entrance;
+        double Nearest = TNumericLimits<double>::Max();
+        if (!bDoor)
+            for (auto* Z : GM->Zombies)
+                if (IsValid(Z) && Z->IsAlive() && !Z->bFeeder)
+                {
+                    const double D = FVector::DistSquared2D(Player->GetActorLocation(), Z->GetActorLocation());
+                    if (D < Nearest) { Nearest = D; Target = Z->GetActorLocation(); }
+                }
+        const FVector To = Target - Player->GetActorLocation();
+        if (bDoor || Nearest < TNumericLimits<double>::Max())
+        {
+            const float Angle = FMath::FindDeltaAngleDegrees(Player->GetControlRotation().Yaw, To.Rotation().Yaw);
+            const TCHAR* Bearing = FMath::Abs(Angle) > 145 ? TEXT("BEHIND") : Angle < -18 ? TEXT("< LEFT") :
+                Angle > 18 ? TEXT("RIGHT >") : TEXT("AHEAD");
+            Label(FString::Printf(TEXT("%s   /   %dm   %s"), bDoor ? TEXT("DOME") : TEXT("INFECTED"),
+                FMath::RoundToInt(float(To.Size2D()/100)), Bearing), W/2, M, Warm, .95f*S, true);
+        }
+    }
+
+    }
+    if (GM->Elapsed<16 || Player->bPack || GM->Run==ERun::Explore)
+        Label(TEXT("F1   Story      F2   Waves      F3   Free roam      TAB   Pack"),W-M-456*S,M,Soft,.87f*S);
+    if (Player->Held>0) Label(TEXT("V    BREAK FREE"),W/2,H*.41f,Warm,1.4f*S,true);
+    if (Player->bPack)
+    {
+        const float X=W-M-396*S,Y=M+65*S;
+        DrawRect({.012f,.024f,.032f,.9f},X-21*S,Y-16*S,417*S,236*S);
+        Label(FString::Printf(TEXT("FIELD PACK      /      %d SCRAP"),Player->Scrap),X,Y,Warm,S);
+        Label(FString::Printf(TEXT("H     Use field kit      x%d"),Player->Kits),X,Y+45*S,Soft,S);
+        Label(TEXT("C     Craft field kit      2 scrap"),X,Y+83*S,Soft,S);
+        Label(TEXT("B     Barricade           3 scrap"),X,Y+121*S,Soft,S);
+        Label(FString::Printf(TEXT("%d kills     /     %d flares     /     %d rounds"),Player->Kills,Player->Flares,Player->Ammo),
+            X,Y+176*S,Dim,.89f*S);
+    }
+    // Health, bottom left.
+    const float BarW = 280 * S, BarY = H - M - 8 * S;
+    DrawRect(FLinearColor(0, 0, 0, .45f), M, BarY, BarW, 6 * S);
+    DrawRect(Player->bWinded ? Warm : FLinearColor(.29f,.68f,.68f),M,BarY-8*S,BarW*Player->Energy/100.f,3*S);
+    if (Player->Infection>0)
+        Label(FString::Printf(TEXT("INFECTION  %d%%     H   Treat"),FMath::CeilToInt(Player->Infection)),M,BarY-94*S,Warm,.88f*S);
+    const float Frac = Player->Health / 100.f;
+    DrawRect(FMath::Lerp(FLinearColor(.75f, .08f, .05f), FLinearColor(.85f, .88f, .9f), Frac), M, BarY, BarW * Frac, 6 * S);
+    Label(FString::Printf(TEXT("HEALTH  %d"), FMath::RoundToInt(Player->Health)), M, BarY - 33 * S, Soft, .85f * S);
+
+    const FString Utility = GM->FlareTime > 0 ? FString::Printf(TEXT("LURE  %.1fs"), GM->FlareTime)
+        : FString::Printf(TEXT("[Q]  FLARE  %d"), Player->Flares);
+    Label(Utility, M, BarY - 60*S, GM->FlareTime > 0 ? Warm : Soft, .85f*S);
+    Label(Player->ShoveCooldown > 0 ? FString::Printf(TEXT("SHOVE  %.1fs"), Player->ShoveCooldown) : TEXT("[V]  SHOVE"),
+        M + 148*S, BarY - 60*S, Player->ShoveCooldown > 0 ? Dim : Soft, .85f*S);
+
+    // Weapon, bottom right.
+    const FWeaponSpec& Spec = WeaponSpec(Player->Current);
+    FString Weapon = Spec.Name;
+    float TW = 0, TH = 0;
+    GetTextSize(Weapon, TW, TH, GEngine->GetMediumFont(), 1.05f * S);
+    Label(Weapon, W - M - TW, H - M - 30 * S, Soft, 1.05f * S);
+    FString Slots;
+    for (int32 I = 0; I < int32(EWeapon::Count); ++I)
+        if (Player->Owned[I]) Slots += FString::Printf(TEXT("%d  "), I + 1);
+    const FString Sub = Spec.bRanged
+        ? (Player->Reloading > 0 ? FString::Printf(TEXT("%s RELOADING"), *Slots) : FString::Printf(TEXT("%s %d / %d"), *Slots, Player->Clip, Player->Ammo))
+        : (Player->Ammo > 0 ? FString::Printf(TEXT("%s ROUNDS %d"), *Slots, Player->Ammo) : Slots);
+    GetTextSize(Sub, TW, TH, GEngine->GetMediumFont(), .8f * S);
+    Label(Sub, W - M - TW, H - M - 4 * S, Dim, .8f * S);
+
+    // Crosshair and hit marker.
+    const FLinearColor Cross(1, 1, 1, .8f);
+    DrawRect(Cross, W / 2 - 1.5f, H / 2 - 1.5f, 3, 3);
+    if (Spec.bRanged)
+        for (int32 Q = 0; Q < 4; ++Q)
+        {
+            const FVector2D D = FVector2D(FMath::Cos(Q * PI / 2), FMath::Sin(Q * PI / 2)) * (9 + Player->Recoil * 10);
+            DrawLine(W / 2 + D.X, H / 2 + D.Y, W / 2 + D.X * 1.8f, H / 2 + D.Y * 1.8f, Cross, 1.5f);
+        }
+    if (Player->HitFeedback > 0)
+        for (int32 Q = 0; Q < 4; ++Q)
+        {
+            const FVector2D D(Q % 2 ? 1 : -1, Q / 2 ? 1 : -1);
+            DrawLine(W / 2 + D.X * 6, H / 2 + D.Y * 6, W / 2 + D.X * 13, H / 2 + D.Y * 13, FLinearColor(1, .3f, .2f), 2);
+        }
+
+    // Banner and toast, centre.
+    if (GM->BannerTime > 0)
+    {
+        const float A = FMath::Clamp(GM->BannerTime, 0.f, 1.f);
+        Label(GM->Banner, W / 2, H * .3f, FLinearColor(Warm.R, Warm.G, Warm.B, A), 1.9f * S, true);
+    }
+    if (GM->ToastTime > 0)
+        Label(GM->Toast, W / 2, H * .72f, FLinearColor(Soft.R, Soft.G, Soft.B, FMath::Clamp(GM->ToastTime, 0.f, 1.f)), .95f * S, true);
+    if (GM->Elapsed < 14 && !GM->bCapture)
+        Label(TEXT("LMB attack   RMB aim   R reload   1-6 weapons   SHIFT sprint   F torch   E interact"),
+            W / 2, H - M - 4 * S, Dim, .75f * S, true);
+
+    if (Player->DamageFeedback > 0)
+        DrawRect(FLinearColor(.55f, .01f, 0, Player->DamageFeedback * .55f), 0, 0, W, H);
+    if (GM->Barricade > 0 && !GM->bWon)
+    {
+        DrawRect(FLinearColor(0, 0, 0, .5f), W / 2 - 151 * S, H * .66f, 302 * S, 6 * S);
+        DrawRect(Warm, W / 2 - 150 * S, H * .66f + S, 300 * S * GM->Barricade / 3, 4 * S);
+    }
+    if (Player->Health <= 0 || GM->bWon)
+    {
+        DrawRect(FLinearColor(0, 0, 0, .65f), 0, 0, W, H);
+        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("EVACUATED") : TEXT("THE DOME IS SEALED")) : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .42f, Warm, 2.2f * S, true);
+        Label(FString::Printf(TEXT("%s  -  %d KILLS  -  PRESS R TO PLAY AGAIN"),
+            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("CONVOY SAVED") : TEXT("CONVOY LOST")) : TEXT("DAY 41")) :
+                GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills),
+            W / 2, H * .5f, Soft, 1.f * S, true);
+    }
+}

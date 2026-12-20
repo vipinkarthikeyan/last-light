@@ -1,0 +1,8498 @@
+{
+ "transform": {
+  "theta_deg": 114.8352,
+  "anchor_obj": [
+   35440.264093,
+   53426.598431,
+   88.663995
+  ],
+  "anchor_game": [
+   3317.34,
+   2566.14,
+   2458.64
+  ],
+  "feet_to_cm": 30.48006096
+ },
+ "buildings": [
+  {
+   "id": "CAM_01HGE-DXLFF-M69ZX",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    59872,
+    -108252
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_03RPI-TBMN0-FNJE9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    44677,
+    -80195
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_05A3S-GVHTN-QS7EI",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    62650,
+    -98519
+   ],
+   "height_m": 11.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_069LO-RN89F-8Z1L6",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29879,
+    -9481
+   ],
+   "height_m": 7.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_0AWME-DPGBH-EATM1",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    38951,
+    -49384
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_0EDQB-0ML4H-5L6W1",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -13387,
+    25169
+   ],
+   "height_m": 8.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_0HOHT-OUSUN-7W3NZ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    61842,
+    -80193
+   ],
+   "height_m": 9.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_0K87Q-Q2908-L2XQ6",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    8562,
+    -9730
+   ],
+   "height_m": 22.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_0MK7Y-NQHZ5-64X2Z",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    31679,
+    -114638
+   ],
+   "height_m": 10.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_0MMIB-VUNG8-9DKOM",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    68013,
+    -83393
+   ],
+   "height_m": 11.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_0Q5HH-ZKJAX-PGX55",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    72783,
+    -99116
+   ],
+   "height_m": 10.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_0WUO9-LJ4I6-TS2XS",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    53390,
+    -96045
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_0WY9D-SVXAS-814UZ",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    2651,
+    16831
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_0ZSVO-BP7UH-BEK4B",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    61634,
+    -90681
+   ],
+   "height_m": 8.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_18MPT-JJUZ3-KA8M9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -12097,
+    -47023
+   ],
+   "height_m": 7.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1FCYW-H28WC-3ZRJ3",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    43943,
+    -56256
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1MTZU-EDSW9-QUZN4",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    30139,
+    -117055
+   ],
+   "height_m": 11.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_1OBDI-GL5HX-DXEPL",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    58521,
+    -82194
+   ],
+   "height_m": 4.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_1PN0Z-LXMBV-D76E8",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    760,
+    16820
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1PXUD-WSBUA-R0JDX",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    70059,
+    -87213
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1VIXY-6AL84-12AUW",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -16279,
+    -21425
+   ],
+   "height_m": 7.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1VQHO-V5ZWK-VHT3D",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    29756,
+    -110763
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1VV53-8JMZP-Z8BZU",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -7094,
+    18046
+   ],
+   "height_m": 7.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1YN5M-Y0TYG-NXB24",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    33964,
+    -11435
+   ],
+   "height_m": 4.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_1ZCIA-XFRXS-95ZC6",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -20287,
+    11381
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_25894-EH2GO-ZYAVG",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -2365,
+    -59576
+   ],
+   "height_m": 6.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_27JA5-840D2-E3M48",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    77698,
+    -100282
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_2DFC7-YQG8G-CJYUE",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    67942,
+    -88902
+   ],
+   "height_m": 9.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_2E5II-9URBN-XJ2GY",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    35755,
+    -9094
+   ],
+   "height_m": 52.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_2INKS-OU0HG-TWZ11",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -11499,
+    -24863
+   ],
+   "height_m": 5.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_2JMSN-A6RN3-LIVWY",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    42865,
+    -71076
+   ],
+   "height_m": 4.1,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_2RG6X-ISID3-6YY10",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    35887,
+    -96147
+   ],
+   "height_m": 7.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_2RPSU-ATJCJ-E7WIX",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    70025,
+    -83385
+   ],
+   "height_m": 9.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_2WZGS-XNPTN-EHJZ9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    73836,
+    -102883
+   ],
+   "height_m": 10.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_2YROJ-M6XPP-R2K1Y",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    37619,
+    -104954
+   ],
+   "height_m": 14.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_2ZC69-ZE4FP-6JCCK",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    41874,
+    -117874
+   ],
+   "height_m": 11.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_30GV7-JKW3U-H1H6V",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    60807,
+    -106336
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3BPT0-WCHA6-EMF4E",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m2",
+   "centre_game_cm": [
+    26137,
+    -49770
+   ],
+   "height_m": 5.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3CYQ1-M9759-AMC5P",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    59271,
+    -78731
+   ],
+   "height_m": 9.5,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_3H2UR-EY0H0-JF63Q",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -19967,
+    -49726
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_3MD6T-GKSSY-BOCYQ",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    24956,
+    -32546
+   ],
+   "height_m": 48.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3NIPK-DGHG8-52WF2",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    65948,
+    -105897
+   ],
+   "height_m": 9.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3OE4T-5F9LR-SUYMI",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -630,
+    -59904
+   ],
+   "height_m": 3.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_3OG3J-KLC34-5L9Q9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    21536,
+    -72269
+   ],
+   "height_m": 9.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3QITI-Y7N24-XQQ6O",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    68575,
+    -82578
+   ],
+   "height_m": 5.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3ST8G-VF6D7-A3OXM",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    71484,
+    -93874
+   ],
+   "height_m": 10.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3T6V5-8MWBR-DE5GQ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    55295,
+    -75560
+   ],
+   "height_m": 23.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_3USMT-6WTVQ-SO0UI",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    30553,
+    -49805
+   ],
+   "height_m": 3.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_3YP4R-SQSGU-A1DVA",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    44958,
+    -117827
+   ],
+   "height_m": 12.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_3Z21T-FVCES-NULAY",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -11561,
+    -52127
+   ],
+   "height_m": 18.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_40XSU-S6A1H-690MX",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    66419,
+    -99843
+   ],
+   "height_m": 3.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_46TWX-FZL1P-MNEPR",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    38907,
+    -77787
+   ],
+   "height_m": 5.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_470P6-CZN5J-1LESZ",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m2",
+   "centre_game_cm": [
+    -9509,
+    -40277
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_4975M-FLXFJ-20UWU",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -12753,
+    -41064
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_4ARGB-OJ8R7-GXHR2",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -849,
+    -22249
+   ],
+   "height_m": 6.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_4BM1Z-BJZ9U-VUPWT",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -8565,
+    -69191
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_4FOO6-CA8WI-6L28L",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    39871,
+    -75923
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_4L9XA-F4NLD-A94ZB",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -12563,
+    -48752
+   ],
+   "height_m": 20.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_4N9SL-9BXJD-4IDSZ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    61848,
+    -100171
+   ],
+   "height_m": 11.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_4OWRK-L7F6T-0M5G9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    39721,
+    -118927
+   ],
+   "height_m": 8.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_4SM77-OEA3U-THJRE",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    34620,
+    -111490
+   ],
+   "height_m": 10.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_4TDWT-H433Q-DQI3E",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m2",
+   "centre_game_cm": [
+    35727,
+    -33975
+   ],
+   "height_m": 14.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_4US4S-XWSA0-02O5Y",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    69912,
+    -87274
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_4XOO1-W5S8E-0H87K",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    33062,
+    -14623
+   ],
+   "height_m": 5.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_51Q83-OSHHC-0AC4B",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    68778,
+    -81829
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_53PX1-0SB7Q-OBK3Q",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    9647,
+    28855
+   ],
+   "height_m": 6.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_53Q7Q-GWDMB-SNUGT",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    32867,
+    -69494
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_54MA4-LWAWB-PR8HX",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    66381,
+    -92572
+   ],
+   "height_m": 8.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_561GF-SCSS5-7WCSU",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    35013,
+    -7831
+   ],
+   "height_m": 4.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_5AQQJ-STBUX-CP40J",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    738,
+    -16021
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_5BDM0-QE3I4-DDJX7",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    7140,
+    -28293
+   ],
+   "height_m": 7.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_5DJ04-CVPEC-0J4BD",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    11060,
+    43939
+   ],
+   "height_m": 20.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_5EYM9-H2B4W-0D2OX",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    63292,
+    -76149
+   ],
+   "height_m": 9.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_5FOHP-0B8RB-ZR9UE",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    48250,
+    -95826
+   ],
+   "height_m": 9.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_5QZRD-2AEXD-4CQ36",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    68279,
+    -78232
+   ],
+   "height_m": 5.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_5R263-16TPN-L1K77",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -693,
+    7599
+   ],
+   "height_m": 5.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_5SF11-YO493-VJOBV",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    35295,
+    -96055
+   ],
+   "height_m": 7.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_5SZY8-U9DUT-N3JP4",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    33494,
+    -118384
+   ],
+   "height_m": 10.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_5V3CV-EF4OW-TDYYL",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    34967,
+    -7722
+   ],
+   "height_m": 4.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_5W3OS-HAI75-I0QWV",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    46381,
+    -68509
+   ],
+   "height_m": 31.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_61WQS-X2V0S-1LOE6",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    33306,
+    -15519
+   ],
+   "height_m": 5.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_66YEK-FWKYO-VZZ3N",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    64258,
+    -95259
+   ],
+   "height_m": 11.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_67ALU-EMNPC-D8EMB",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    74574,
+    -99880
+   ],
+   "height_m": 6.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_67MQJ-6CKX0-BKO2K",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m2",
+   "centre_game_cm": [
+    16959,
+    -50838
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_6BCXC-1U9D9-KH7UL",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m5",
+   "centre_game_cm": [
+    -1749,
+    -122955
+   ],
+   "height_m": 6.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_6G601-4EVAJ-UXRIC",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    71003,
+    -87219
+   ],
+   "height_m": 12.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_6NL7E-Q14EU-EX4BR",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    9628,
+    15126
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_6PJYS-UID3C-SSKSC",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    33761,
+    -12128
+   ],
+   "height_m": 5.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_6RFZ8-9IWQY-LUMY9",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    21231,
+    -27864
+   ],
+   "height_m": 25.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_6SJAT-NTTB1-UK29A",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    72329,
+    -100326
+   ],
+   "height_m": 11.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_6VINI-X0G5I-72CIC",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -2994,
+    -59543
+   ],
+   "height_m": 5.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_6VSCI-UBV1C-6H710",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    51141,
+    -100686
+   ],
+   "height_m": 9.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_6ZR6K-7D19A-5L4EP",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    26976,
+    -110203
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_755PT-8S1VW-63WO7",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    23518,
+    -69157
+   ],
+   "height_m": 22.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_783NK-F8EP3-RML82",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    63089,
+    -86288
+   ],
+   "height_m": 10.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_7H4ND-PIF4A-QURTG",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    1692,
+    41753
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_7HT88-SLKD3-UPK8B",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    29794,
+    -105358
+   ],
+   "height_m": 23.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_7J46M-5SMJC-IOSVK",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    64836,
+    -73633
+   ],
+   "height_m": 9.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_7J5D6-WL8RW-KVCE9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    44617,
+    -113180
+   ],
+   "height_m": 10.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_7N6MW-F2M8T-S57WU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -12768,
+    -53502
+   ],
+   "height_m": 16.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_7O91F-BEU3X-6F075",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    64286,
+    -110285
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_7PD5N-L9Q7R-82E3O",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    70816,
+    -84465
+   ],
+   "height_m": 10.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_7QOQZ-3A82G-2YNYD",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    60373,
+    -88538
+   ],
+   "height_m": 8.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_7RYT2-CG0LN-1I3SA",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -9954,
+    -49869
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_7UTW4-8YWI4-AZKEX",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    62685,
+    -77987
+   ],
+   "height_m": 11.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_7WM4F-9FY8W-RLOUB",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    9449,
+    36263
+   ],
+   "height_m": 6.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_81W6W-XU5XQ-F9JM5",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -8729,
+    -72616
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_82YN1-4BOEU-RZJ36",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m2",
+   "centre_game_cm": [
+    -9449,
+    -38547
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_83NEH-Z17VE-3JAA2",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    69010,
+    -82803
+   ],
+   "height_m": 5.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_85Q11-J0416-JBNET",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    1706,
+    -110233
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_8ANFM-Z6DOR-22H7L",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    53805,
+    -101042
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_8CROQ-PATJF-F2B83",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    30757,
+    -13448
+   ],
+   "height_m": 3.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_8EPG7-JUVKB-1GRSM",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    31956,
+    -59312
+   ],
+   "height_m": 14.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_8I7HH-MKZGB-PJ11H",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    17186,
+    -118589
+   ],
+   "height_m": 7.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_8IAWG-F3OXM-XD4NM",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m5",
+   "centre_game_cm": [
+    32244,
+    -121261
+   ],
+   "height_m": 6.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_8KT6D-NLGIF-JN0OY",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -6686,
+    15691
+   ],
+   "height_m": 7.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_8KTXR-50QW4-52N89",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -20089,
+    -24625
+   ],
+   "height_m": 7.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_8SWOM-8FHNP-KNR7V",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    39335,
+    -109516
+   ],
+   "height_m": 5.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_8T4ZZ-1FHMN-0RL4G",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    55274,
+    -106562
+   ],
+   "height_m": 9.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_8ZJ4H-T7KJA-075FV",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -12147,
+    -56710
+   ],
+   "height_m": 18.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_91I9P-8NG02-NS2OI",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    47278,
+    -117410
+   ],
+   "height_m": 8.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_92X3I-WI0DP-RVG7M",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    63848,
+    -105169
+   ],
+   "height_m": 9.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_94ZZM-O0Y85-G3CGJ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    40409,
+    -47135
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_95T50-76NZ7-ZI3Z6",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    42143,
+    -79956
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_974MD-5J9GG-H0Q5J",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    28488,
+    -14661
+   ],
+   "height_m": 3.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_9BEOT-2UBGL-Q8DAE",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    25466,
+    -88916
+   ],
+   "height_m": 12.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9CR47-2BR1B-NWS53",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    51611,
+    -98171
+   ],
+   "height_m": 11.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9DRSR-CXWRB-0DTXV",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    61257,
+    -94824
+   ],
+   "height_m": 11.2,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_9EZT9-0NPG2-L140T",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -3644,
+    -59938
+   ],
+   "height_m": 7.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9FOMF-U3B0W-ACJ5G",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    33278,
+    -47206
+   ],
+   "height_m": 4.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_9GXEB-JFU7X-NZ7TM",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    30348,
+    -109757
+   ],
+   "height_m": 10.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_9I3DV-QRYGI-4MW14",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    72368,
+    -87462
+   ],
+   "height_m": 14.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9KYPS-16FV0-JQ7H0",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    62644,
+    -72313
+   ],
+   "height_m": 9.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9MGK5-2DG46-8PII2",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    26619,
+    -17150
+   ],
+   "height_m": 3.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_9PJME-WADWB-HBIGK",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -343,
+    33148
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_9RZ6V-Y8K69-C28YO",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    60277,
+    -64849
+   ],
+   "height_m": 2.2,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_9TM55-8F8F9-U61J5",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    30878,
+    -82025
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_9UYVV-ANQP1-553R3",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m2",
+   "centre_game_cm": [
+    13409,
+    -51176
+   ],
+   "height_m": 9.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9VR59-ZZA3Z-NNYV8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    65941,
+    -102367
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9WWFZ-IWPYJ-0Y803",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m3",
+   "centre_game_cm": [
+    18305,
+    -78525
+   ],
+   "height_m": 3.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_9Z6WY-TCSGL-R8KR8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    39307,
+    -85810
+   ],
+   "height_m": 15.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_A1Y0X-34LIX-3AF9T",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    58985,
+    -103491
+   ],
+   "height_m": 3.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_A2BVM-R10LD-BDTGS",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    43109,
+    -92837
+   ],
+   "height_m": 9.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_A3YLL-O652T-SJWVQ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    45177,
+    -112283
+   ],
+   "height_m": 9.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_A8B77-SNWRZ-LGYR3",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m5",
+   "centre_game_cm": [
+    37607,
+    -120582
+   ],
+   "height_m": 11.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ABT54-UEPMJ-188Q1",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    76186,
+    -95910
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_AEBXI-EP86J-C807K",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    3879,
+    26819
+   ],
+   "height_m": 6.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_AK5VZ-ID2E1-0BQXY",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    34908,
+    -115849
+   ],
+   "height_m": 11.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_AOD7B-6A7UE-QRSS4",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    32398,
+    -72624
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_AQP54-28SO4-63U07",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    44039,
+    -57134
+   ],
+   "height_m": 5.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_AR2S7-89KKS-9ADBC",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    3705,
+    -20539
+   ],
+   "height_m": 7.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_AR5H3-177L7-K86ZZ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    58637,
+    -68036
+   ],
+   "height_m": 27.1,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_AV1S3-QW7B3-FAP88",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -7410,
+    29610
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_AVANA-H5RP8-JY2VU",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    67390,
+    -102979
+   ],
+   "height_m": 8.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_AVTYM-UTE7Q-ZI9VY",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m2",
+   "centre_game_cm": [
+    25808,
+    -50414
+   ],
+   "height_m": 5.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_AXJ0Y-VG870-AC9DU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    62240,
+    -89451
+   ],
+   "height_m": 8.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_B0IOA-E7EUE-V2QEW",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    4151,
+    -20598
+   ],
+   "height_m": 7.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_B47Q6-UR8KZ-NJS09",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    15882,
+    14463
+   ],
+   "height_m": 6.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_B8R3U-CSYA6-LWK07",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    46583,
+    -39371
+   ],
+   "height_m": 7.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_B8RIW-DNWTN-0CSTU",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m5",
+   "centre_game_cm": [
+    32198,
+    -122167
+   ],
+   "height_m": 10.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_BDJSV-DA408-V86M7",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    69767,
+    -84046
+   ],
+   "height_m": 9.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_BF3IB-W9F4S-8D9YE",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    46935,
+    -35002
+   ],
+   "height_m": 5.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_BF8N8-X5J5J-PHIZ7",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    58412,
+    -59968
+   ],
+   "height_m": 5.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_BJ1OF-LYBS2-TOLS2",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -9941,
+    -17101
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_BJOBB-J5IMK-MPKC6",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    73679,
+    -91639
+   ],
+   "height_m": 13.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_BKJUF-I0CQD-Q2NFY",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    36642,
+    -117193
+   ],
+   "height_m": 10.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_BN605-CX9Q8-SUVGO",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    65925,
+    -88117
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_BNEGV-OGIIP-A3LQC",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    388,
+    -32911
+   ],
+   "height_m": 0.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_BPJBB-BY4NP-IP1P4",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    63452,
+    -96901
+   ],
+   "height_m": 11.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_BQUZM-O2RDY-QSUM9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    66269,
+    -103060
+   ],
+   "height_m": 3.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_BSAA9-LFNV6-UJ2O9",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    49337,
+    -57151
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_BUW4N-KHWYD-DQ5X8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -8342,
+    -80411
+   ],
+   "height_m": 4.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_BZBZJ-CXDEY-MZD42",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    53000,
+    -96842
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_C534G-M0GB4-XM7Y0",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    61461,
+    -103520
+   ],
+   "height_m": 9.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_CEMZ6-KPV1M-27NU8",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -12611,
+    -21251
+   ],
+   "height_m": 6.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_CJ40I-VPQQ2-TVPUP",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -7959,
+    28439
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_CTZCE-G45XY-LMN7Z",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -346,
+    33259
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_CXL97-SEVVV-TRPCT",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m3",
+   "centre_game_cm": [
+    20106,
+    -61344
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_CXT78-6U1B2-J6IC5",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m3",
+   "centre_game_cm": [
+    -8519,
+    -80261
+   ],
+   "height_m": 5.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_D17WO-5JBUS-LIA9Z",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    75898,
+    -103535
+   ],
+   "height_m": 9.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_D5VTD-WCQXQ-P5458",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m2",
+   "centre_game_cm": [
+    -9984,
+    -38478
+   ],
+   "height_m": 6.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_D8IWX-SH93V-3GWB4",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    37240,
+    -13962
+   ],
+   "height_m": 24.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_DELTJ-XHA54-04YVD",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    39398,
+    -46132
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_DFZI9-85OD6-D7A17",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    52796,
+    -114019
+   ],
+   "height_m": 37.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_DG9QO-IT290-6HURQ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    14575,
+    -72358
+   ],
+   "height_m": 9.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_DGXC3-G511Y-EZFRQ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    56342,
+    -49375
+   ],
+   "height_m": 38.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_DHKT4-I3Q46-WB7HN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    70330,
+    -97873
+   ],
+   "height_m": 8.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_DR8VH-S67DE-L3FI3",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    51262,
+    -105924
+   ],
+   "height_m": 10.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_DSAI6-BQSFJ-8NWSH",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    35388,
+    -10337
+   ],
+   "height_m": 4.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_DV4XD-KTGJB-QRY5T",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    51251,
+    -98962
+   ],
+   "height_m": 9.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_DZ0TC-PJ0VL-3OJMS",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    50243,
+    -100400
+   ],
+   "height_m": 6.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_E72OE-3J0UT-TADFT",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    7752,
+    11077
+   ],
+   "height_m": 7.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_E9RKH-CD1E4-U38N9",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    25413,
+    -29018
+   ],
+   "height_m": 7.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_EEFQJ-0D15S-Q2DB5",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -20027,
+    -37978
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_EESXV-VWU4H-0SAC7",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    11206,
+    34676
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_EEZ6B-HFAB2-T053U",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    72484,
+    -93088
+   ],
+   "height_m": 9.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_EJM6C-0JQJN-ZTDIT",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    69915,
+    -86569
+   ],
+   "height_m": 8.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ELNZR-W06NI-4W9D8",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    68963,
+    -81176
+   ],
+   "height_m": 8.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_EOS1J-TKFYD-XFYH3",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    68800,
+    -99003
+   ],
+   "height_m": 14.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ESNWB-SWXIN-TZ093",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    59772,
+    -89752
+   ],
+   "height_m": 8.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_EYNYU-LOLWM-EHRGJ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    61904,
+    -106890
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_F02Y9-U7R0V-3E3A6",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    26064,
+    -113858
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_F4YBW-LK43K-QPZHB",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    4567,
+    16840
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_F74I4-MJWJ5-XQYZ4",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -589,
+    28265
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_F7JHT-BRE93-2FBJT",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    64646,
+    -83894
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_F7R97-W5924-MJGG0",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    38860,
+    -49777
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_F9GNR-5JWHU-LOGCR",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    65654,
+    -84561
+   ],
+   "height_m": 7.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_F9N9P-AO6K6-UC2B8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    69458,
+    -105698
+   ],
+   "height_m": 10.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_FA8QQ-28P2C-5YRO6",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    30211,
+    -101032
+   ],
+   "height_m": 7.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_FD08F-TDIUL-V3CDN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    67648,
+    -80555
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_FENF7-3U2M6-20H3B",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    41100,
+    -83114
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_FF3SZ-4S2RH-ECPP5",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    71674,
+    -95666
+   ],
+   "height_m": 8.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_FJ86V-IY44Q-UIMSH",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    34287,
+    -11512
+   ],
+   "height_m": 5.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_FLPJW-2HEGU-1I5GE",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    70854,
+    -89885
+   ],
+   "height_m": 8.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_FSL5K-G5IUN-KQOCS",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    19306,
+    -118903
+   ],
+   "height_m": 6.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_FTXI8-6Z1TF-V7MNY",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -46,
+    28245
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_FW2FF-1LWVT-TGCUA",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -4634,
+    28313
+   ],
+   "height_m": 6.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_FWV78-GMNZ3-F2XD4",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    53495,
+    -102545
+   ],
+   "height_m": 4.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_FZR7S-3P09M-VLHEC",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    50054,
+    -64249
+   ],
+   "height_m": 26.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_G13IN-DUJ23-XUL6Y",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    35505,
+    -10311
+   ],
+   "height_m": 4.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_G16KY-YVB6H-E0KNU",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m4",
+   "centre_game_cm": [
+    2158,
+    -110461
+   ],
+   "height_m": 6.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_G2B9L-28265-4K1KH",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    19138,
+    -15872
+   ],
+   "height_m": 5.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_G2DU9-RACNC-S7M53",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    52276,
+    -72208
+   ],
+   "height_m": 38.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_G3YGS-39CTE-0TAUI",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    50114,
+    -88141
+   ],
+   "height_m": 8.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_G4EXU-92HTX-V0A1S",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -13667,
+    -17797
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_G71UC-W0POC-IJZGI",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    41616,
+    -82309
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_GA55B-7UVUE-2HO86",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    3884,
+    42204
+   ],
+   "height_m": 7.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_GGMPT-QPXZL-H15SY",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    41735,
+    -80940
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_GH6OO-FUI7I-UQL9K",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -1694,
+    8842
+   ],
+   "height_m": 5.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_GI8PB-BT3EV-9YAC7",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    41801,
+    -110218
+   ],
+   "height_m": 8.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_GJJKA-6N7HW-BOVV5",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -20387,
+    32381
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_GXOP7-IUIYA-5JII3",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m2",
+   "centre_game_cm": [
+    28624,
+    -46580
+   ],
+   "height_m": 2.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_GZ4DW-77DS7-GL45Q",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    39590,
+    -68470
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_HBVJH-KLBHJ-LCMZT",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    58617,
+    -105282
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_HC3QW-8D0ZW-DF1Q6",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -7039,
+    29454
+   ],
+   "height_m": 6.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_HEL2I-Q8SPC-VKY38",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -20327,
+    18259
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_HGI0T-XX22Q-OM60T",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    45456,
+    -111490
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_HJL0Y-LRUHH-PVGE2",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    46928,
+    -36580
+   ],
+   "height_m": 5.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_HMHEA-84MCP-C6325",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    70285,
+    -104177
+   ],
+   "height_m": 10.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_HNJTE-GE8Q1-2S2AZ",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    5130,
+    35920
+   ],
+   "height_m": 7.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_HS9AY-P4JQD-2WR3Z",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    35872,
+    -116776
+   ],
+   "height_m": 10.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_HURK1-BCESK-MZI1S",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    58810,
+    -107699
+   ],
+   "height_m": 10.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_HV65K-Q425I-YC709",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    44407,
+    -81506
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_HY7SN-80ESV-E9JPB",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    3470,
+    33180
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_HZCLC-9Q3L0-YHP6W",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -13555,
+    24591
+   ],
+   "height_m": 8.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_I1CCO-5E5RZ-GWEN0",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    35580,
+    -10232
+   ],
+   "height_m": 4.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_I319O-H8COJ-IF32U",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    69261,
+    -107182
+   ],
+   "height_m": 5.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_I3IO5-6BVE5-K3MA3",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m5",
+   "centre_game_cm": [
+    33496,
+    -120021
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_I47NR-WEVKA-7K9F9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m5",
+   "centre_game_cm": [
+    20818,
+    -123812
+   ],
+   "height_m": 7.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_IL3M0-5X8N0-P6CUT",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -9580,
+    -72623
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_INKE3-05P64-XXCQ9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    58365,
+    -94838
+   ],
+   "height_m": 11.3,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_INLW1-DOFD0-HHRIU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    63079,
+    -96031
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_IO76A-97WTY-URUT4",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    42557,
+    -117037
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_IOH24-DDSJS-2NASQ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    57147,
+    -110112
+   ],
+   "height_m": 11.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_IQ8V1-EJEWN-UT1EU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    40965,
+    -65252
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_IUI1U-L678E-WI6O5",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m4",
+   "centre_game_cm": [
+    -8492,
+    -101949
+   ],
+   "height_m": 7.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_IVLIQ-LBVHZ-Y9PD1",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -12421,
+    28414
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_IY792-QY4BJ-Y2P55",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    71740,
+    -101801
+   ],
+   "height_m": 11.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_IYQY5-AEIG4-M1TVL",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    64569,
+    -101297
+   ],
+   "height_m": 8.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_J5JA3-M71S7-6MHRB",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    65035,
+    -108734
+   ],
+   "height_m": 10.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_J6IFQ-I5LAL-KVSS1",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m4",
+   "centre_game_cm": [
+    -2026,
+    -119394
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_J7160-2YFUH-MSG1S",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    39758,
+    -49224
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_JAO6G-5QWIX-3RZ32",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    68635,
+    -92663
+   ],
+   "height_m": 3.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_JF4QE-P5EIU-8SPSW",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -3472,
+    28285
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_JFTZ3-DYOIJ-PJI9I",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    69784,
+    -84497
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_JFURX-5VBW0-P73NJ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    32671,
+    -118058
+   ],
+   "height_m": 10.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_JOF1T-D59TH-BFD58",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    62781,
+    -94298
+   ],
+   "height_m": 11.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_JR9HI-52AJE-3GE5Y",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -11469,
+    -18853
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_JWTXX-DYP7K-RAAOS",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    68670,
+    -97078
+   ],
+   "height_m": 9.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_JXZOI-24OID-BKL1X",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    63851,
+    -90126
+   ],
+   "height_m": 10.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_K1DVV-ZWFUA-7SH8X",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    31391,
+    -96726
+   ],
+   "height_m": 21.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_K2I3Q-LUMHV-D7VXO",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    66325,
+    -79737
+   ],
+   "height_m": 12.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_K6O1U-C3S2H-4Z3CK",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    48947,
+    -103966
+   ],
+   "height_m": 11.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_K8C5B-5TQ81-414UF",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    36710,
+    -96391
+   ],
+   "height_m": 7.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_K9G99-MP1IO-2138G",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    73300,
+    -88381
+   ],
+   "height_m": 12.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_K9U9X-8G78C-R6Q0O",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    49664,
+    -103347
+   ],
+   "height_m": 8.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_KBC8W-9DSGQ-HBICK",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    43428,
+    -74537
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_KGYOP-FH9B9-L5QCX",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    51186,
+    -106529
+   ],
+   "height_m": 11.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_KIJR8-MFAC1-AD82F",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    29782,
+    -112031
+   ],
+   "height_m": 6.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_KIU5R-WD82C-4WRFS",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -8767,
+    -78410
+   ],
+   "height_m": 4.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_KJOIZ-FBY6T-ATW5R",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    66674,
+    -96709
+   ],
+   "height_m": 8.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_KKLVN-50MNC-MA3HU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    38716,
+    -48876
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_KL646-T81UE-B2SHU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    75293,
+    -98359
+   ],
+   "height_m": 8.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_KLO0T-AOQU6-2FMCL",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    6644,
+    -60728
+   ],
+   "height_m": 2.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_KYZGV-RB1QK-84K97",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -12397,
+    24188
+   ],
+   "height_m": 6.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_KZ5ZB-O61CV-1EW2H",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    37068,
+    -92269
+   ],
+   "height_m": 6.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_L1ABF-Z1W3N-J92VG",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    56323,
+    -62820
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_L23WF-EKP53-7NJDT",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    33498,
+    -15867
+   ],
+   "height_m": 5.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_L2MMS-R6B7H-KZ68T",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    13889,
+    -12367
+   ],
+   "height_m": 7.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_L31PY-Z8N9Y-71BG4",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    6563,
+    -118059
+   ],
+   "height_m": 7.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_L6QIZ-CSVGM-YKB8E",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m2",
+   "centre_game_cm": [
+    32664,
+    -33803
+   ],
+   "height_m": 12.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_L6VSH-XU0EJ-O4FSB",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    35225,
+    -51879
+   ],
+   "height_m": 5.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_L9F12-3TUED-1O10F",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    68129,
+    -82364
+   ],
+   "height_m": 5.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_L9IUK-CPYCI-719X6",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    69028,
+    -97902
+   ],
+   "height_m": 3.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_LC6T1-QHPE8-SIL6X",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    18790,
+    -15468
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_LCVMP-A2C8T-RR2DU",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    49102,
+    -113047
+   ],
+   "height_m": 7.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_LEC8E-X8EZ9-4P6IN",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -17744,
+    -21510
+   ],
+   "height_m": 7.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_LFKN2-HUR8P-17P4M",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    34225,
+    -11604
+   ],
+   "height_m": 5.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_LJUDD-ZJ8DD-VILQR",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    66763,
+    -88081
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_LKNUV-O3JZO-44N1U",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -13392,
+    27369
+   ],
+   "height_m": 8.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_LLVDM-ZG68U-NZ0C2",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    58897,
+    -102096
+   ],
+   "height_m": 10.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_LNHOK-Q230O-T0AGJ",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -13492,
+    -4758
+   ],
+   "height_m": 7.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_LRBH8-CYZ2W-A7EWS",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    712,
+    -38333
+   ],
+   "height_m": 21.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2023-04-08"
+  },
+  {
+   "id": "CAM_LTOER-UB4B2-79UD9",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m3",
+   "centre_game_cm": [
+    18769,
+    -60810
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_LWV46-KDQ6E-QPRC3",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    63298,
+    -88424
+   ],
+   "height_m": 7.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_LXV3M-WIF7Q-IYA0U",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    33676,
+    -115575
+   ],
+   "height_m": 10.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_M2H2C-2WDXP-ZY42O",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    71225,
+    -84477
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_MEBDP-W8O1E-B219Q",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    53531,
+    -105115
+   ],
+   "height_m": 6.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_MEKIQ-M5X7Y-P1LF9",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    60954,
+    -108794
+   ],
+   "height_m": 10.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_MGVYJ-0F3NH-90HLA",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29534,
+    -14826
+   ],
+   "height_m": 3.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_MJKXV-ESDH7-3IKE5",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    18885,
+    -60206
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_MONH8-UHMS5-I0BRD",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    17531,
+    -118799
+   ],
+   "height_m": 5.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_MQE72-4OQ6B-OGMF1",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    32123,
+    -27676
+   ],
+   "height_m": 7.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_MSILK-TURIZ-KIVKN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    52971,
+    -109013
+   ],
+   "height_m": 10.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_MTP17-HR51Q-A9FKN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    64684,
+    -69325
+   ],
+   "height_m": 20.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_MZEKJ-39XIB-XDNXO",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    31218,
+    -117282
+   ],
+   "height_m": 11.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_MZNV4-5YWH9-OIRDN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    67771,
+    -75662
+   ],
+   "height_m": 8.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_N0B8C-U5XYC-94G3V",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    10001,
+    34305
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_N2S09-GURI3-I948L",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    7329,
+    -43721
+   ],
+   "height_m": 5.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_N52UX-9DHB5-4MWJR",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -9073,
+    36152
+   ],
+   "height_m": 7.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_N6EQX-13D3H-EPKA0",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m2",
+   "centre_game_cm": [
+    36694,
+    -30431
+   ],
+   "height_m": 28.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_NDGWF-BIFST-NMTCB",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    60669,
+    -97372
+   ],
+   "height_m": 7.5,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_NELLJ-5WTOT-V9VT9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    68247,
+    -102059
+   ],
+   "height_m": 13.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_NKW6I-0VNLM-07RSM",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m2",
+   "centre_game_cm": [
+    -9500,
+    -39759
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_NQTLG-FAEOJ-CTOQN",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -6156,
+    13327
+   ],
+   "height_m": 7.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_NZ8KN-4SRJB-F6YY2",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    61375,
+    -105068
+   ],
+   "height_m": 6.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_O17E6-VXE93-HCRZW",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    50753,
+    -99607
+   ],
+   "height_m": 7.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_O1QMG-I2VKL-CXOR8",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    47051,
+    -114141
+   ],
+   "height_m": 12.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_O2DV7-UVDT9-ZSAKN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -10116,
+    -44475
+   ],
+   "height_m": 7.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_O3B6I-M4G69-3F51O",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    19402,
+    -15577
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_O40T2-0IU8S-B9BHY",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    31991,
+    -117702
+   ],
+   "height_m": 10.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_O4O8F-M0XX9-P4EQ8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    41185,
+    -36899
+   ],
+   "height_m": 46.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_O59EF-CZRWU-2XUP5",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    47304,
+    -53781
+   ],
+   "height_m": 45.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_O969D-IMF2F-PZC2T",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m5",
+   "centre_game_cm": [
+    36219,
+    -120206
+   ],
+   "height_m": 11.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_OBKJ5-K8AF5-MJJ4D",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    47914,
+    -87348
+   ],
+   "height_m": 8.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_OBW7C-CZYAT-HHBES",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    34020,
+    -11342
+   ],
+   "height_m": 4.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_OCNNR-6PD9H-98GMP",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    41070,
+    -64144
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_OIRSG-6U19V-44VZW",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    42423,
+    -95963
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_OMP1L-2SJQ0-8Y5WR",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    39107,
+    -114238
+   ],
+   "height_m": 5.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ONJN2-0RU7Z-44K2V",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    42225,
+    -107419
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_OOIEJ-PJKLY-5U95N",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -20204,
+    -2189
+   ],
+   "height_m": 7.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_OQA49-J4LSL-AQB8W",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    62209,
+    -65784
+   ],
+   "height_m": 5.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_OUBT3-YTTYT-5YO77",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    39648,
+    -99859
+   ],
+   "height_m": 10.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_P3ASH-8DJK0-TZB74",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    73390,
+    -102416
+   ],
+   "height_m": 8.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_P8DYY-0W4KQ-GMJN0",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    58505,
+    -84680
+   ],
+   "height_m": 16.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_PAFT1-FN9UN-2AGTA",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    67791,
+    -85445
+   ],
+   "height_m": 11.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_PDUQ5-70SSL-JAMZO",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    26945,
+    -15114
+   ],
+   "height_m": 2.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_PHQ85-5VCU4-R93KC",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    48039,
+    -67531
+   ],
+   "height_m": 3.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_PI7IU-RKV63-U7E5K",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -1505,
+    -16103
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_PK23B-SXN5A-LOU1I",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m3",
+   "centre_game_cm": [
+    -11002,
+    -69123
+   ],
+   "height_m": 14.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_PLWLX-APFOG-WXOJU",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    2199,
+    28295
+   ],
+   "height_m": 6.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_PML7H-2DJ4Q-GF8ET",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    65130,
+    -87801
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_PMW49-AR1FD-O6B0O",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    34359,
+    -104174
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_PQ7XC-5AKC2-2YORF",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    50858,
+    -116565
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_PRFNX-IZ8TK-5EBAW",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    5954,
+    -60410
+   ],
+   "height_m": 3.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_PWI5F-KQPE7-T4J9U",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    64789,
+    -80132
+   ],
+   "height_m": 13.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_PWK1Z-WYJHK-JR012",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    70548,
+    -95080
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_PX876-HY5W2-YBLO8",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    41866,
+    -25859
+   ],
+   "height_m": 16.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_PXFDW-ZUQKR-4CJEL",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    46356,
+    -37134
+   ],
+   "height_m": 5.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_Q1D8K-V3HB4-H0VFG",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    52303,
+    -97524
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Q1RPD-TAO15-CPEX9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    64637,
+    -91875
+   ],
+   "height_m": 8.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Q3HJ6-J1FVT-IOZQH",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m3",
+   "centre_game_cm": [
+    18872,
+    -60117
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_Q3MER-05TH3-75HZR",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    57589,
+    -101801
+   ],
+   "height_m": 10.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Q3QQ7-TMSBL-4LRBV",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    60050,
+    -99158
+   ],
+   "height_m": 11.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Q5KCB-9DJ6V-NH0J4",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    61800,
+    -85490
+   ],
+   "height_m": 7.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Q71PX-25L0S-CJD7N",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    19216,
+    -84078
+   ],
+   "height_m": 17.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Q81ZV-9EZCS-I0BS2",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    31391,
+    -78973
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_Q9E8D-UBJKS-83OLE",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    46213,
+    -116840
+   ],
+   "height_m": 9.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_QA0BQ-SJNT0-6D54U",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    47725,
+    -58909
+   ],
+   "height_m": 5.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_QEP6X-CEEK2-G8PLZ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    73642,
+    -98131
+   ],
+   "height_m": 9.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_QIPSS-OWILM-B2N3S",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    54372,
+    -90493
+   ],
+   "height_m": 16.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_QJ2EY-GJOPN-2J4LV",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    1516,
+    9001
+   ],
+   "height_m": 28.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_QQ59L-IM5GI-JK3VZ",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    14504,
+    32853
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_QR34B-QEUWI-77XNZ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -11673,
+    -47407
+   ],
+   "height_m": 7.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_QRJHJ-ZUT21-7VT30",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    32667,
+    -115036
+   ],
+   "height_m": 10.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_QUDYJ-IZV2B-L2V6D",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    53118,
+    -57873
+   ],
+   "height_m": 28.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_R0NV4-JTMAV-I60RX",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    68828,
+    -93686
+   ],
+   "height_m": 9.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_R3AOR-1TVZE-ABDQ4",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    52198,
+    -108672
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_R6NE0-IZSB7-4Y075",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    49476,
+    -111385
+   ],
+   "height_m": 4.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_R7Y77-SMLWP-2OAXQ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    31485,
+    -56060
+   ],
+   "height_m": 13.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_RB8IV-WFQY3-H8O35",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    8478,
+    -61084
+   ],
+   "height_m": 2.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_RBSZ2-9F2KB-HTKCR",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    40777,
+    -115318
+   ],
+   "height_m": 14.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_REZ3L-99TF0-MOCXT",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    19149,
+    10164
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_RGY4S-JT8TD-HMXRX",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    40047,
+    -52249
+   ],
+   "height_m": 46.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_RHEE2-TPXYT-7D2EV",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    72546,
+    -105793
+   ],
+   "height_m": 10.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RHKKN-5933M-JIRF7",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    67515,
+    -92562
+   ],
+   "height_m": 8.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RIW3N-5QVVL-1B3FU",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m2",
+   "centre_game_cm": [
+    34421,
+    -31186
+   ],
+   "height_m": 3.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_RLC2Z-6ES7T-9IJI8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    66358,
+    -72124
+   ],
+   "height_m": 11.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_RNSOB-EI8UL-X5LN8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    50366,
+    -101787
+   ],
+   "height_m": 12.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ROOK8-9YV0I-4AF8A",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -2321,
+    -59910
+   ],
+   "height_m": 5.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ROSBK-3SM9Z-G2NTB",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    48751,
+    -114878
+   ],
+   "height_m": 9.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RRL0I-DUKS3-JJYJB",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    62049,
+    -109325
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RTL6Z-Q06T8-IWM3O",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    34228,
+    -118936
+   ],
+   "height_m": 12.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RVZQ8-U1QYR-473W5",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    65264,
+    -79099
+   ],
+   "height_m": 13.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RWT2J-EQ8TL-PQO7F",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    60089,
+    -102535
+   ],
+   "height_m": 10.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RXOD3-MPP9R-LBDDY",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -13537,
+    28035
+   ],
+   "height_m": 8.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_RYKA3-2ZDBQ-DE4U8",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -13147,
+    -71621
+   ],
+   "height_m": 7.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_S2MZY-TN9XN-JVSA0",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -10111,
+    -46263
+   ],
+   "height_m": 7.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_S3P6Y-6VIBV-6CLXG",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    56436,
+    -104206
+   ],
+   "height_m": 10.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_S3VPX-S0GAL-9JM62",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    63245,
+    -83208
+   ],
+   "height_m": 11.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_SFJ08-ZH0CG-IBNXR",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    59728,
+    -104076
+   ],
+   "height_m": 2.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_SHF9T-7CQF9-FZWBI",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    66733,
+    -96486
+   ],
+   "height_m": 8.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_SO70C-WDAM9-IDDOG",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    60074,
+    -76926
+   ],
+   "height_m": 14.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_SUFLQ-CBV19-UJNHN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    21547,
+    -79319
+   ],
+   "height_m": 4.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_SWO1W-JPD1H-CXKNI",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    56668,
+    -106603
+   ],
+   "height_m": 10.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_SXR6F-RGX3J-02OKU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    7415,
+    -117710
+   ],
+   "height_m": 7.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_SYH55-JKJY6-JDVVH",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    29248,
+    -110136
+   ],
+   "height_m": 6.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_T1CPV-53HED-Z8YQQ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m3",
+   "centre_game_cm": [
+    -8678,
+    -80412
+   ],
+   "height_m": 4.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_T2CJ1-SFCJ8-CRM9K",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    73648,
+    -99439
+   ],
+   "height_m": 8.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_T3ASJ-CZKJS-VTSJJ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    38914,
+    -117936
+   ],
+   "height_m": 10.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_T7EFQ-TWYNL-3508O",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    57605,
+    -107319
+   ],
+   "height_m": 10.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_T7FE3-MFEJY-XMPVO",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    61120,
+    -75056
+   ],
+   "height_m": 9.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TBOIS-13DB4-QR2RG",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    64527,
+    -87304
+   ],
+   "height_m": 9.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TBQQF-ZFU1T-XEUKG",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    68758,
+    -77840
+   ],
+   "height_m": 9.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TC4YL-KJLII-HAHHY",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    38747,
+    -54626
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_TFZVC-RL7YT-MDSVG",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    66363,
+    -72126
+   ],
+   "height_m": 11.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_TJDW3-R3MXT-C7CDK",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    41285,
+    -119563
+   ],
+   "height_m": 10.2,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_TJRDX-CTQLE-IGH4S",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    64850,
+    -97318
+   ],
+   "height_m": 10.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TKMDG-HG7SO-CRUKW",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    29754,
+    -113166
+   ],
+   "height_m": 9.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TL19L-IIGFU-V29OF",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    62507,
+    -87654
+   ],
+   "height_m": 8.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TLCYS-C7TI4-PQGLY",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    34116,
+    -11637
+   ],
+   "height_m": 5.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_TLJ76-J00O5-ZK40P",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    39249,
+    -47018
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_TQPNA-C0NFI-FMY0O",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    14281,
+    24206
+   ],
+   "height_m": 8.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TWUK7-3M41C-QG9P4",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    30178,
+    -100891
+   ],
+   "height_m": 6.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_U2BRW-UPVQ7-BZAYI",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    71570,
+    -104896
+   ],
+   "height_m": 12.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_U3LBF-185M3-7E5W7",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -1478,
+    28245
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_U7UO8-G3KWO-7SHLW",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m4",
+   "centre_game_cm": [
+    -17559,
+    -99113
+   ],
+   "height_m": 4.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_UAGH3-C68WX-M930Q",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    39831,
+    -44686
+   ],
+   "height_m": 25.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UAJJ1-TZ088-DOF1Z",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    66555,
+    -101162
+   ],
+   "height_m": 7.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UET39-A7ZU5-JH6MM",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    63831,
+    -82080
+   ],
+   "height_m": 10.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UFZKH-DY7R8-HGTX7",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    62950,
+    -107433
+   ],
+   "height_m": 10.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UIQXT-SH5Q3-HU20X",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    65043,
+    -82320
+   ],
+   "height_m": 7.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UIU1H-WW6KF-HRP51",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    24527,
+    18826
+   ],
+   "height_m": 6.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_UK786-BO03K-IZ77C",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    65874,
+    -96234
+   ],
+   "height_m": 11.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UKXOU-UVDLY-0E3XG",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -17815,
+    -10131
+   ],
+   "height_m": 7.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_UL3DY-TNB26-AVE9C",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    65252,
+    -107200
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UMTL6-2EVG3-LUFAQ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    58505,
+    -84680
+   ],
+   "height_m": 16.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_UQ4A1-M9ZRY-AK4U1",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -7014,
+    26159
+   ],
+   "height_m": 6.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_UQ9C6-C8KOB-HGEUX",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    63254,
+    -91312
+   ],
+   "height_m": 10.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_UQJ43-88TBN-6RL10",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m4",
+   "centre_game_cm": [
+    28250,
+    -112727
+   ],
+   "height_m": 10.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_UWYQC-GVNCN-6HF77",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -8007,
+    -24964
+   ],
+   "height_m": 3.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_V04OZ-5IDZG-ZL95A",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    63465,
+    -95306
+   ],
+   "height_m": 5.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_V3IDA-7JNPR-702ZT",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m3",
+   "centre_game_cm": [
+    21206,
+    -87245
+   ],
+   "height_m": 6.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_V3NKB-W50JV-Q056T",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29070,
+    -15538
+   ],
+   "height_m": 3.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_V4UTO-RR4HS-OELGN",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    49094,
+    -101367
+   ],
+   "height_m": 10.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_V6ZTA-3IJMG-GT85A",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    68826,
+    -78525
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_V8YNI-AHV4B-B8MU9",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    38694,
+    -106877
+   ],
+   "height_m": 4.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VCUAU-6SOHH-BR44T",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    10433,
+    27075
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_VEEZN-BV2F2-YRWCM",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    59794,
+    -105696
+   ],
+   "height_m": 10.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VEGG3-PO0MW-JB509",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    54610,
+    -99631
+   ],
+   "height_m": 12.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VEHWA-PAL8A-W2KUH",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    29344,
+    -111551
+   ],
+   "height_m": 2.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VFLLS-04SQJ-X7EOE",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    49095,
+    -40527
+   ],
+   "height_m": 16.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VFQ2P-J0EW6-NIZ4X",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    49663,
+    -57237
+   ],
+   "height_m": 5.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_VHWAW-91KNQ-IIRE7",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    29066,
+    -94344
+   ],
+   "height_m": 13.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VI533-PAQPJ-6ZZVQ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -10980,
+    -47106
+   ],
+   "height_m": 8.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VI8F7-CA4MB-E6SRB",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    76423,
+    -99617
+   ],
+   "height_m": 9.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VJ3KK-G2TVZ-KYW06",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    66233,
+    -72225
+   ],
+   "height_m": 11.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VL00D-9WUEY-5T6YV",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m1",
+   "centre_game_cm": [
+    44526,
+    -25293
+   ],
+   "height_m": 6.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VMOEF-CAU1C-HV171",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m5",
+   "centre_game_cm": [
+    26924,
+    -123245
+   ],
+   "height_m": 11.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_VNJQ3-KWTSP-YIFDV",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    30500,
+    -14899
+   ],
+   "height_m": 3.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VOE5F-JQ7RJ-EXH12",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29003,
+    -14744
+   ],
+   "height_m": 3.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VS9QG-PVXU7-I9S06",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    40414,
+    -70152
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_VSKXJ-1TTKB-II612",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    11357,
+    -65097
+   ],
+   "height_m": 2.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VV5LQ-UBM29-L4DQI",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29867,
+    -15084
+   ],
+   "height_m": 4.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VVDKX-PZI2U-EUMBO",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -1752,
+    -59949
+   ],
+   "height_m": 2.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VXZC7-5VR68-MT2L2",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    37486,
+    -65864
+   ],
+   "height_m": 73.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VYN43-YPQWM-K6XD5",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    75909,
+    -93659
+   ],
+   "height_m": 7.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_W2H21-187KJ-YVBU6",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    2616,
+    -20099
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_W2RQ2-KO8SY-W9DFO",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -1309,
+    41759
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_W313K-QA5XC-0GGRO",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    75616,
+    -100238
+   ],
+   "height_m": 11.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_W3876-W69VK-MAHWG",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    40864,
+    -66123
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_W3LH3-MJJXQ-C18AF",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    48203,
+    -105132
+   ],
+   "height_m": 10.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_W7WAB-6PTE2-U7XAY",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -1901,
+    41861
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_W8R8D-YIHQE-126AI",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    40498,
+    -59186
+   ],
+   "height_m": 29.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_W975U-14X4O-510SL",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    37096,
+    -98160
+   ],
+   "height_m": 6.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_WA8ZC-E6TQK-29553",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m2",
+   "centre_game_cm": [
+    27250,
+    -49538
+   ],
+   "height_m": 7.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_WFB37-7WCYR-JNZ5Z",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    42163,
+    -19454
+   ],
+   "height_m": 51.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_WFC3G-QZ5MM-31LOD",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m3",
+   "centre_game_cm": [
+    27055,
+    -66714
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_WK6I7-28WFL-59PQR",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    15382,
+    -9352
+   ],
+   "height_m": 7.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_WKKV5-BS4DM-M41V4",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -8252,
+    28430
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_WOP2P-MECDO-8PNQM",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    33292,
+    -14968
+   ],
+   "height_m": 5.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_WRC3Q-2W5U8-YAW76",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    34863,
+    -7674
+   ],
+   "height_m": 4.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_WV23R-F6QPM-85IDZ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    75010,
+    -95207
+   ],
+   "height_m": 9.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_WXBXT-0RYR3-SU8NM",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    43347,
+    -77391
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_WYGZ9-SRXBI-MA68Y",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m3",
+   "centre_game_cm": [
+    64499,
+    -80996
+   ],
+   "height_m": 10.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_WYM1Z-9R3VZ-ZSQA6",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m2",
+   "centre_game_cm": [
+    17830,
+    -49054
+   ],
+   "height_m": 28.6,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_X3EK4-LVR4G-SH435",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    78946,
+    -100808
+   ],
+   "height_m": 9.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_X57VG-KJKLE-32MV8",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    55713,
+    -102064
+   ],
+   "height_m": 10.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_X8PGF-TH84D-QK40N",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    72623,
+    -85044
+   ],
+   "height_m": 4.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_X8U22-NGWV7-2H1X7",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    60807,
+    -79468
+   ],
+   "height_m": 9.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_XAA2M-38QK4-Y730T",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    27205,
+    -17252
+   ],
+   "height_m": 3.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_XD8CY-YPLWR-FUPGQ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    71582,
+    -90765
+   ],
+   "height_m": 9.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_XDPAG-UTBH0-9XSD6",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -12305,
+    -17159
+   ],
+   "height_m": 6.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_XEH1C-YY4BD-24XVZ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    45334,
+    -61661
+   ],
+   "height_m": 28.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_XG3KB-GSOUX-DLE8L",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    38843,
+    -47762
+   ],
+   "height_m": 6.1,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_XVWT6-MEL7J-OP9AR",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    76073,
+    -102035
+   ],
+   "height_m": 3.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_XZCOA-L2OA7-UK984",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_2_m4",
+   "centre_game_cm": [
+    68679,
+    -100664
+   ],
+   "height_m": 10.4,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_XZMQH-P1AGF-WJPDL",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    11459,
+    44658
+   ],
+   "height_m": 3.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_Y22X9-79I6S-8K9OJ",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -2370,
+    28288
+   ],
+   "height_m": 6.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_Y4LHD-GCHH0-GODN0",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_1_m1",
+   "centre_game_cm": [
+    33851,
+    -11463
+   ],
+   "height_m": 4.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_Y4UMO-7HN10-Y43FF",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    37844,
+    -117810
+   ],
+   "height_m": 10.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Y6VQS-MAO8O-LYVBR",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    7731,
+    37051
+   ],
+   "height_m": 6.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_Y7SHU-67E6D-URM77",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    40216,
+    -79493
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_Y8NGW-HNMLO-Z28KT",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -19741,
+    -65814
+   ],
+   "height_m": 5.9,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_YETJV-KYWJD-1ILW9",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m2",
+   "centre_game_cm": [
+    -2833,
+    -38573
+   ],
+   "height_m": 17.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2023-04-08"
+  },
+  {
+   "id": "CAM_YG4D0-2MOOC-ZVRB9",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    66363,
+    -72126
+   ],
+   "height_m": 11.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_YIIKR-POQGR-9PHPC",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -19081,
+    -84266
+   ],
+   "height_m": 4.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_YK9H6-DMUYC-QBCOQ",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    51576,
+    -108149
+   ],
+   "height_m": 12.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_YLYDS-AOQHY-Z4S3Z",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    37064,
+    -113192
+   ],
+   "height_m": 11.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_YNEB7-OQ2AX-PLRBI",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    44990,
+    -101975
+   ],
+   "height_m": 8.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_YODK7-VA8GR-RZL7N",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    57515,
+    -104748
+   ],
+   "height_m": 10.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_YQROZ-7WGMG-G8F03",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m3",
+   "centre_game_cm": [
+    66942,
+    -82019
+   ],
+   "height_m": 10.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_YRK2K-U1US7-I7E9L",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    61823,
+    -104918
+   ],
+   "height_m": 3.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_YRYE2-7W2BR-ZK4KR",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m2",
+   "centre_game_cm": [
+    12711,
+    -54607
+   ],
+   "height_m": 2.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_YT4DD-TTS9F-S0MBF",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    37734,
+    -47552
+   ],
+   "height_m": 3.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_YYIKW-1X5SW-0UQ6H",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    34568,
+    -35531
+   ],
+   "height_m": 6.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Z06QJ-EZ0KR-88UHU",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    30941,
+    -111101
+   ],
+   "height_m": 4.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Z0ESG-ZNS4A-X9JVL",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m4",
+   "centre_game_cm": [
+    48485,
+    -102584
+   ],
+   "height_m": 7.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Z2JAJ-ZEVGY-TAZBB",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    49192,
+    -46617
+   ],
+   "height_m": 25.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_Z5Y1G-KRXTV-SVW7S",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -6071,
+    14090
+   ],
+   "height_m": 7.6,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_Z9CUB-AHUB4-L3V3C",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_1_m4",
+   "centre_game_cm": [
+    50416,
+    -107640
+   ],
+   "height_m": 12.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ZAEYK-VTIEP-XS580",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    24890,
+    18523
+   ],
+   "height_m": 6.8,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZAUG1-8FKVY-67BMY",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    45513,
+    -78764
+   ],
+   "height_m": 6.4,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZELRP-W8H0S-MYIVO",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -13539,
+    4634
+   ],
+   "height_m": 7.3,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZIY77-MG3HC-KFQOB",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -19156,
+    -75315
+   ],
+   "height_m": 4.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZM09S-3LAUF-APVOU",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    27596,
+    -14014
+   ],
+   "height_m": 11.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ZMVUI-YVR4L-LNMK1",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_0_m4",
+   "centre_game_cm": [
+    22383,
+    -108160
+   ],
+   "height_m": 13.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_ZMYQ8-BI346-GYPCI",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    19816,
+    5667
+   ],
+   "height_m": 6.7,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZR70N-5JNTT-1RA5F",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -16331,
+    -10075
+   ],
+   "height_m": 7.5,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZR8J1-P8P9G-QODOI",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    74782,
+    -103217
+   ],
+   "height_m": 10.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ZSEAA-KZRPO-NWJE0",
+   "name": "",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    3273,
+    -12798
+   ],
+   "height_m": 7.2,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZSII0-HIK5R-QL33V",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -13133,
+    -43042
+   ],
+   "height_m": 6.0,
+   "credit": "pbcGIS",
+   "model_date": "2010-04-01"
+  },
+  {
+   "id": "CAM_ZWMAY-TYLVK-H78EZ",
+   "name": "",
+   "style": "modern",
+   "chunk": "modern_2_m4",
+   "centre_game_cm": [
+    63135,
+    -100986
+   ],
+   "height_m": 12.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_ZZQGL-DMNKE-P57PH",
+   "name": "",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    25457,
+    -109087
+   ],
+   "height_m": 5.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_8E4L6-432Y6-AFMAH",
+   "name": "100 Pacific St",
+   "style": "brick",
+   "chunk": "brick_1_m3",
+   "centre_game_cm": [
+    54860,
+    -80345
+   ],
+   "height_m": 21.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2014-04-12"
+  },
+  {
+   "id": "CAM_MKR19-0XH5U-9LYEI",
+   "name": "139 Massachusetts Avenue Visitor Lot",
+   "style": "brick",
+   "chunk": "brick_0_m1",
+   "centre_game_cm": [
+    22325,
+    -18290
+   ],
+   "height_m": 5.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RKRSB-QHWHO-FZ5SL",
+   "name": "405 Memorial Drive, Building W51C",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -11794,
+    -55339
+   ],
+   "height_m": 18.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_MIVKY-35T2F-MQOB9",
+   "name": "625 Putnam Ave",
+   "style": "brick",
+   "chunk": "brick_0_m5",
+   "centre_game_cm": [
+    19723,
+    -123680
+   ],
+   "height_m": 17.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2014-04-12"
+  },
+  {
+   "id": "CAM_34XGA-ILECK-YL1RI",
+   "name": "Albany St Generator Shelter, Building NW20",
+   "style": "modern",
+   "chunk": "modern_0_m2",
+   "centre_game_cm": [
+    23305,
+    -50054
+   ],
+   "height_m": 8.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_E6NDJ-W3UFA-OYDSY",
+   "name": "Ashdown House, Building NW35",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    28203,
+    -75024
+   ],
+   "height_m": 22.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_TZTMU-B3O9W-LFC4E",
+   "name": "Baker House, Building W7",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -11630,
+    -42060
+   ],
+   "height_m": 23.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_FIHBB-SP69L-SFJDB",
+   "name": "Brown Building, Building 39",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    19817,
+    -127
+   ],
+   "height_m": 28.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_L7X07-GD7E2-KV3DT",
+   "name": "Building 24",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    15029,
+    6257
+   ],
+   "height_m": 29.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_QZ9L5-4OZ5D-1KP53",
+   "name": "Building 41",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    24155,
+    -11153
+   ],
+   "height_m": 19.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_TLJEH-BZQZ7-XG4P4",
+   "name": "Building 8",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    4758,
+    10631
+   ],
+   "height_m": 25.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_5MI7I-367RO-0PLTA",
+   "name": "Building N16A",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29537,
+    -10518
+   ],
+   "height_m": 19.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_7TTKW-7NTQP-OOJY0",
+   "name": "Building N16B",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    27927,
+    -9144
+   ],
+   "height_m": 18.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_GQHPJ-QRWDN-V4YAF",
+   "name": "Building N16C",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    28696,
+    -11663
+   ],
+   "height_m": 35.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_0P7Y1-MO1DC-T7LMW",
+   "name": "Building NW13",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    26344,
+    -39135
+   ],
+   "height_m": 12.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_J0EWL-L0G39-KWPT2",
+   "name": "Building NW36",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    21900,
+    -78114
+   ],
+   "height_m": 7.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VNW5H-VTLWI-NWHYO",
+   "name": "Building NW38",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    21545,
+    -80441
+   ],
+   "height_m": 4.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_XE727-M4O5J-JGYA2",
+   "name": "Building W11",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -1212,
+    -17619
+   ],
+   "height_m": 17.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_BBO0N-59775-52P9B",
+   "name": "Building W2",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -12873,
+    -24661
+   ],
+   "height_m": 13.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_6QQFI-AFO03-850Y2",
+   "name": "Building W36",
+   "style": "brick",
+   "chunk": "brick_0_m2",
+   "centre_game_cm": [
+    14285,
+    -45798
+   ],
+   "height_m": 4.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_NWVCE-MHZN8-9I9KG",
+   "name": "Building W92",
+   "style": "modern",
+   "chunk": "modern_0_m4",
+   "centre_game_cm": [
+    588,
+    -116334
+   ],
+   "height_m": 17.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_QSMUV-STYYC-5WK9T",
+   "name": "Burton-Conner House, Building W51",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -11493,
+    -62310
+   ],
+   "height_m": 22.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_N74MA-4VZ44-J3GTM",
+   "name": "Carr Indoor Tennis Facility (Office), Building 53A",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -3432,
+    -52408
+   ],
+   "height_m": 7.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_PX8A2-D3DF6-8A1CW",
+   "name": "Carr Indoor Tennis Facility, Building W53",
+   "style": "modern",
+   "chunk": "modern_m1_m2",
+   "centre_game_cm": [
+    -2442,
+    -56178
+   ],
+   "height_m": 12.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_5PLQQ-BNVL1-I6KH9",
+   "name": "Chapel, Building W15",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -864,
+    -22285
+   ],
+   "height_m": 13.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_ARNP6-OZ412-SCFDQ",
+   "name": "Chroma Apartments",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    24626,
+    -117978
+   ],
+   "height_m": 17.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_D2F0S-X817L-1MS30",
+   "name": "Compton Laboratories, Building 26",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    15362,
+    11375
+   ],
+   "height_m": 27.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_R44GH-QLE3X-X611U",
+   "name": "Cooling Tower & Oil Reserve, Building N16",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    28463,
+    -7587
+   ],
+   "height_m": 30.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_N3RI0-32CZP-3VDS8",
+   "name": "Dorrance Building, Building 16",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    8056,
+    14057
+   ],
+   "height_m": 37.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_FBHSZ-KVQ8L-MXH6E",
+   "name": "Dreyfus Building, Building 18",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    2844,
+    18438
+   ],
+   "height_m": 25.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_D347W-3CQTN-UI9CV",
+   "name": "Du Pont Athletic Center, Building W32",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    13365,
+    -25573
+   ],
+   "height_m": 11.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_0RDFS-JN1CR-6T403",
+   "name": "Du Pont Athletic Gymnasium, Building W31",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    16538,
+    -21972
+   ],
+   "height_m": 19.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_4S48W-E43O5-WTES7",
+   "name": "E14, Building E14",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -2994,
+    38935
+   ],
+   "height_m": 35.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_LG993-MJ8J8-D92ND",
+   "name": "EG&G Education Center, Building 34",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    19922,
+    7221
+   ],
+   "height_m": 25.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_GADXG-390X5-7ZFCQ",
+   "name": "East Campus, Building 62",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -285,
+    27503
+   ],
+   "height_m": 19.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_SW8DZ-52WAR-8W4BC",
+   "name": "East Campus, Building 64",
+   "style": "limestone",
+   "chunk": "limestone_m1_1",
+   "centre_game_cm": [
+    -334,
+    32399
+   ],
+   "height_m": 19.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_MNJTM-TPVUN-KZN3Z",
+   "name": "Eastman Laboratories, Building 6",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -1264,
+    10951
+   ],
+   "height_m": 25.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_F4H4P-YO53P-IR93G",
+   "name": "Edgerton Hall, Building NW10",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    33056,
+    -43422
+   ],
+   "height_m": 20.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_KIMHW-FHY85-OVMU8",
+   "name": "Fairchild Building (38), Building 38",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    20472,
+    3488
+   ],
+   "height_m": 27.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_G78G1-I9QTH-0OWQY",
+   "name": "Fairchild Building, Building 36",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    22197,
+    10706
+   ],
+   "height_m": 35.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_I4D67-BLBQI-UEHWZ",
+   "name": "Ford Building (E18), Building E18",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    12764,
+    42669
+   ],
+   "height_m": 27.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_8RXIJ-LAE1E-VJZMJ",
+   "name": "Frances Bitter Magnet Lab (NW15), Building NW15",
+   "style": "modern",
+   "chunk": "modern_0_m2",
+   "centre_game_cm": [
+    23642,
+    -48353
+   ],
+   "height_m": 9.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_MK0D1-OWFHO-LT6L8",
+   "name": "Francis Bitter Magnet Lab (NW14), Building NW14",
+   "style": "modern",
+   "chunk": "modern_0_m2",
+   "centre_game_cm": [
+    25468,
+    -44623
+   ],
+   "height_m": 22.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_5JJDB-KEI9P-4DFS2",
+   "name": "Graduate Junction (W87)",
+   "style": "modern",
+   "chunk": "modern_0_m4",
+   "centre_game_cm": [
+    10288,
+    -94972
+   ],
+   "height_m": 34.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2023-04-08"
+  },
+  {
+   "id": "CAM_OIG3R-GK8JB-7S6DX",
+   "name": "Graduate Junction (W88)",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    7324,
+    -112950
+   ],
+   "height_m": 6.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2023-04-08"
+  },
+  {
+   "id": "CAM_DOWJ6-4ALN3-0YZEX",
+   "name": "Gray House, Building E1",
+   "style": "brick",
+   "chunk": "brick_m1_1",
+   "centre_game_cm": [
+    -12512,
+    37356
+   ],
+   "height_m": 16.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_FY5H1-TFL24-133MM",
+   "name": "Green Building, Building 54",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    2835,
+    22562
+   ],
+   "height_m": 97.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_KZHFH-FQZSN-9C6A3",
+   "name": "Green Hall, Building W5",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -11151,
+    -35864
+   ],
+   "height_m": 18.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_FL43E-1H4VM-KEO4L",
+   "name": "Guggenheim Laboratory, Building 33",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    16836,
+    -10420
+   ],
+   "height_m": 20.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_OPPPG-XABW0-RGKQK",
+   "name": "Harvard Bridge",
+   "style": "brick",
+   "chunk": "brick_m2_m1",
+   "centre_game_cm": [
+    -54230,
+    -18510
+   ],
+   "height_m": 11.1,
+   "credit": "Shared by 3d Warehouse user jago716",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_SGNKC-CHKV8-5W7BZ",
+   "name": "Hayden Memorial Library, Building 14",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -8274,
+    17868
+   ],
+   "height_m": 22.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_19JNY-JYD3N-SSZLP",
+   "name": "Heinz Building, Building W59",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    16046,
+    -63097
+   ],
+   "height_m": 14.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_7U3PD-BXSX2-OXBEV",
+   "name": "High Voltage Research Lab, Building N10",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29725,
+    -19959
+   ],
+   "height_m": 12.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_DWOI6-6SU6S-HTP9R",
+   "name": "Information Systems & Technology Operations, Building W91",
+   "style": "modern",
+   "chunk": "modern_m1_m4",
+   "centre_game_cm": [
+    -6122,
+    -117702
+   ],
+   "height_m": 15.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Z6S02-39YFE-N85U4",
+   "name": "Johnson Athletics Center, Building W34",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    12733,
+    -37941
+   ],
+   "height_m": 22.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_VCK9X-SMIUH-4SR7D",
+   "name": "Koch Biology Building, Building 68",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    13065,
+    34030
+   ],
+   "height_m": 35.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_114M2-IZO66-D6XJO",
+   "name": "Kresge Auditorium, Building W16",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    322,
+    -29910
+   ],
+   "height_m": 19.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_RJB6X-28Q5O-7JDG2",
+   "name": "Landau Building, Building 66",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    8249,
+    27792
+   ],
+   "height_m": 22.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_GZPA1-7VLWY-572L7",
+   "name": "MIT Building 42",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    24517,
+    -5185
+   ],
+   "height_m": 53.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2023-04-08"
+  },
+  {
+   "id": "CAM_A0C30-1ZE1H-HD1IE",
+   "name": "MIT Building 44",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    27445,
+    7256
+   ],
+   "height_m": 43.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2023-04-08"
+  },
+  {
+   "id": "CAM_RQ1I5-ZIKXY-9DT9Q",
+   "name": "MIT Central Utilities Plant",
+   "style": "modern",
+   "chunk": "modern_1_m1",
+   "centre_game_cm": [
+    30113,
+    -2368
+   ],
+   "height_m": 51.5,
+   "credit": "",
+   "model_date": "2020-09-30"
+  },
+  {
+   "id": "CAM_Q0HH6-EZSUT-IJUCB",
+   "name": "MIT.Nano, Building 12",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    9643,
+    5896
+   ],
+   "height_m": 36.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_Y7HKQ-IKADK-2XQ51",
+   "name": "MacGregor House, Building W61",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -10946,
+    -75493
+   ],
+   "height_m": 52.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_FYDFW-CRKIM-2M698",
+   "name": "Massachusetts Ave over Memorial Drive",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -17024,
+    -15784
+   ],
+   "height_m": 1.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_SJ4HY-5EZHM-RX78U",
+   "name": "McCormick Hall, Building W4",
+   "style": "brick",
+   "chunk": "brick_m1_m1",
+   "centre_game_cm": [
+    -10842,
+    -29425
+   ],
+   "height_m": 30.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_MHILY-CO1L8-SBLE3",
+   "name": "McNair Building, Building 37",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    19976,
+    -5441
+   ],
+   "height_m": 27.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_J3M5E-ICINE-H9BH1",
+   "name": "Mudd Building, Building E17",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    10270,
+    38924
+   ],
+   "height_m": 26.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_R3EHM-O1P4N-BF4WT",
+   "name": "Music Building",
+   "style": "limestone",
+   "chunk": "limestone_m1_m2",
+   "centre_game_cm": [
+    -804,
+    -35323
+   ],
+   "height_m": 13.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2023-04-08"
+  },
+  {
+   "id": "CAM_2RH49-B2H07-YUSV8",
+   "name": "New House, Building W70",
+   "style": "brick",
+   "chunk": "brick_m1_m3",
+   "centre_game_cm": [
+    -10492,
+    -84825
+   ],
+   "height_m": 19.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_WVRZB-RBCAO-FD4YE",
+   "name": "Next House, Building W71",
+   "style": "brick",
+   "chunk": "brick_m1_m4",
+   "centre_game_cm": [
+    -10778,
+    -96816
+   ],
+   "height_m": 23.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_L2XLW-2GUU0-LXLTQ",
+   "name": "Nuclear Reactor Lab, Building NW12",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    26204,
+    -32965
+   ],
+   "height_m": 20.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_7DUWX-C3579-EVIJS",
+   "name": "Pierce Boathouse, Building W8",
+   "style": "brick",
+   "chunk": "brick_m1_m2",
+   "centre_game_cm": [
+    -22502,
+    -56146
+   ],
+   "height_m": 9.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_2QTDS-BD9OK-USIGB",
+   "name": "Plasma Science & Fusion Center (NW16), Building NW16",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    33164,
+    -49322
+   ],
+   "height_m": 12.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_1OG6T-JTN5F-CG2R9",
+   "name": "Plasma Science & Fusion Center (NW17), Building NW17",
+   "style": "modern",
+   "chunk": "modern_1_m2",
+   "centre_game_cm": [
+    31842,
+    -52371
+   ],
+   "height_m": 13.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_GVC89-91U1Q-1A29W",
+   "name": "Plasma Science and Fusion Center (NW21), Building NW21",
+   "style": "modern",
+   "chunk": "modern_0_m2",
+   "centre_game_cm": [
+    23905,
+    -54886
+   ],
+   "height_m": 12.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_4Y6S8-98FRX-MH7H5",
+   "name": "Power Plant Annex, Building 43",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    24502,
+    -2149
+   ],
+   "height_m": 10.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_CQMYN-XKY6H-I7J3C",
+   "name": "Pratt School, Building 5",
+   "style": "limestone",
+   "chunk": "limestone_m1_m1",
+   "centre_game_cm": [
+    -1810,
+    -11179
+   ],
+   "height_m": 23.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_4JAHO-O9P8W-50JM7",
+   "name": "Random Hall, Building NW61",
+   "style": "brick",
+   "chunk": "brick_1_m2",
+   "centre_game_cm": [
+    49047,
+    -36671
+   ],
+   "height_m": 17.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_EXP00-RH2O7-V8A8B",
+   "name": "Ray and Maria Stata Center, Building 32",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    20935,
+    19749
+   ],
+   "height_m": 43.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_RIUF6-VH946-9H41Q",
+   "name": "Rockwell Cage, Building 33",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    14359,
+    -30982
+   ],
+   "height_m": 14.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_WHTOR-CI9ZQ-K9BXB",
+   "name": "Samuel Tak Lee Building, Building 9",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    11839,
+    -11481
+   ],
+   "height_m": 26.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_86FJM-LLRDC-1G1UQ",
+   "name": "Sidney Pacific, Building NW86",
+   "style": "modern",
+   "chunk": "modern_1_m3",
+   "centre_game_cm": [
+    40701,
+    -76961
+   ],
+   "height_m": 38.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_Q9AGP-WQO46-VEO22",
+   "name": "Simmons Hall, Building W79",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    12050,
+    -84337
+   ],
+   "height_m": 35.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_EEDJA-7R5UV-9RHRR",
+   "name": "Sloan Laboratories, Building 31",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    16325,
+    -4380
+   ],
+   "height_m": 14.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_UU9HD-E24G5-B59IF",
+   "name": "Sloan Laboratory, Building 35",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    19264,
+    -12452
+   ],
+   "height_m": 24.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_EASGT-022UA-D5ERC",
+   "name": "Stratton Student Center, Building W20",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    8685,
+    -23665
+   ],
+   "height_m": 23.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_X05PZ-FXRPB-1LFCK",
+   "name": "Superconducting Test Facility, Building N9",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    29412,
+    -17715
+   ],
+   "height_m": 13.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_GM8T7-TF04E-P0D0U",
+   "name": "Tang Hall, Building W84",
+   "style": "brick",
+   "chunk": "brick_m1_m4",
+   "centre_game_cm": [
+    -8969,
+    -110459
+   ],
+   "height_m": 77.3,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_9ERHH-5VCG7-ODPBH",
+   "name": "The Warehouse, Building NW30",
+   "style": "brick",
+   "chunk": "brick_0_m3",
+   "centre_game_cm": [
+    21334,
+    -63972
+   ],
+   "height_m": 24.7,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_1S4OI-AO3V9-B9ULR",
+   "name": "Walker Memorial, Building 50",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -10594,
+    26417
+   ],
+   "height_m": 27.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_O4KRY-YUW6H-CBVB8",
+   "name": "Wang Fitness Center and Alumni Pool, Building 57",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    14181,
+    19549
+   ],
+   "height_m": 12.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_I7ST3-PMEIE-GFEU9",
+   "name": "Westgate (ABC), Building W85ABC",
+   "style": "brick",
+   "chunk": "brick_m1_m4",
+   "centre_game_cm": [
+    -1174,
+    -110708
+   ],
+   "height_m": 13.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_WLDE7-O019N-G57DY",
+   "name": "Westgate (DE), Building W85DE",
+   "style": "brick",
+   "chunk": "brick_0_m4",
+   "centre_game_cm": [
+    2966,
+    -109265
+   ],
+   "height_m": 13.1,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_NZWKL-A3IRS-M1B6P",
+   "name": "Westgate (FG), Building W85FG",
+   "style": "modern",
+   "chunk": "modern_0_m4",
+   "centre_game_cm": [
+    4276,
+    -105476
+   ],
+   "height_m": 12.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_FW64W-5GX39-8PL7J",
+   "name": "Westgate (HJK), Building W85HJK",
+   "style": "modern",
+   "chunk": "modern_0_m4",
+   "centre_game_cm": [
+    1007,
+    -102949
+   ],
+   "height_m": 12.9,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_YGBJY-Q318A-MFFJ4",
+   "name": "Westgate, Building W85",
+   "style": "modern",
+   "chunk": "modern_m1_m4",
+   "centre_game_cm": [
+    -3205,
+    -105830
+   ],
+   "height_m": 55.0,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_A2517-4QR72-DUEQY",
+   "name": "Whitaker Building, Building 56",
+   "style": "limestone",
+   "chunk": "limestone_0_0",
+   "centre_game_cm": [
+    8416,
+    21658
+   ],
+   "height_m": 37.2,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_9XSG1-KVEZK-QZR0F",
+   "name": "Wiesner Building, Building E15",
+   "style": "limestone",
+   "chunk": "limestone_0_1",
+   "centre_game_cm": [
+    2435,
+    37877
+   ],
+   "height_m": 24.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_EEMUQ-WYGMZ-BP1ZN",
+   "name": "Wood Sailing Pavilion, Building 51",
+   "style": "limestone",
+   "chunk": "limestone_m1_0",
+   "centre_game_cm": [
+    -20850,
+    26250
+   ],
+   "height_m": 7.8,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_2V3HB-RRIOC-QD5CS",
+   "name": "Wright Brothers Wind Tunnel, Building 17",
+   "style": "limestone",
+   "chunk": "limestone_0_m1",
+   "centre_game_cm": [
+    14775,
+    -8242
+   ],
+   "height_m": 9.5,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  },
+  {
+   "id": "CAM_I41SU-7C9TC-AD22Z",
+   "name": "Zesiger Sports and Fitness Center, Building W35",
+   "style": "limestone",
+   "chunk": "limestone_0_m2",
+   "centre_game_cm": [
+    8695,
+    -32437
+   ],
+   "height_m": 21.6,
+   "credit": "CyberCity 3D",
+   "model_date": "2018-04-12"
+  },
+  {
+   "id": "CAM_MFCOI-I3ELE-CYLPZ",
+   "name": "Zeta Psi Fraternity, Building ZP",
+   "style": "brick",
+   "chunk": "brick_1_m1",
+   "centre_game_cm": [
+    43990,
+    -28557
+   ],
+   "height_m": 15.4,
+   "credit": "CyberCity 3D",
+   "model_date": "2010-04-14"
+  }
+ ],
+ "chunks": [
+  {
+   "name": "modern_1_m4",
+   "verts": 1545,
+   "tris": 2573
+  },
+  {
+   "name": "brick_1_m3",
+   "verts": 1198,
+   "tris": 1966
+  },
+  {
+   "name": "modern_2_m4",
+   "verts": 1204,
+   "tris": 2078
+  },
+  {
+   "name": "limestone_0_m1",
+   "verts": 3236,
+   "tris": 4977
+  },
+  {
+   "name": "brick_1_m2",
+   "verts": 1656,
+   "tris": 2810
+  },
+  {
+   "name": "limestone_m1_0",
+   "verts": 840,
+   "tris": 1491
+  },
+  {
+   "name": "brick_2_m3",
+   "verts": 1461,
+   "tris": 2623
+  },
+  {
+   "name": "brick_2_m4",
+   "verts": 1603,
+   "tris": 2697
+  },
+  {
+   "name": "brick_1_m4",
+   "verts": 2203,
+   "tris": 3525
+  },
+  {
+   "name": "limestone_0_0",
+   "verts": 3833,
+   "tris": 6596
+  },
+  {
+   "name": "brick_m1_m2",
+   "verts": 551,
+   "tris": 933
+  },
+  {
+   "name": "modern_1_m3",
+   "verts": 1014,
+   "tris": 1738
+  },
+  {
+   "name": "limestone_m1_m1",
+   "verts": 1431,
+   "tris": 2714
+  },
+  {
+   "name": "brick_0_m4",
+   "verts": 1105,
+   "tris": 1752
+  },
+  {
+   "name": "limestone_1_m1",
+   "verts": 2206,
+   "tris": 3335
+  },
+  {
+   "name": "modern_m1_m2",
+   "verts": 320,
+   "tris": 584
+  },
+  {
+   "name": "modern_2_m3",
+   "verts": 884,
+   "tris": 1514
+  },
+  {
+   "name": "modern_0_m2",
+   "verts": 311,
+   "tris": 533
+  },
+  {
+   "name": "limestone_0_m2",
+   "verts": 518,
+   "tris": 890
+  },
+  {
+   "name": "brick_0_m3",
+   "verts": 1133,
+   "tris": 1718
+  },
+  {
+   "name": "limestone_m1_m2",
+   "verts": 219,
+   "tris": 356
+  },
+  {
+   "name": "brick_m1_m3",
+   "verts": 1117,
+   "tris": 2007
+  },
+  {
+   "name": "limestone_1_m2",
+   "verts": 218,
+   "tris": 353
+  },
+  {
+   "name": "limestone_0_1",
+   "verts": 672,
+   "tris": 1223
+  },
+  {
+   "name": "modern_m1_m5",
+   "verts": 8,
+   "tris": 12
+  },
+  {
+   "name": "brick_1_m5",
+   "verts": 34,
+   "tris": 46
+  },
+  {
+   "name": "modern_1_m2",
+   "verts": 746,
+   "tris": 1257
+  },
+  {
+   "name": "limestone_m1_1",
+   "verts": 365,
+   "tris": 641
+  },
+  {
+   "name": "brick_0_m2",
+   "verts": 368,
+   "tris": 530
+  },
+  {
+   "name": "modern_0_m3",
+   "verts": 123,
+   "tris": 217
+  },
+  {
+   "name": "modern_1_m5",
+   "verts": 98,
+   "tris": 184
+  },
+  {
+   "name": "modern_m1_m3",
+   "verts": 44,
+   "tris": 70
+  },
+  {
+   "name": "modern_0_m4",
+   "verts": 449,
+   "tris": 711
+  },
+  {
+   "name": "brick_0_m5",
+   "verts": 242,
+   "tris": 391
+  },
+  {
+   "name": "brick_m1_m4",
+   "verts": 647,
+   "tris": 1078
+  },
+  {
+   "name": "modern_1_m1",
+   "verts": 563,
+   "tris": 832
+  },
+  {
+   "name": "brick_0_m1",
+   "verts": 8,
+   "tris": 12
+  },
+  {
+   "name": "brick_m1_1",
+   "verts": 116,
+   "tris": 195
+  },
+  {
+   "name": "brick_m2_m1",
+   "verts": 12258,
+   "tris": 11445
+  },
+  {
+   "name": "modern_m1_m4",
+   "verts": 54,
+   "tris": 92
+  },
+  {
+   "name": "brick_m1_m1",
+   "verts": 94,
+   "tris": 149
+  },
+  {
+   "name": "brick_1_m1",
+   "verts": 18,
+   "tris": 26
+  }
+ ]
+}

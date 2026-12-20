@@ -1,0 +1,453 @@
+// Wave cinematics for Killian Court: a unique, skippable sequence when each wave begins and when it is
+// cleared, plus a victory sequence. Shots are camera moves (eased dolly, crane or orbit) with tracked
+// focus, letterboxing, title cards, handheld drift and optional slow motion. Some shots stage the wave's
+// first infected so the player sees what is coming; staged infected count toward the wave.
+#include "CampusGame.h"
+#include "CharlesWeather.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWave.h"
+
+namespace
+{
+    enum : uint8 { EvNone, EvDrifter, EvCrawler, EvRunners, EvScreamer, EvStorm, EvBrute, EvHorde, EvClearSky };
+
+    const FVector Dome(6500, 0, 3900);
+    const FVector Portico(2400, 0, 700);
+
+    float Ease(float T)
+    {
+        T = FMath::Clamp(T, 0.f, 1.f);
+        return T * T * (3.f - 2.f * T);
+    }
+
+    FString Clock(float Seconds)
+    {
+        const int32 S = FMath::Max(0, FMath::RoundToInt(Seconds));
+        return FString::Printf(TEXT("%d:%02d"), S / 60, S % 60);
+    }
+}
+
+// ------------------------------------------------------------------ sequences
+void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
+{
+    const FVector Eye = P + FVector(0, 0, 64);
+    auto Move = [&Shots](FVector From, FVector To, FVector LookFrom, FVector LookTo, float FovA, float FovB, float Seconds) -> FCineShot&
+    {
+        FCineShot& S = Shots.AddDefaulted_GetRef();
+        S.From = From; S.To = To; S.LookFrom = LookFrom; S.LookTo = LookTo;
+        S.FovFrom = FovA; S.FovTo = FovB; S.Duration = Seconds;
+        return S;
+    };
+    switch (Wave)
+    {
+    case 1:   // First light: the river, the lawn, then the first shape between the trees.
+    {
+        FCineShot& A = Move({-24000, -2600, 3800}, {-18500, -1200, 2600}, Dome, Dome, 55, 50, 4.2f);
+        A.Title = TEXT("DAY 41"); A.Subtitle = TEXT("KILLIAN COURT   /   CAMBRIDGE"); A.FStop = 8; A.Shake = .12f;
+        FCineShot& B = Move({-10500, 900, 55}, {-8200, 500, 75}, Portico, Portico, 62, 58, 3.6f);
+        B.FStop = 2.8f;
+        FCineShot& C = Move(Eye + FVector(-150, 120, 0), Eye + FVector(-60, 60, 6), {}, {}, 24, 19, 3.8f);
+        C.Event = EvDrifter; C.TrackCast = 0; C.FStop = 2.f;
+        C.Title = TEXT("WAVE 1"); C.Subtitle = TEXT("They are waking up");
+        break;
+    }
+    case 2:   // The crawl: ground level in the leaf litter.
+    {
+        FCineShot& A = Move({-3300, 330, 22}, {-3150, 360, 28}, {}, {}, 46, 42, 4.f);
+        A.Event = EvCrawler; A.TrackCast = 0; A.TrackOffset = {0, 0, -20}; A.FStop = 1.8f; A.Shake = .5f;
+        A.Title = TEXT("WAVE 2"); A.Subtitle = TEXT("They crawl out of the leaves");
+        FCineShot& B = Move({-3150, 360, 30}, {-3400, 250, 430}, {-1500, 0, 100}, {-1500, 0, 100}, 60, 72, 3.2f);
+        B.FStop = 5.6f;
+        break;
+    }
+    case 3:   // Runners: from behind the failed checkpoint, then tracking one at full sprint.
+    {
+        FCineShot& A = Move({1750, -900, 150}, {1700, -800, 165}, {-6000, -300, 120}, {-6000, -200, 120}, 32, 28, 3.6f);
+        A.Event = EvRunners; A.FStop = 4.f;
+        A.Title = TEXT("WAVE 3"); A.Subtitle = TEXT("Runners");
+        FCineShot& B = Move({-6200, 1350, 140}, {-5300, 1250, 150}, {}, {}, 48, 38, 3.f);
+        B.TrackCast = 1; B.FStop = 2.4f; B.Shake = .7f;
+        break;
+    }
+    case 4:   // The call: a screamer on the portico steps; the whole court turns.
+    {
+        FCineShot& A = Move({1650, -420, 35}, {1700, -340, 45}, {}, {}, 38, 34, 4.f);
+        A.Event = EvScreamer; A.TrackCast = 0; A.TrackOffset = {0, 0, 10}; A.FStop = 2.2f;
+        A.Title = TEXT("WAVE 4"); A.Subtitle = TEXT("Something is calling them");
+        FCineShot& B = Move({-1500, -1900, 900}, {-2600, -1700, 800}, {-5000, 300, 100}, {-5200, 300, 100}, 60, 56, 3.2f);
+        B.FStop = 8.f;
+        break;
+    }
+    case 5:   // Stormfront: the sky closes over the Dome; a brute walks out of the rain.
+    {
+        FCineShot& A = Move({-7000, -1300, 180}, {-6400, -1200, 240}, Dome, Dome + FVector(0, 0, 400), 50, 46, 3.8f);
+        A.Event = EvStorm; A.FStop = 8.f;
+        A.Title = TEXT("WAVE 5"); A.Subtitle = TEXT("Stormfront");
+        FCineShot& B = Move(Eye + FVector(-200, -150, 0), Eye + FVector(-120, -120, -4), {}, {}, 22, 17, 3.6f);
+        B.Event = EvBrute; B.TrackCast = 0; B.FStop = 2.f;
+        break;
+    }
+    default:  // Last light: everything left in Cambridge comes for the Dome.
+    {
+        FCineShot& A = Move(Eye + FVector(-250, 0, 0), Eye + FVector(-480, 0, 620), P + FVector(3000, 0, 0), P + FVector(3000, 0, 0), 70, 66, 4.2f);
+        A.Event = EvHorde; A.FStop = 5.6f;
+        A.Title = TEXT("FINAL WAVE"); A.Subtitle = TEXT("Last light");
+        FCineShot& B = Shots.AddDefaulted_GetRef();
+        B.bOrbit = true; B.LookFrom = B.LookTo = FVector(6500, 0, 3000);
+        B.Radius = 9000; B.Height = 3500; B.AngleFrom = 200; B.AngleTo = 232;
+        B.FovFrom = 45; B.FovTo = 42; B.Duration = 4.f; B.FStop = 11.f; B.Shake = .1f;
+        break;
+    }
+    }
+}
+
+void ACampusGameMode::BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P, int32 Kills, float Seconds)
+{
+    // Every clear opens on the last kill in slow motion, orbiting the body as it falls.
+    if (IsValid(LastKilled))
+    {
+        FCineShot& K = Shots.AddDefaulted_GetRef();
+        K.Track = LastKilled;
+        K.bOrbit = true;
+        K.Radius = 400; K.Height = 150;          // high enough to see the whole body land, not be inside it
+        K.TrackOffset = {0, 0, 0};
+        const float Toward = (P - LastKilled->GetActorLocation()).Rotation().Yaw;
+        K.AngleFrom = Toward + 25; K.AngleTo = Toward + 120;
+        K.FovFrom = 44; K.FovTo = 36; K.Duration = 2.4f; K.Dilation = .2f; K.FStop = 2.8f; K.Shake = .2f;
+    }
+    auto Move = [&Shots](FVector From, FVector To, FVector LookFrom, FVector LookTo, float FovA, float FovB, float Dur) -> FCineShot&
+    {
+        FCineShot& S = Shots.AddDefaulted_GetRef();
+        S.From = From; S.To = To; S.LookFrom = LookFrom; S.LookTo = LookTo;
+        S.FovFrom = FovA; S.FovTo = FovB; S.Duration = Dur;
+        return S;
+    };
+    const FString Stats = FString::Printf(TEXT("%d infected down     /     %s"), Kills, *Clock(Seconds));
+    const FString Title = FString::Printf(TEXT("WAVE %d SURVIVED"), Wave);
+    FCineShot* Card = nullptr;
+    switch (Wave)
+    {
+    case 1:   // Embers rising from a burning drum.
+        Card = &Move({-5050, 1420, 140}, {-5010, 1470, 126}, {-4900, 1530, 110}, {-4900, 1530, 118}, 30, 27, 3.6f);
+        Card->FStop = 1.8f;
+        break;
+    case 2:   // A low sweep across the dead in the leaves.
+        Card = &Move({-2500, -1200, 40}, {-1500, -1000, 52}, {-500, 0, 0}, {-300, 100, 0}, 55, 50, 3.6f);
+        Card->FStop = 2.8f;
+        break;
+    case 3:   // The checkpoint after the rush.
+        Card = &Move({1250, -1800, 120}, {1250, 1500, 140}, {1800, -1500, 60}, {1800, 1800, 60}, 45, 45, 4.f);
+        Card->FStop = 4.f;
+        break;
+    case 4:   // High over the court as the light breaks through.
+        Card = &Move({-9000, -2600, 2200}, {-6000, -2200, 2600}, {2000, 0, 600}, {2000, 0, 800}, 55, 52, 4.f);
+        Card->FStop = 8.f; Card->Shake = .12f;
+        break;
+    case 5:   // The storm passes; rain on the wet ground.
+        Card = &Move({-4200, -200, 30}, {-4000, -150, 46}, {-1500, 0, 60}, {-1500, 0, 90}, 40, 38, 3.6f);
+        Card->Event = EvClearSky; Card->FStop = 2.4f;
+        break;
+    default:  // The last wave falls: the way into the Dome is open.
+    {
+        Card = &Move({-1500, 0, 170}, {1300, 0, 300}, Entrance + FVector(0, 0, 200), Entrance + FVector(0, 0, 250), 55, 50, 4.2f);
+        Card->FStop = 4.f;
+        Card->Title = TEXT("SEAL THE DOME");
+        Card->Subtitle = TEXT("Reach the entrance beneath the Dome and hold E");
+        // Precede it with the quiet beat on the lawn and the stats.
+        FCineShot Quiet;
+        Quiet.From = {-7600, 1700, 160}; Quiet.To = {-7000, 1600, 170};
+        Quiet.LookFrom = Quiet.LookTo = Portico;
+        Quiet.FovFrom = 50; Quiet.FovTo = 48; Quiet.Duration = 3.2f; Quiet.FStop = 5.6f;
+        Quiet.Title = TEXT("THE COURT IS QUIET"); Quiet.Subtitle = Stats;
+        Shots.Insert(Quiet, Shots.Num() - 1);
+        return;
+    }
+    }
+    Card->Title = Title;
+    Card->Subtitle = Stats;
+}
+
+// ------------------------------------------------------------------ playback
+void ACampusGameMode::PlayCinematic(ECine Type)
+{
+    if (FParse::Param(FCommandLine::Get(), TEXT("NoCinematics"))) return;
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    auto* PC = Player ? Cast<APlayerController>(Player->GetController()) : nullptr;
+    if (!Player || !PC) return;
+    if (InCinematic()) EndCinematic(false);
+    CineShots.Reset();
+    CineCast.Reset();
+    const FVector P = Player->GetActorLocation();
+    switch (Type)
+    {
+    case ECine::WaveStart: BuildWaveStart(CineShots, P); break;
+    case ECine::WaveClear: BuildWaveClear(CineShots, P, Player->Kills - WaveKillBase, WaveClock); break;
+    case ECine::Victory:
+    {
+        FCineShot& A = CineShots.AddDefaulted_GetRef();
+        A.From = {2300, -600, 220}; A.To = {1500, -900, 600};
+        A.LookFrom = A.LookTo = Entrance + FVector(0, 0, 250);
+        A.FovFrom = 50; A.FovTo = 46; A.Duration = 3.4f; A.FStop = 4.f;
+        A.Title = TEXT("KILLIAN COURT SECURED");
+        A.Subtitle = FString::Printf(TEXT("%d infected down"), Player->Kills);
+        FCineShot& B = CineShots.AddDefaulted_GetRef();
+        B.From = {-3000, 0, 1500}; B.To = {-22000, -4000, 4500};
+        B.LookFrom = B.LookTo = Dome;
+        B.FovFrom = 55; B.FovTo = 50; B.Duration = 6.f; B.FStop = 11.f; B.Shake = .1f;
+        B.Title = TEXT("YOU SURVIVED DAY 41"); B.Subtitle = TEXT("The Dome is sealed");
+        break;
+    }
+    default:
+        return;
+    }
+    if (!CineShots.Num()) return;
+    if (!IsValid(CineCamera))
+    {
+        CineCamera = GetWorld()->SpawnActor<ACameraActor>();
+        if (!CineCamera) return;
+        CineCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+    }
+    Cine = Type;
+    bCineFrozen = false;
+    BannerTime = 0;
+    Player->bTrigger = Player->bAiming = false;
+    PC->SetIgnoreMoveInput(true);
+    PC->SetIgnoreLookInput(true);
+    BeginShot(0);
+    TickCinematic(0.f);   // place the camera before the blend starts
+    PC->SetViewTargetWithBlend(CineCamera, Type == ECine::WaveClear ? .2f : .7f, VTBlend_EaseInOut, 2.f);
+    UE_LOG(LogTemp, Display, TEXT("Cinematic %d for wave %d: %d shots"), int32(Type), Wave, CineShots.Num());
+}
+
+void ACampusGameMode::BeginShot(int32 Index)
+{
+    CineShot = Index;
+    CineTime = 0;
+    FCineShot& S = CineShots[Index];
+    auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+    StageEvent(S.Event, Player ? Player->GetActorLocation() : FVector::ZeroVector);
+    if (S.TrackCast >= 0 && CineCast.IsValidIndex(S.TrackCast)) S.Track = CineCast[S.TrackCast];
+    CineTitle = S.Title;
+    CineSubtitle = S.Subtitle;
+    // Sound: a low hit under every title card; slow-motion shots drag all audio down with time.
+    if (!S.Title.IsEmpty())
+        if (USoundWave** Hit = Effects.Find(TEXT("Impact")); Hit && *Hit)
+            UGameplayStatics::PlaySound2D(this, *Hit, .95f, .42f);
+    UGameplayStatics::SetGlobalPitchModulation(GetWorld(), S.Dilation < 1.f ? .55f : 1.f, .15f);
+}
+
+void ACampusGameMode::StageEvent(uint8 Event, const FVector& P)
+{
+    auto Enlist = [&](const FVector& At, EZombieKind Kind, EStrain Strain) -> ACampusZombie*
+    {
+        const int32 Before = Zombies.Num();
+        SpawnZombie(At, Kind, Strain);
+        if (Zombies.Num() == Before || !IsValid(Zombies.Last())) return nullptr;
+        ACampusZombie* Z = Zombies.Last();
+        Z->SetActorRotation(FRotator(0, (P - At).Rotation().Yaw, 0));
+        CineCast.Add(Z);
+        if (ToSpawn > 0) --ToSpawn;   // staged infected are part of this wave
+        return Z;
+    };
+    switch (Event)
+    {
+    case EvDrifter: Enlist({-600, -1400, 100}, EZombieKind::Walker, EStrain::Drifter); break;
+    case EvCrawler: Enlist({-2300, 450, 100}, EZombieKind::Crawler, EStrain::Drifter); break;
+    case EvRunners:
+        for (int32 I = 0; I < 3; ++I)
+            Enlist({-9500.f + I * 260.f, -500.f + I * 500.f, 100.f}, EZombieKind::Runner, I % 2 ? EStrain::Hunter : EStrain::Stalker);
+        break;
+    case EvScreamer:
+        if (ACampusZombie* Z = Enlist({2060, 120, 100}, EZombieKind::Walker, EStrain::Screamer))
+        {
+            Z->SetActorRotation(FRotator(0, 180, 0));
+            Z->Alert(true);
+        }
+        break;
+    case EvBrute: Enlist({-1200, 250, 100}, EZombieKind::Walker, EStrain::Brute); break;
+    case EvHorde:
+    {
+        const FVector2D Spots[] = {{-1800, -1400}, {-1200, 900}, {-400, -300}, {300, 1500}, {800, -1100}, {1200, 400}};
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Spots); ++I)
+            Enlist({Spots[I].X, Spots[I].Y, 100}, I == 2 ? EZombieKind::Crawler : I % 3 == 1 ? EZombieKind::Runner : EZombieKind::Walker,
+                  I == 4 ? EStrain::Brute : I == 1 ? EStrain::Hunter : EStrain::Drifter);
+        break;
+    }
+    case EvStorm: if (Weather) Weather->Storm = .95f; break;
+    case EvClearSky: if (Weather) Weather->Storm = .22f; break;
+    default: break;
+    }
+}
+
+void ACampusGameMode::TickCinematic(float RealDt)
+{
+    if (!InCinematic())
+    {
+        CineBars = FMath::Max(0.f, CineBars - RealDt * 2.5f);
+        return;
+    }
+    CineBars = FMath::Min(1.f, CineBars + RealDt * 2.5f);
+    if (!CineShots.IsValidIndex(CineShot) || !IsValid(CineCamera))
+    {
+        EndCinematic(true);
+        return;
+    }
+    FCineShot& S = CineShots[CineShot];
+    if (!bCineFrozen) CineTime += RealDt;
+    const float E = bCineFrozen ? .5f : Ease(CineTime / FMath::Max(S.Duration, .01f));
+    UGameplayStatics::SetGlobalTimeDilation(GetWorld(), S.Dilation);
+
+    FVector Aim = FMath::Lerp(S.LookFrom, S.LookTo, E);
+    if (S.Track.IsValid())
+    {
+        const ACampusZombie* Z = Cast<ACampusZombie>(S.Track.Get());
+        // A ragdoll is framed on its chest (the head may be gone); a living infected on its head.
+        Aim = (Z ? (Z->IsAlive() ? Z->HeadLocation() : Z->GetMesh()->GetBoneLocation(TEXT("Spine1")))
+                 : S.Track->GetActorLocation()) + S.TrackOffset;
+    }
+    FVector Pos;
+    if (S.bOrbit)
+    {
+        const float A = FMath::DegreesToRadians(FMath::Lerp(S.AngleFrom, S.AngleTo, E));
+        const FVector Center = S.Track.IsValid() ? Aim : S.LookFrom;
+        Pos = Center + FVector(FMath::Cos(A) * S.Radius, FMath::Sin(A) * S.Radius, S.Height);
+    }
+    else Pos = FMath::Lerp(S.From, S.To, E);
+
+    // Operator drift: slow, low-amplitude noise so locked-off shots still breathe.
+    FRotator Rot = (Aim - Pos).Rotation();
+    const float T = GetWorld()->GetRealTimeSeconds();
+    Rot.Pitch += FMath::PerlinNoise1D(T * .7f) * S.Shake;
+    Rot.Yaw += FMath::PerlinNoise1D(T * .6f + 17.f) * S.Shake;
+    Rot.Roll = FMath::PerlinNoise1D(T * .5f + 31.f) * S.Shake * .5f;
+    CineCamera->SetActorLocationAndRotation(Pos, Rot);
+
+    UCameraComponent* Cam = CineCamera->GetCameraComponent();
+    Cam->SetFieldOfView(FMath::Lerp(S.FovFrom, S.FovTo, E));
+    FPostProcessSettings& PP = Cam->PostProcessSettings;
+    PP.bOverride_DepthOfFieldFocalDistance = true;  PP.DepthOfFieldFocalDistance = FMath::Max(50.f, float(FVector::Dist(Pos, Aim)));
+    PP.bOverride_DepthOfFieldFstop = true;          PP.DepthOfFieldFstop = S.FStop;
+    PP.bOverride_DepthOfFieldSensorWidth = true;    PP.DepthOfFieldSensorWidth = 24.576f;
+    PP.bOverride_VignetteIntensity = true;          PP.VignetteIntensity = .55f;
+    PP.bOverride_FilmGrainIntensity = true;         PP.FilmGrainIntensity = .12f;
+    Cam->PostProcessBlendWeight = 1.f;
+
+    CineTitleAlpha = S.Title.IsEmpty() ? 0.f : bCineFrozen ? 1.f
+        : FMath::Clamp(FMath::Min(CineTime - .25f, S.Duration - CineTime) / .45f, 0.f, 1.f);
+
+    if (!bCineFrozen && CineTime >= S.Duration)
+    {
+        if (CineShot + 1 < CineShots.Num()) BeginShot(CineShot + 1);
+        else EndCinematic(true);
+    }
+}
+
+void ACampusGameMode::SkipCinematic()
+{
+    if (!InCinematic()) return;
+    // Staging that the skipped shots would have done still happens (weather, the wave's first infected).
+    auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+    for (int32 I = CineShot + 1; I < CineShots.Num(); ++I)
+        StageEvent(CineShots[I].Event, Player ? Player->GetActorLocation() : FVector::ZeroVector);
+    EndCinematic(true);
+}
+
+void ACampusGameMode::EndCinematic(bool bRestoreView)
+{
+    Cine = ECine::None;
+    CineShot = -1;
+    CineTitleAlpha = 0;
+    bCineFrozen = false;
+    CineCast.Reset();
+    UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.f);
+    UGameplayStatics::SetGlobalPitchModulation(GetWorld(), 1.f, .3f);
+    HitStopUntil = 0;
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    if (auto* PC = Player ? Cast<APlayerController>(Player->GetController()) : nullptr)
+    {
+        PC->ResetIgnoreMoveInput();
+        PC->ResetIgnoreLookInput();
+        if (bRestoreView) PC->SetViewTargetWithBlend(Player, .7f, VTBlend_EaseInOut, 2.f);
+    }
+}
+
+// ------------------------------------------------------------------ automated check
+// -VerifyCinematics: plays all 13 sequences (start and clear for waves 1-6, then victory), checks that
+// each takes the camera, locks input and protects the player, then that skipping or finishing restores
+// the player view, input and normal time. Wave 1's start runs to completion unskipped.
+void ACampusGameMode::VerifyCinematics(float RealDt)
+{
+    auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    auto* PC = Player ? Cast<APlayerController>(Player->GetController()) : nullptr;
+    if (!Player || !PC) return;
+    Player->bGodMode = true;
+    auto Fail = [&](const TCHAR* Why)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Cinematic check FAILED at step %d: %s"), CineCheck, Why);
+        bCheckPassed = false;
+    };
+    constexpr int32 Sequences = 13;
+    const int32 Index = CineCheck / 3, Step = CineCheck % 3;
+    if (Index >= Sequences)
+    {
+        if (CineCheck == Sequences * 3)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Cinematic checks %s"), bCheckPassed ? TEXT("PASSED") : TEXT("FAILED"));
+            ++CineCheck;
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    CineCheckTime += RealDt;
+    const ECine Type = Index < 6 ? ECine::WaveStart : Index < 12 ? ECine::WaveClear : ECine::Victory;
+    switch (Step)
+    {
+    case 0:   // start the sequence
+    {
+        Wave = Index < 6 ? Index + 1 : Index < 12 ? Index - 5 : FinalWave;
+        ToSpawn = 20;
+        if (Type == ECine::WaveClear)
+        {
+            // A kill in front of the player for the slow-motion opener.
+            SpawnZombie(Player->GetActorLocation() + Player->GetActorForwardVector() * 400 + FVector(0, 0, 40), EZombieKind::Walker);
+            if (Zombies.Num() && IsValid(Zombies.Last()))
+                Zombies.Last()->TakeHit(500, Player->GetActorLocation(), Zombies.Last()->HeadLocation(), true, true, false);
+        }
+        PlayCinematic(Type);
+        if (!InCinematic()) Fail(TEXT("sequence did not start"));
+        CineCheckTime = 0;
+        ++CineCheck;
+        break;
+    }
+    case 1:   // mid-sequence state
+        if (CineCheckTime < (Index == 0 ? 2.f : .6f)) break;
+        if (!InCinematic()) Fail(TEXT("sequence ended early"));
+        else
+        {
+            if (PC->GetViewTarget() != CineCamera) Fail(TEXT("camera not taken"));
+            if (!PC->IsMoveInputIgnored() || !PC->IsLookInputIgnored()) Fail(TEXT("input not locked"));
+            if (Player->CanAct()) Fail(TEXT("player can act during a cinematic"));
+            if (!CineCamera->GetActorLocation().ContainsNaN() && CineCamera->GetActorLocation().Size() > 5e6) Fail(TEXT("camera out of the world"));
+        }
+        if (Index != 0) SkipCinematic();   // wave 1's opener plays to the end
+        CineCheckTime = 0;
+        ++CineCheck;
+        break;
+    default:  // restored state
+        if (InCinematic() && CineCheckTime < 20.f) break;   // natural end for the unskipped run
+        if (CineCheckTime < .9f) break;                     // let the view blend back
+        if (InCinematic()) Fail(TEXT("sequence never ended"));
+        if (PC->GetViewTarget() != Player) Fail(TEXT("view not returned to the player"));
+        if (PC->IsMoveInputIgnored() || PC->IsLookInputIgnored()) Fail(TEXT("input still locked"));
+        if (!FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), 1.f)) Fail(TEXT("time dilation not restored"));
+        UE_LOG(LogTemp, Display, TEXT("Cinematic %d/%d ok"), Index + 1, Sequences);
+        CineCheckTime = 0;
+        ++CineCheck;
+        break;
+    }
+}

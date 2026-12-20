@@ -1,0 +1,16 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.suo
+*.VC.db
+*.opensdf
+.idea/
+# Raw third-party downloads: re-fetchable (see README rebuild order); keep only the credits.
+SourceAssets/Megascans/*
+!SourceAssets/Megascans/CREDITS.txt
+SourceAssets/PolyHaven/*
+!SourceAssets/PolyHaven/CREDITS.txt
+SourceAssets/Zombies/*.zip

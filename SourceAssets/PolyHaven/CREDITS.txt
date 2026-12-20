@@ -1,0 +1,20 @@
+﻿Poly Haven assets (CC0 1.0, no attribution required; credited anyway). Downloaded 2026-12-19.
+
+sandstone_blocks_08 | texture 4k | authors: Rob Tuytel | https://polyhaven.com/a/sandstone_blocks_08 | CC0
+beige_wall_002 | texture 2k | authors: Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/beige_wall_002 | CC0
+snow_02 | texture 4k | authors: Rob Tuytel | https://polyhaven.com/a/snow_02 | CC0
+asphalt_snow | texture 2k | authors: eye-candy.xyz | https://polyhaven.com/a/asphalt_snow | CC0
+bark_platanus | texture 2k | authors: Dimitrios Savva | https://polyhaven.com/a/bark_platanus | CC0
+granite_tile | texture 2k | authors: Charlotte Baglioni | https://polyhaven.com/a/granite_tile | CC0
+red_brick_03 | texture 2k | authors: Rob Tuytel | https://polyhaven.com/a/red_brick_03 | CC0
+concrete_wall_008 | texture 2k | authors: Dario Barresi, Charlotte Baglioni | https://polyhaven.com/a/concrete_wall_008 | CC0
+street_lamp_01 | model 2k glTF | authors: Josh Dean | https://polyhaven.com/a/street_lamp_01 | CC0
+modular_street_seating | model 2k glTF | authors: Stuart Attenborrow | https://polyhaven.com/a/modular_street_seating | CC0
+vintage_suitcase | model 2k glTF | authors: Maximilian Schuster | https://polyhaven.com/a/vintage_suitcase | CC0
+crowbar_01 | model 2k glTF | authors: Alexander Otterbeck | https://polyhaven.com/a/crowbar_01 | CC0
+baseball_bat | model 2k glTF | authors: Enrique Martín | https://polyhaven.com/a/baseball_bat | CC0
+machete | model 2k glTF | authors: Ulan Cabanilla | https://polyhaven.com/a/machete | CC0
+wooden_axe | model 2k glTF | authors: Ulan Cabanilla | https://polyhaven.com/a/wooden_axe | CC0
+service_pistol | model 2k glTF | authors: Mateusz Sadek | https://polyhaven.com/a/service_pistol | CC0
+ammo_box | model 2k glTF | authors: DanKit | https://polyhaven.com/a/ammo_box | CC0
+medical_box | model 2k glTF | authors: Ulan Cabanilla | https://polyhaven.com/a/medical_box | CC0
