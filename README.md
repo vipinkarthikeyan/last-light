@@ -221,3 +221,21 @@ Day 41:
 
 The steps do not receive decals or the litter layer.
 
+## Day 41 layout and lights
+
+Killian Court follows one story (`HeroScene.cpp`, Apocalypse). Survivors hold Building 10. The National
+Guard checkpoint in front of it failed in the first week, and the evacuation queue that led to it was
+overrun.
+- **Checkpoint:** a barrier line with a coned entry lane, two cones knocked flat, sandbagged posts and
+  squared-up supply pallets.
+- **Fires:** only on the forecourt, where the survivors keep watch.
+- **Queue:** belongings dropped along the court's axis, densest near the barriers. The suitcase lies
+  beside its owner, and wind has blown some bags against the wings.
+
+The grid is down:
+- the court's street lamps, the Back Bay crown lights and the city windows are dark;
+- Memorial Drive, the bridge and the sailing pavilion share one circuit, tagged `DriveLight` / `DriveGlow`;
+- that circuit lights only after story mode's "restart the power" objective (`SwitchGrid`).
+
+`-VerifyCourtPhysics` now prints `Court physics checks PASSED` and exits.
+

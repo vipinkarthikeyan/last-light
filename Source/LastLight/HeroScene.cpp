@@ -603,19 +603,8 @@ void Props(UWorld* W, TArray<UPointLightComponent*>& Flicker)
         for (double X = -11700; X <= 1100; X += 1800)
         {
             SpawnProp(W, Lamp, FTransform(FRotator::ZeroRotator, FVector(X, Side * 1480, -10)), false);
-            // The grid is failing: most lamps are dead, a few stutter.
-            const float Roll = Power.FRand();
-            if (Roll < .5f) continue;
-            auto* Light = W->SpawnActor<APointLight>(FVector(X, Side * 1480, 330), FRotator::ZeroRotator);
-            auto* L = Cast<UPointLightComponent>(Light->GetLightComponent());
-            L->SetMobility(EComponentMobility::Movable);
-            L->SetLightColor(FLinearColor(1.f, .72f, .42f));
-            L->SetIntensityUnits(ELightUnits::Candelas);
-            L->SetIntensity(450.f);
-            L->SetAttenuationRadius(1300.f);
-            L->SetSourceRadius(8.f);
-            L->SetCastShadows(false);
-            if (Roll > .8f) Flicker.Add(L);
+            // The grid is down: the court's lamps are dead (light comes from fires, flares and torches).
+            (void)Power.FRand();
         }
         for (double X = -9400; X <= -400; X += 3000)
         {
@@ -732,19 +721,32 @@ void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
     UStaticMesh* DeadTree = Mega(TEXT("dead_tree_qletl"));
     UStaticMesh* Trunk = Mega(TEXT("alder_tree_trunk_tkkobfdfa"));
 
-    // --- Military checkpoint that failed in front of Building 10.
+    // Day 41, one story: survivors still hold Building 10 (the HELP sheet, the lobby generator). The
+    // National Guard checkpoint in front of it failed in the first week; the evacuation queue that
+    // stretched back down the court toward it was overrun, and people dropped what they carried.
+
+    // --- The checkpoint: a barrier line across the forecourt with an entry lane, sandbagged guard
+    // posts either side of the steps, and the supply drop squared up behind the line.
     Row(W, Barrier, FVector(1560, -1950, -10), FVector(1560, -300, -10), R);
     Row(W, Barrier, FVector(1560, 380, -10), FVector(1560, 1950, -10), R);
     Row(W, Sandbag, FVector(1880, -1500, -10), FVector(1880, -420, -10), R, 0.f);
     Row(W, Sandbag, FVector(1880, 420, -10), FVector(1880, 1500, -10), R, 0.f);
-    for (const FVector& P : {FVector(1300, -900, -10), FVector(1280, 1150, -10), FVector(1700, 2000, -10)})
-        Place(W, Pallet, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), true);
-    for (int32 K = 0; K < 7; ++K)   // tire stack and strays
-        Place(W, Tire, FVector(1380 + (K < 4 ? 0 : R.FRandRange(-500.f, 300.f)), -1700 + (K < 4 ? 0 : R.FRandRange(-200.f, 600.f)),
-              -10 + (K < 4 ? K * 22.f : 0.f)), FRotator(K < 4 ? 0.f : 90.f, R.FRandRange(0.f, 360.f), K < 4 ? 90.f : 0.f), true);
+    Place(W, Pallet, FVector(1990, -1790, -10), FRotator(0, 0, 0), true);
+    Place(W, Pallet, FVector(2010, -1480, -10), FRotator(0, 4, 0), true);
+    Place(W, Pallet, FVector(1990, 1790, -10), FRotator(0, 90, 0), true);
+    // Cones marked the lane up to the gap in the barriers; the crowd knocked two flat.
+    for (int32 K = 0; K < 5; ++K)
+        for (int32 Side : {-1, 1})
+        {
+            const bool bDown = (K == 2 && Side > 0) || (K == 4 && Side < 0);
+            const FVector At(620 + K * 180, Side * 430 + R.FRandRange(-12.f, 12.f) + (Side > 0 ? 40 : 0), -10);
+            Place(W, Cone, At + (bDown ? FVector(R.FRandRange(-40.f, 40.f), Side * 60.f, 0) : FVector::ZeroVector),
+                  bDown ? FRotator(R.FRandRange(-5.f, 5.f), R.FRandRange(0.f, 360.f), 88.f) : FRotator(0, R.FRandRange(0.f, 360.f), 0), false);
+        }
 
-    // --- Burning drums: the only warm light left on the lawn.
-    const FVector Fires[] = {{1700, -560, -10}, {1700, 640, -10}, {-4900, 1530, -10}, {-9200, -1540, -10}, {-1800, -1250, -10}};
+    // --- Burn barrels the survivors still feed: fire only where someone is keeping watch, on the
+    // forecourt in front of the Dome.
+    const FVector Fires[] = {{1700, -560, -10}, {1700, 640, -10}, {1160, -1380, -10}, {1160, 1380, -10}};
     for (const FVector& P : Fires)
     {
         Place(W, Drum, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), true);
@@ -777,31 +779,27 @@ void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
             }
     }
 
-    // --- Collapse: rubble spilled from the wings and the portico.
-    const FVector Falls[] = {{-6300, 2020, -10}, {-2100, -2030, -10}, {-9700, -2000, -10}, {600, 2050, -10}, {2080, -1700, -10}};
-    for (const FVector& P : Falls)
-    {
-        Place(W, Rubble, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), true, R.FRandRange(.9f, 1.4f));
-        for (int32 K = 0; K < 3; ++K)
-            Place(W, K == 0 ? Cement : Bricks, P + FVector(R.FRandRange(-350.f, 350.f), R.FRandRange(-250.f, 250.f), 0),
-                  FRotator(0, R.FRandRange(0.f, 360.f), 0), false);
-    }
+    // Cold drums from the queue's first nights, kicked over where people waited.
+    Place(W, Drum, FVector(-1450, 230, -10), FRotator(0, 30, 90), true);
+    Place(W, Drum, FVector(-3900, -180, -10), FRotator(0, 140, 90), true);
 
-    // --- Abandoned evacuation: litter, cones, kegs and a couple of dead trees.
-    for (int32 K = 0; K < 26; ++K)
+    // --- The evacuation queue: belongings dropped along the court's axis toward the checkpoint lane,
+    // densest by the barriers and thinning back down the lawn; a few bags blown against the wings.
+    for (int32 K = 0; K < 30; ++K)
     {
-        const int32 Side = R.RandBool() ? 1 : -1;
-        const FVector P(R.FRandRange(-11800.f, 1300.f), Side * (1680.f + R.FRandRange(-260.f, 260.f)), -10);
-        UStaticMesh* M = K % 3 == 0 ? Box : Bag;
-        Place(W, M, P, FRotator(0, R.FRandRange(0.f, 360.f), 0), false, R.FRandRange(.85f, 1.15f));
+        const float T = FMath::Pow(R.FRand(), 1.8f);
+        const FVector P(1250 - T * 5600, R.FRandRange(-200.f, 200.f) + 70 * FMath::Sin(T * 7.f), -10);
+        const int32 Pile = R.RandRange(1, 3);
+        for (int32 J = 0; J < Pile; ++J)
+            Place(W, (K + J) % 3 == 0 ? Box : Bag, P + FVector(R.FRandRange(-45.f, 45.f), R.FRandRange(-45.f, 45.f), 0),
+                  FRotator(0, R.FRandRange(0.f, 360.f), 0), false, R.FRandRange(.85f, 1.1f));
     }
-    for (int32 K = 0; K < 9; ++K)
-        Place(W, Cone, FVector(R.FRandRange(-6000.f, 1400.f), R.FRandRange(-1900.f, 1900.f), -10),
-              K % 2 ? FRotator(0, R.FRandRange(0.f, 360.f), 0) : FRotator(R.FRandRange(-5.f, 5.f), R.FRandRange(0.f, 360.f), 88.f), false);
-    Place(W, Keg, FVector(-4400, -1450, -10), FRotator(0, 0, 90), true);
-    Place(W, DeadTree, FVector(-7400, 600, -10), FRotator(0, 40, 0), true);
-    Place(W, DeadTree, FVector(-11000, -900, -10), FRotator(0, 200, 0), true, 1.2f);
-    Place(W, Trunk, FVector(-3200, 1100, -10), FRotator(0, 70, 90), true);   // a fallen trunk across the lawn
+    for (int32 K = 0; K < 7; ++K)
+    {
+        const int32 Side = K % 2 ? 1 : -1;
+        Place(W, Bag, FVector(R.FRandRange(-9000.f, 600.f), Side * (2010.f + R.FRandRange(0.f, 40.f)), -10),
+              FRotator(0, R.FRandRange(0.f, 360.f), 0), false, R.FRandRange(.8f, 1.f));
+    }
 
     // --- Overgrowth and leaf fall: instanced, culled with distance.
     TArray<FTransform> Grass, Weeds, Leaves;
@@ -898,7 +896,9 @@ UPointLightComponent* Lantern(UWorld* W, const FVector& At, float Intensity, flo
     L->SetMobility(EComponentMobility::Movable);
     L->SetLightColor(FLinearColor(1.f, .74f, .45f));
     L->SetIntensityUnits(ELightUnits::Candelas);
-    L->SetIntensity(Intensity);
+    L->SetIntensity(0.f);   // dark until the Memorial Drive circuit is restarted (story)
+    L->ComponentTags.Add(TEXT("DriveLight"));
+    L->ComponentTags.Add(*FString::Printf(TEXT("On=%.0f"), Intensity));
     L->SetAttenuationRadius(Radius);
     L->SetSourceRadius(10.f);
     L->SetCastShadows(false);
@@ -917,8 +917,10 @@ UInstancedStaticMeshComponent* Globes(AActor* Owner, float Intensity)
     if (auto* Glow = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")), Owner))
     {
         Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, .7f, .4f));
-        Glow->SetScalarParameterValue(TEXT("Intensity"), Intensity);
+        Glow->SetScalarParameterValue(TEXT("Intensity"), 0.f);
         G->SetMaterial(0, Glow);
+        G->ComponentTags.Add(TEXT("DriveGlow"));
+        G->ComponentTags.Add(*FString::Printf(TEXT("On=%.0f"), Intensity));
     }
     return G;
 }

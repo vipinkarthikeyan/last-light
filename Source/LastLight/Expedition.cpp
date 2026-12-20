@@ -112,6 +112,25 @@ void ACampusGameMode::SwitchGrid(bool Powered)
                 L->SetLightColor(Powered ? FLinearColor(.53f,.81f,1) : FLinearColor(1,.16f,.035f));
                 L->SetIntensity(Powered ? 265 : 42);
             }
+        // Memorial Drive, the bridge and the sailing pavilion share one circuit: dark on Day 41 until the
+        // story restarts it (waves and free roam keep the city dark).
+        const bool bDrive = Powered && Run==ERun::Story;
+        auto OnValue = [](const UActorComponent* C)
+        {
+            for (const FName& Tag : C->ComponentTags)
+            {
+                const FString T = Tag.ToString();
+                if (T.StartsWith(TEXT("On="))) return FCString::Atof(*T.RightChop(3));
+            }
+            return 0.f;
+        };
+        for (auto* L : Lights)
+            if (L->ComponentHasTag("DriveLight")) L->SetIntensity(bDrive ? OnValue(L) : 0.f);
+        TInlineComponentArray<UMeshComponent*> Meshes(*It);
+        for (auto* M : Meshes)
+            if (M->ComponentHasTag("DriveGlow"))
+                if (auto* D = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0)))
+                    D->SetScalarParameterValue(TEXT("Intensity"), bDrive ? OnValue(M) : 0.f);
     }
 }
 void ACampusGameMode::ChangeMode(ERun Next)

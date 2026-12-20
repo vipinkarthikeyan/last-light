@@ -133,7 +133,9 @@ void Waterfront(UWorld* W)
         Fixture->SetupAttachment(Pier->GetRootComponent());
         Fixture->SetRelativeLocation({-520.+292*I,393,151});
         Fixture->SetLightColor({1,.66f,.39f});
-        Fixture->SetIntensity(1850);
+        Fixture->SetIntensity(0);
+        Fixture->ComponentTags.Add(TEXT("DriveLight"));
+        Fixture->ComponentTags.Add(TEXT("On=1850"));
         Fixture->SetAttenuationRadius(380);
         Fixture->SetCastShadows(false);
         Fixture->RegisterComponent();
@@ -177,8 +179,12 @@ void Waterfront(UWorld* W)
     Emit(Pier,Roof,Paint(Pier,{.03f,.065f,.078f},.35f,.41f),true);
     auto* Light=UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")),Pier);
     Light->SetVectorParameterValue(TEXT("Color"),FLinearColor(1,.55f,.24f));
-    Light->SetScalarParameterValue(TEXT("Intensity"),6);
-    Emit(Pier,Caps,Light,false);
+    Light->SetScalarParameterValue(TEXT("Intensity"),0);
+    if (auto* CapMesh=Emit(Pier,Caps,Light,false))
+    {
+        CapMesh->ComponentTags.Add(TEXT("DriveGlow"));
+        CapMesh->ComponentTags.Add(TEXT("On=6"));
+    }
 
     // Vary roof lines with penthouses, services, mullions and a lit antenna.
     AActor* Skyline=NewActor(W);
@@ -204,6 +210,6 @@ void Waterfront(UWorld* W)
     Lights.Box({-138000,78000,27100},{50,50,60});
     Emit(Skyline,Crown,Blackout(UMaterialInstanceDynamic::Create(Mat(TEXT("M_Facade")),Skyline)),false);
     Emit(Skyline,Ribs,Metal,false);
-    Emit(Skyline,Lights,Light,false);
+    Emit(Skyline,Lights,Paint(Skyline,{.06f,.06f,.06f},.3f,.5f),false);   // crown and beacon lamps: dead
 }
 }

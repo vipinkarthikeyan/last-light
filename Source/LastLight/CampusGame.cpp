@@ -1901,7 +1901,7 @@ void ACampusGameMode::BuildCampus()
     // The waterfront and bridge now provide continuous walkable routes.
     // The student's abandoned suitcase: a Chaos rigid body (11 kg).
     if (auto* Body = Hero::SpawnProp(W, Hero::Prop(TEXT("vintage_suitcase")),
-        FTransform(FRotator(0, 18, 0), FVector(-4150, 140, 60)), true))
+        FTransform(FRotator(0, 18, 0), FVector(-2700, 300, 60)), true))   // dropped in the queue beside its owner
     {
         Body->SetMassOverrideInKg(NAME_None, 11.f);
         Body->SetLinearDamping(.15f);
@@ -2061,7 +2061,7 @@ void ACampusGameMode::ResetRound()
     HitStopUntil = 0;
     if (IsValid(Luggage) && Luggage->IsSimulatingPhysics())
     {
-        Luggage->SetWorldLocationAndRotation(FVector(-4150, 140, 80), FRotator(0, 18, 8), false, nullptr, ETeleportType::TeleportPhysics);
+        Luggage->SetWorldLocationAndRotation(FVector(-2700, 300, 80), FRotator(0, 18, 8), false, nullptr, ETeleportType::TeleportPhysics);
         Luggage->SetPhysicsLinearVelocity(FVector::ZeroVector);
         Luggage->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
         Luggage->WakeAllRigidBodies();
@@ -2580,6 +2580,9 @@ void ACampusGameMode::Tick(float Dt)
             ResetRound();
             UE_LOG(LogTemp, Display, TEXT("Luggage reset Z=%.2f speed=%.2f"), Luggage->GetComponentLocation().Z,
                 Luggage->GetPhysicsLinearVelocity().Size());
+            const bool bOK = RestPosition.Z > 0 && RestPosition.Z < 60 && FVector::Dist(RestPosition, Luggage->GetComponentLocation()) < 200;
+            UE_LOG(LogTemp, Display, TEXT("Court physics checks %s"), bOK ? TEXT("PASSED") : TEXT("FAILED"));
+            FPlatformMisc::RequestExit(false);
         }
     }
     if (Snow)
