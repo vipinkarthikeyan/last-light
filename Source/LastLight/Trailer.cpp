@@ -237,15 +237,15 @@ void ACampusGameMode::TickTrailer(float RealDt)
         {
             const double Ang = PI / 8 + K * PI / 4;
             const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0);
-            Flood(FVector(6500, 0, 2750) + Dir * 5200, FVector(6500, 0, 3300) + Dir * 1500, 900000.f, 9000.f, 11.f);
+            Flood(FVector(6500, 0, 2750) + Dir * 5200, FVector(6500, 0, FilmCone ? 3800 : 3300) + Dir * 1500, 900000.f, 9000.f, 11.f);
         }
         // The film adds a soft ring of uplights round the drum to fill between the floods' pools.
-        if (FilmCone)
+        if (FilmCone && FParse::Param(FCommandLine::Get(), TEXT("DomeFill")))
             for (int32 K = 0; K < 16; ++K)
             {
                 const double Ang = K * PI / 8;
                 const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0);
-                Flood(FVector(6500, 0, 3200) + Dir * 3000, FVector(6500, 0, 4100) + Dir * 1450, 9000.f, 3800.f, 32.f);
+                Flood(FVector(6500, 0, 3300) + Dir * 3000, FVector(6500, 0, 4800) + Dir * 1450, 9000.f, 3800.f, 22.f);
             }
         for (int32 K = 0; K < 4; ++K)
         {
@@ -996,7 +996,7 @@ void ACampusGameMode::TickTrailer(float RealDt)
                  LightDome(); DomePower(1.f); },
             [&](float T, float A)
             {
-                DomePower(1.f, 1.6f);
+                DomePower(1.f, 3.f);
                 Cam({-2600, -6800, 6800}, {-700, -5100, 5700}, {6500, 0, 3500}, {6500, 0, 3400}, A, 44, 8.f);
                 Hand(T, .06f);
                 Blackout();

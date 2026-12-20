@@ -480,6 +480,62 @@ def title_frames(n, rng):
     return out
 
 
+class GpuGrade:
+    """grade(), batched on a CUDA GPU with PyTorch (same look; about fifty times faster at 4K)."""
+
+    def __init__(self, vignette):
+        import torch
+        import torch.nn.functional as F
+        self.t, self.F = torch, F
+        self.dev = torch.device("cuda")
+        self.vig = torch.from_numpy(np.ascontiguousarray(vignette)).to(self.dev)
+        self.wl = torch.tensor([.114, .587, .299], device=self.dev)
+        self.k_streak = self.kernel(W / 8 * .07)
+        self.k_streak_v = self.kernel(.6)
+        self.k_halo = self.kernel(W / 320)
+        self.c_streak = torch.tensor([1.0, .55, .25], device=self.dev) * 1.6
+        self.c_halo = torch.tensor([.05, .18, .42], device=self.dev)
+        self.c_shadow = torch.tensor([.016, .008, -.006], device=self.dev)
+        self.c_high = torch.tensor([-.02, .004, .02], device=self.dev)
+
+    def kernel(self, sigma):
+        n = int(sigma * 8) | 1
+        x = self.t.arange(n, device=self.dev, dtype=self.t.float32) - n // 2
+        g = self.t.exp(-.5 * (x / sigma) ** 2)
+        return g / g.sum()
+
+    def blur(self, x, k, horizontal):
+        n = k.numel()
+        if horizontal:
+            return self.F.conv2d(self.F.pad(x, (n // 2, n // 2, 0, 0), mode="reflect"), k.view(1, 1, 1, n))
+        return self.F.conv2d(self.F.pad(x, (0, 0, n // 2, n // 2), mode="reflect"), k.view(1, 1, n, 1))
+
+    def __call__(self, imgs, evs, seeds, mults, flashes):
+        t, F, dev = self.t, self.F, self.dev
+        with t.no_grad():
+            x = t.from_numpy(np.stack(imgs)).to(dev).float() / 255                    # N, H, W, 3 (BGR)
+            x = x * t.tensor([2.0 ** e for e in evs], device=dev).view(-1, 1, 1, 1)
+            lum = (x * self.wl).sum(-1)
+            # Anamorphic streak from the brightest points, and halation round the hot edges.
+            small = F.interpolate((lum - .82).clamp_min(0).unsqueeze(1), size=(PH // 8, W // 8), mode="area")
+            small = self.blur(self.blur(small, self.k_streak, True), self.k_streak_v, False)
+            x = x + F.interpolate(small, size=(PH, W), mode="bilinear", align_corners=False)[:, 0, :, :, None] * self.c_streak
+            halo = self.blur(self.blur((lum - .6).clamp_min(0).unsqueeze(1), self.k_halo, True), self.k_halo, False)
+            x = x + halo[:, 0, :, :, None] * self.c_halo
+            lum = (x * self.wl).sum(-1, keepdim=True)
+            x = lum + (x - lum) * (.74 + .2 * (lum * 1.6 - .6).clamp(0, 1))
+            x = x + (1 - lum * 3).clamp(0, 1) * self.c_shadow + (lum * 1.5 - .7).clamp(0, 1) * self.c_high
+            x = x.clamp_min(0)
+            x = x / (1 + .35 * x)
+            x = (x * 1.33) ** 1.08
+            x = (.007 + x * .99) * self.vig
+            gen = t.Generator(device=dev)
+            x = x + t.stack([t.randn(PH, W, 1, generator=gen.manual_seed(int(sd)), device=dev) for sd in seeds]) * .011
+            y = (x.clamp(0, 1) * 255 + t.tensor(flashes, device=dev).view(-1, 1, 1, 1)).clamp(0, 255)
+            y = y * t.tensor(mults, device=dev).view(-1, 1, 1, 1)
+            return y.to(t.uint8).cpu().numpy()
+
+
 def picture(cues):
     import concurrent.futures as cf
     cv2.setNumThreads(4)
@@ -488,7 +544,8 @@ def picture(cues):
     rng0 = np.random.default_rng(26)
     seeds = rng0.integers(0, 2 ** 31, len(frames))
     titles = {}
-    def render(k):
+    def load(k):
+        """Read and frame one output frame. Shots come back ungraded with their grade settings."""
         kind, src, si, j, n = frames[k]
         name, a, dur, o = CUT[si]
         if kind == "shot":
@@ -502,34 +559,78 @@ def picture(cues):
             ch = min(ch, h)
             x0, y0 = (w - cw) // 2, (h - ch) // 2
             img = cv2.resize(img[y0:y0 + ch, x0:x0 + cw], (W, PH), interpolation=cv2.INTER_AREA if cw > W else cv2.INTER_CUBIC)
-            g = grade(img, o.get("ev", 0), np.random.default_rng(seeds[k]), vignette)
             fi, fo = o.get("fade_in", 0), o.get("fade_out", 0)
             tt = j / FPS
             m = 1.
             if fi: m *= min(1, tt / fi)
             if fo: m *= min(1, (dur - tt) / fo)
-            if o.get("flash") and j < o["flash"]:
-                g = np.clip(g.astype(np.float32) + 170 * (1 - j / o["flash"]), 0, 255)
-            return (g.astype(np.float32) * m).astype(np.uint8)
+            flash = 170 * (1 - j / o["flash"]) if o.get("flash") and j < o["flash"] else 0.
+            return ("shot", img, o.get("ev", 0), seeds[k], m, flash)
         if kind == "title":
-            return titles[si][j]
-        return np.zeros((PH, W, 3), np.uint8)
+            return ("done", titles[si][j])
+        return ("done", np.zeros((PH, W, 3), np.uint8))
+
+    def render(k):
+        """The CPU path: load and grade one frame."""
+        r = load(k)
+        if r[0] == "done":
+            return r[1]
+        _, img, ev, seed, m, flash = r
+        g = grade(img, ev, np.random.default_rng(seed), vignette).astype(np.float32)
+        return (np.clip(g + flash, 0, 255) * m).astype(np.uint8)
+
     for si, (name, a, dur, o) in enumerate(CUT):
         if name == "title":
             titles[si] = title_frames(int(round(dur * FPS)), np.random.default_rng(226))
     bar = (H - PH) // 2
+    # Grade on the GPU and encode with NVENC when CUDA is available; otherwise grade and encode on the CPU.
+    gpu = None
+    if "--cpu" not in sys.argv:
+        try:
+            import torch
+            if torch.cuda.is_available():
+                gpu = GpuGrade(vignette)
+        except ImportError:
+            pass
+    def nvenc_ok():
+        """NVENC needs a recent enough driver for this ffmpeg build; try a one-frame encode."""
+        r = subprocess.run([FFMPEG, "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=256x144", "-frames:v", "1",
+                            "-c:v", "h264_nvenc", "-f", "null", "-"], capture_output=True)
+        return r.returncode == 0
+    nvenc = bool(gpu) and nvenc_ok()
+    if nvenc:
+        video = ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "17" if not TEST else "21",
+                 "-b:v", "0", "-spatial-aq", "1", "-temporal-aq", "1", "-profile:v", "high", "-bf", "3"]
+    else:
+        video = ["-c:v", "libx264", "-preset", "medium" if not TEST else "veryfast", "-crf", "17" if not TEST else "21"]
+    # Cap the rate at YouTube's 4K30 upload recommendation: film grain at 4K otherwise runs past 130 Mbps.
+    video += ["-maxrate", "45M", "-bufsize", "90M"]
+    print("grading on", "GPU (CUDA)" if gpu else "CPU", "| encoding with", "NVENC" if nvenc else "libx264", flush=True)
     proc = subprocess.Popen([FFMPEG, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
                              "-r", str(FPS), "-i", "-", "-i", str(MIXWAV), "-i", str(SRT),
-                             "-map", "0:v", "-map", "1:a", "-map", "2:s",
-                             "-c:v", "libx264", "-preset", "medium" if not TEST else "veryfast", "-crf", "16" if not TEST else "21",
+                             "-map", "0:v", "-map", "1:a", "-map", "2:s"] + video + [
                              "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                              "-c:a", "aac", "-b:a", "320k", "-c:s", "mov_text", "-metadata:s:s:0", "language=eng",
                              "-metadata", "title=Last Light", "-movflags", "+faststart", str(OUT)], stdin=subprocess.PIPE)
     canvas = np.zeros((H, W, 3), np.uint8)
     try:
-        with cf.ThreadPoolExecutor(max_workers=6) as pool:
-            for k0 in range(0, len(frames), 24):
-                for g in pool.map(render, range(k0, min(len(frames), k0 + 24))):
+        with cf.ThreadPoolExecutor(max_workers=8) as pool:
+            step = 8 if gpu else 24
+            ahead = None
+            for k0 in range(0, len(frames), step):
+                ks = range(k0, min(len(frames), k0 + step))
+                if gpu:
+                    # Decode the next batch on the CPU while this one grades on the GPU.
+                    batch = ahead.result() if ahead else list(pool.map(load, ks))
+                    nxt = range(k0 + step, min(len(frames), k0 + 2 * step))
+                    ahead = pool.submit(lambda r=nxt: list(pool.map(load, r))) if len(nxt) else None
+                    shots = [r for r in batch if r[0] == "shot"]
+                    graded = iter(gpu([r[1] for r in shots], [r[2] for r in shots], [r[3] for r in shots],
+                                      [r[4] for r in shots], [r[5] for r in shots]) if shots else [])
+                    out = [next(graded) if r[0] == "shot" else r[1] for r in batch]
+                else:
+                    out = pool.map(render, ks)
+                for g in out:
                     canvas[bar:bar + PH] = g
                     proc.stdin.write(canvas.tobytes())
                 if k0 % 240 == 0:
