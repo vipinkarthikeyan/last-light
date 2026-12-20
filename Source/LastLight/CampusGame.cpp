@@ -22,6 +22,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "ContentStreaming.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -1483,27 +1484,115 @@ void ACampusGameMode::BuildCampus()
     }
     Shell->CreateMeshSection_LinearColor(0, V, Faces, N, UV, {}, {}, true);
     Shell->SetMaterial(0, Hero::Mat(TEXT("MI_Ashlar")));
-    // Great Dome: revolved stepped profile from the winter reference.
-    V.Reset(); N.Reset(); UV.Reset(); Faces.Reset();
-    const FVector2D Profile[] = {{1770,3520},{1800,3560},{1800,3600},{1740,3625},{1740,3800},
-        {1760,3810},{1760,3840},{1650,3870},{1640,3900},{1500,3930},{1480,3960},
-        {1350,4080},{1170,4190},{950,4300},{720,4380},{460,4440},{300,4460},{300,4480},{1,4480}};
-    constexpr int32 Sides = 96;
-    for (int32 Ring = 0; Ring < UE_ARRAY_COUNT(Profile); ++Ring)
+    // The Great Dome, proportioned from photographs of Building 10 (drum radius R = 17.8 m; the
+    // dome rises 0.8 R above the drum's base). From the bottom: a plain ashlar drum with the MCMXVI
+    // tablet, a frieze of upright panels, a projecting cornice, a set-back upper drum, a lead and
+    // copper lip, five stepped rings, the shallow stone saucer and the green-rimmed oculus.
     {
-        const FVector2D Slope = (Profile[FMath::Min(Ring+1, int32(UE_ARRAY_COUNT(Profile))-1)] - Profile[FMath::Max(Ring-1, 0)]).GetSafeNormal();
-        for (int32 J = 0; J <= Sides; ++J)
+        const FVector DomeO(6500, 0, 3520);
+        Hero::FMeshData Ashlar, Lead, Copper;
+        const FVector2D Drum[] = {{1795,0},{1795,30},{1780,30},{1780,410},{1790,415},{1790,425},{1782,425},
+            {1782,585},{1795,590},{1800,605},{1830,625},{1848,650},{1852,690},{1840,700},{1600,700},{1570,705},
+            {1565,710},{1565,915}};
+        Ashlar.Lathe(DomeO, Drum, 160);
+        TArray<FVector2D> Steps = {{1565,915},{1600,915},{1612,935},{1612,952},{1545,962}};
+        for (int32 K = 0; K < 5; ++K)
         {
-            const double Theta = 2 * PI * J / Sides;
-            const FVector Radial(FMath::Cos(Theta), FMath::Sin(Theta), 0);
-            V.Add(FVector(6500, 0, Profile[Ring].Y) + Radial * Profile[Ring].X);
-            N.Add(Radial * Slope.Y + FVector::UpVector * (-Slope.X));
-            UV.Add(FVector2D(4. * J / Sides, -Profile[Ring].Y / 1200));
-            if (Ring && J) { const int32 K = V.Num() - 1; Faces.Append({K-Sides-2, K-1, K, K-Sides-2, K, K-Sides-1}); }
+            const double R = 1545 - 50 * K, Z = 962 + 40 * K;
+            Steps.Add({R, Z + 40});
+            Steps.Add({R - (K == 4 ? 45 : 50), Z + 40});
+        }
+        Lead.Lathe(DomeO, Steps, 160);
+        // Spherical saucer through the top step (r 1300, z 1162) toward an apex near z 1450.
+        TArray<FVector2D> Saucer;
+        const double Zc = -1628, Rs = 3078;
+        for (double R : {1300., 1200., 1100., 1000., 900., 800., 700., 600., 500., 395.})
+            Saucer.Add({R, Zc + FMath::Sqrt(Rs * Rs - R * R)});
+        Ashlar.Lathe(DomeO, Saucer, 160);
+        const FVector2D Oculus[] = {{395,1424.6},{402,1430},{402,1462},{380,1468},{330,1468},{325,1455},{1,1458}};
+        Copper.Lathe(DomeO, Oculus, 96);
+        // Frieze: upright panels between fillets, 64 around the drum.
+        auto OBox = [](Hero::FMeshData& M, const FVector& C, const FVector& X, const FVector& Y, const FVector& Z, const FVector& H)
+        {
+            const FVector Ax[3] = {X * H.X, Y * H.Y, Z * H.Z};
+            const FVector Nx[3] = {X, Y, Z};
+            for (int32 A = 0; A < 3; ++A)
+                for (int32 Sgn : {-1, 1})
+                {
+                    const FVector& U = Ax[(A + 1) % 3]; const FVector& V = Ax[(A + 2) % 3];
+                    const FVector F = C + Ax[A] * Sgn, N = Nx[A] * Sgn;
+                    const int32 I0 = M.Vert(F - U - V, N), I1 = M.Vert(F + U - V, N), I2 = M.Vert(F + U + V, N), I3 = M.Vert(F - U + V, N);
+                    if (Sgn > 0) M.Quad(I0, I1, I2, I3); else M.Quad(I0, I3, I2, I1);
+                }
+        };
+        for (int32 K = 0; K < 64; ++K)
+        {
+            const double A = 2 * PI * (K + .5) / 64;
+            const FVector Out(FMath::Cos(A), FMath::Sin(A), 0), Along(-Out.Y, Out.X, 0);
+            OBox(Ashlar, DomeO + Out * 1786 + FVector(0, 0, 505), Out, Along, FVector::UpVector, FVector(6, 9, 80));
+        }
+        // MCMXVI tablet facing the court, a raised border around a plain field.
+        const double Face = DomeO.X - 1780, Mid = DomeO.Z + 238;
+        Ashlar.Box(FVector(Face - 4, 0, Mid), FVector(5, 270, 92));
+        for (int32 Sgn : {-1, 1})
+        {
+            Ashlar.Box(FVector(Face - 12, Sgn * 280.0, Mid), FVector(6, 12, 104));
+            Ashlar.Box(FVector(Face - 12, 0, Mid + Sgn * 98.0), FVector(6, 292, 10));
+        }
+        Hero::Emit(Architecture, Ashlar, Hero::Mat(TEXT("MI_DressedStone")), true);
+        Hero::Emit(Architecture, Lead, Hero::Paint(Architecture, FLinearColor(.095f, .108f, .1f), .35f, .58f), true);
+        Hero::Emit(Architecture, Copper, Hero::Paint(Architecture, FLinearColor(.17f, .3f, .25f), .25f, .62f), true);
+        auto Carve = [&](const FVector& At, const FString& Text, float Size, float Spacing)
+        {
+            auto* Type = NewObject<UTextRenderComponent>(Architecture);
+            Type->SetupAttachment(Architecture->GetRootComponent());
+            Type->SetWorldLocationAndRotation(At, FRotator(0, 180, 0));
+            Type->SetHorizontalAlignment(EHTA_Center);
+            Type->SetVerticalAlignment(EVRTA_TextCenter);
+            Type->SetWorldSize(Size);
+            Type->SetHorizSpacingAdjust(Spacing);
+            // Carved letters read as shadowed recesses: dark, lit stone rather than a glowing sign.
+            if (auto* Lit = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultTextMaterialOpaque.DefaultTextMaterialOpaque")))
+                Type->SetTextMaterial(Lit);
+            Type->SetTextRenderColor(FColor(28, 25, 21));
+            Type->SetText(FText::FromString(Text));
+            Type->RegisterComponent();
+        };
+        Carve(FVector(Face - 18.5, 0, Mid), TEXT("MCMXVI"), 125.f, 8.f);
+        // The portico frieze (front face x = 2290, z 1848-1986).
+        Carve(FVector(2288.5, 0, 1917), TEXT("MASSACHVSETTS  INSTITVTE  OF  TECHNOLOGY"), 70.f, 9.f);
+        // Weeks of neglect show hardest on the court side: long dark run-off streaks down the drum.
+        if (auto* Runoff = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Megascans/Decals/industrial_decal_leak_02_tdlodebc/MI_industrial_decal_leak_02_tdlodebc.MI_industrial_decal_leak_02_tdlodebc")))
+            for (int32 K = 0; K < 12; ++K)
+            {
+                const double A = PI + (K - 5.5) * .085;
+                const FVector Out(FMath::Cos(A), FMath::Sin(A), 0);
+                FRotator Rot = (-Out).Rotation();
+                Rot.Roll = 90.f;
+                if (auto* D = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), Runoff, FVector(50.f, 300.f + 50 * (K % 3), 90.f + 25 * (K % 2)),
+                        DomeO + Out * 1780 + FVector(0, 0, 420 - 150 - 25 * (K % 3)), Rot, 0.f))
+                    D->SetFadeScreenSize(.0008f);
+            }
+        // Weathering: rain off the lip and the cornice leaves streaks down both drums.
+        const TCHAR* Streaks[] = {TEXT("leakage_tcumebvc"), TEXT("subtle_leakage_tdiledyc"), TEXT("industrial_decal_leak_02_tdlodebc")};
+        FRandomStream DomeRand(1916);
+        for (int32 K = 0; K < 56; ++K)
+        {
+            const bool bUpper = K % 2 == 0;
+            const double A = 2 * PI * (K + DomeRand.FRandRange(-.3f, .3f)) / 56;
+            const FVector Out(FMath::Cos(A), FMath::Sin(A), 0);
+            const TCHAR* Name = Streaks[DomeRand.RandRange(0, 2)];
+            auto* M = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"), Name, Name, Name));
+            if (!M) continue;
+            const double R = bUpper ? 1565 : 1780, Top = bUpper ? 905 : 400;
+            const float Len = DomeRand.FRandRange(bUpper ? 120.f : 180.f, bUpper ? 200.f : 330.f);
+            FRotator Rot = (-Out).Rotation();
+            Rot.Roll = 90.f;
+            if (auto* D = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), M, FVector(40.f, Len, DomeRand.FRandRange(70.f, 140.f)),
+                    DomeO + Out * R + FVector(0, 0, Top - Len * .5f), Rot, 0.f))
+                D->SetFadeScreenSize(.0008f);
         }
     }
-    Shell->CreateMeshSection_LinearColor(1, V, Faces, N, UV, {}, {}, false);
-    Shell->SetMaterial(1, Hero::Mat(TEXT("MI_DressedStone")));
 
     // Recessed windows on every large survey wall: stone surround, sill, dark sash bars and glass
     // set back into the reveal. A world-aligned grid keeps adjacent triangles of one wall in step.
@@ -1521,8 +1610,10 @@ void ACampusGameMode::BuildCampus()
         const FVector Mid = (Wall.A + Wall.B + Wall.C) / 3;
         if (FVector2D(Mid.X + 2000, Mid.Y).Size() > 16000 || WindowCount > 1400) continue;
         if (FVector2D(Mid.X - 6500, Mid.Y).Size() < 2700 && Mid.Z > 2300) continue;   // no windows on the Dome's base
-        // Lobby 10: the tall windows behind the portico blaze warm at dusk.
-        const bool bLobby = Out.X < -.9f && Mid.X > 2700 && Mid.X < 3200 && FMath::Abs(Mid.Y) < 2300;
+        // Building 10's front wall behind the portico: the five centre bays are glazed (built below),
+        // the outer bays keep ordinary windows.
+        const bool bFront = Out.X < -.9f && Mid.X > 2700 && Mid.X < 3200 && FMath::Abs(Mid.Y) < 2300;
+        const bool bLobby = false;
         double UMin = 1e9, UMax = -1e9, ZMin = 1e9, ZMax = -1e9;
         for (const FVector& P : {Wall.A, Wall.B, Wall.C})
         {
@@ -1548,6 +1639,7 @@ void ACampusGameMode::BuildCampus()
                 const FVector Wd = Along * 95, Ht = FVector(0, 0, 140);
                 if (!Inside(Ctr) || !Inside(Ctr - Wd - Ht) || !Inside(Ctr + Wd + Ht) || !Inside(Ctr - Wd + Ht) || !Inside(Ctr + Wd - Ht))
                     continue;
+                if (bFront && FMath::Abs(Ctr.Y) < 920 && Ctr.Z < 1750) continue;   // Lobby 10 glazing goes here
                 ++WindowCount;
                 auto Box = [&](Hero::FMeshData& M, const FVector& C, double W, double D, double H)
                 {
@@ -1587,6 +1679,152 @@ void ACampusGameMode::BuildCampus()
                 if (!bLobby && Z > 300 && FVector2D(Ctr.X + 4800, Ctr.Y * 1.6f).Size() < 9500)
                     Sills.Add({Ctr - FVector(0, 0, 132) + Out * 2, Out});
             }
+    }
+    // Lobby 10 from the court: between the middle columns, five steel-framed glass walls rise almost to
+    // the entablature, amber with the lobby's light below a heavy transom and dark above; the three
+    // central bays hold bronze double doors under small pedimented hoods.
+    Hero::FMeshData Bronze, Void;
+    {
+        const double WallX = 2965, Gx = WallX - 3;
+        // Day 41: pane by pane, some glass is smashed out to the dark lobby and low panes are boarded.
+        FRandomStream Damage(41);
+        auto AddPlank = [&](const FVector& C, float Length, float Tilt)
+        {
+            if (!PlankMesh) return;
+            const FVector E = PlankMesh->GetBoundingBox().GetExtent();
+            FVector Long = FVector::ZeroVector;
+            const int32 Axis = E.X >= E.Y && E.X >= E.Z ? 0 : (E.Y >= E.Z ? 1 : 2);
+            Long[Axis] = 1;
+            const FQuat Q = FQuat(FVector(-1, 0, 0), FMath::DegreesToRadians(Tilt)) * FQuat::FindBetweenNormals(Long, FVector(0, 1, 0));
+            Boards.Add(FTransform(Q, C, FVector(Length / (2.f * E[Axis]))));
+        };
+        auto Glass2 = [&](double Y, double Z0, double Z1, float Lit)
+        {
+            for (double Z = Z0; Z < Z1 - 1; Z += 75)
+                for (int32 I = 0; I < 5; ++I)
+                {
+                    const FVector C(Gx, Y - 120 + 60 * I, FMath::Min(Z + 37.5, Z1 - 1));
+                    const float Roll = Damage.FRand();
+                    if (Roll < .13f) { Void.Box(C + FVector(1, 0, 0), FVector(1, 29, 36)); continue; }   // smashed out
+                    Lobby.Box(C, FVector(1, 29, 36));
+                    for (int32 K = Lobby.C.Num() - 24; K < Lobby.C.Num(); ++K)
+                        Lobby.C[K] = FLinearColor(Lit * (Roll < .3f ? .35f : 1.f), 0, 0, 1);   // some lamps dead
+                }
+            if (Z0 < 100)
+                for (int32 K = 0; K < 3; ++K)
+                    if (Damage.FRand() < .45f)
+                        AddPlank(FVector(Gx - 16 - K * 2, Y + Damage.FRandRange(-60.f, 60.f), 470 + K * 70), 290.f, Damage.FRandRange(-24.f, 24.f));
+        };
+        for (int32 Bay = -2; Bay <= 2; ++Bay)
+        {
+            const double Y = Bay * 360.0;
+            Glass2(Y, 30, 1080, 1.f);
+            Glass2(Y, 1080, 1690, .1f);
+            // Stone piers between the glazed bays, behind the column shafts.
+            Trim.Box(FVector(WallX - 6, Y + 165, 860), FVector(8, 15, 830));
+            Trim.Box(FVector(WallX - 6, Y - 165, 860), FVector(8, 15, 830));
+            for (int32 I = 0; I <= 5; ++I)
+                Bronze.Box(FVector(Gx - 5, Y - 150 + 60 * I, 860), FVector(4, I % 5 == 0 ? 6 : 2.5, 830));
+            for (double Z = 30; Z <= 1690; Z += 75)
+                Bronze.Box(FVector(Gx - 5, Y, Z), FVector(4, 150, 2));
+            Bronze.Box(FVector(Gx - 8, Y, 1080), FVector(7, 150, 8));      // transom
+            Bronze.Box(FVector(Gx - 8, Y, 1690), FVector(7, 150, 8));      // head
+            if (FMath::Abs(Bay) <= 1)
+            {
+                const double Dx = Gx - 12;
+                for (int32 S : {-1, 1})
+                {
+                    Bronze.Box(FVector(Dx, Y + S * 118, 200), FVector(12, 9, 172));                 // jambs
+                    Bronze.Box(FVector(Dx + 4, Y + S * 55, 190), FVector(4, 53, 160));               // leaves
+                    Lobby.Box(FVector(Dx - 1, Y + S * 55, 255), FVector(1, 38, 88));                 // leaf glazing
+                    for (int32 K = Lobby.C.Num() - 24; K < Lobby.C.Num(); ++K) Lobby.C[K] = FLinearColor(1, 0, 0, 1);
+                    Bronze.Box(FVector(Dx - 2, Y + S * 55, 70), FVector(3, 48, 34));                // kick plates
+                }
+                Bronze.Box(FVector(Dx, Y, 380), FVector(14, 132, 9));                                 // lintel
+                Bronze.Box(FVector(Dx - 6, Y, 398), FVector(20, 140, 8));                             // hood cornice
+                Bronze.Box(FVector(Dx - 4, Y, 412), FVector(16, 104, 6));                             // pediment steps
+                Bronze.Box(FVector(Dx - 2, Y, 423), FVector(12, 58, 5));
+                Bronze.Box(FVector(Dx - 1, Y, 432), FVector(9, 18, 4));
+            }
+        }
+        // Warm light spilling from the lobby onto the portico floor and column backs after dark.
+        for (int32 K = -1; K <= 1; ++K)
+        {
+            auto* L = NewObject<UPointLightComponent>(Architecture);
+            L->SetMobility(EComponentMobility::Movable);
+            L->SetupAttachment(Architecture->GetRootComponent());
+            L->SetWorldLocation(FVector(WallX - 160, K * 520.0, 380));
+            L->SetLightColor(FLinearColor(1.f, .66f, .36f));
+            L->SetIntensityUnits(ELightUnits::Candelas);
+            L->SetIntensity(0.f);
+            L->SetAttenuationRadius(1500.f);
+            L->SetSourceRadius(15.f);
+            L->SetCastShadows(false);
+            L->RegisterComponent();
+            LobbyLights.Add(L);
+        }
+    }
+    Hero::Emit(Architecture, Bronze, Hero::Paint(Architecture, FLinearColor(.075f, .055f, .038f), .85f, .42f), true);
+    Hero::Emit(Architecture, Void, Hero::Paint(Architecture, FLinearColor(.004f, .004f, .004f), 0.f, 1.f), false);
+    // A bedsheet hung from the entablature between the centre columns, and spray paint on the piers.
+    {
+        Hero::FMeshData Sheet;
+        const int32 NU = 8, NV = 10;
+        for (int32 Row = 0; Row <= NV; ++Row)
+            for (int32 U = 0; U <= NU; ++U)
+            {
+                const float A = float(U) / NU, B = float(Row) / NV;
+                const double Sag = 18 * FMath::Sin(PI * A) * B + 6 * FMath::Sin(A * 9.f + B * 4.f) * B;
+                const int32 I = Sheet.Vert(FVector(2262 - Sag, -150 + 300 * A, 1696 - 410 * B - 22 * FMath::Sin(PI * A) * B), FVector(-1, 0, 0));
+                if (U && Row) Sheet.Quad(I - NU - 2, I - 1, I, I - NU - 1);
+            }
+        Hero::Emit(Architecture, Sheet, Hero::Paint(Architecture, FLinearColor(.27f, .25f, .21f), 0.f, .95f), false);
+        auto Daub = [&](const FVector& At, const FString& Text, float Size, float Roll, FColor Color)
+        {
+            auto* Type = NewObject<UTextRenderComponent>(Architecture);
+            Type->SetupAttachment(Architecture->GetRootComponent());
+            Type->SetWorldLocationAndRotation(At, FRotator(0, 180, Roll));
+            Type->SetHorizontalAlignment(EHTA_Center);
+            Type->SetVerticalAlignment(EVRTA_TextCenter);
+            Type->SetWorldSize(Size);
+            if (auto* Lit = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultTextMaterialOpaque.DefaultTextMaterialOpaque")))
+                Type->SetTextMaterial(Lit);
+            Type->SetTextRenderColor(Color);
+            Type->SetText(FText::FromString(Text));
+            Type->RegisterComponent();
+        };
+        Daub(FVector(2228, 0, 1500), TEXT("HELP"), 150.f, -4.f, FColor(96, 12, 9));
+        Daub(FVector(2228, 6, 1385), TEXT("DAY 41"), 52.f, 2.f, FColor(96, 12, 9));
+        Daub(FVector(2955, -1440, 190), TEXT("THEY'RE IN\nTHE TUNNELS"), 36.f, -3.f, FColor(125, 16, 11));
+        Daub(FVector(2955, 1440, 230), TEXT("NO ENTRY\n>> BRIDGE"), 32.f, 2.f, FColor(205, 200, 188));
+        // Blood smeared down the door glass where people tried to get in.
+        const TCHAR* Stains[] = {TEXT("/Game/Megascans/Decals/blood_stain_sg3bdgoc/MI_blood_stain_sg3bdgoc.MI_blood_stain_sg3bdgoc"),
+                                 TEXT("/Game/Megascans/Decals/blood_stain_shdvfihc/MI_blood_stain_shdvfihc.MI_blood_stain_shdvfihc")};
+        for (int32 K = 0; K < 4; ++K)
+            if (auto* Blood = LoadObject<UMaterialInterface>(nullptr, Stains[K % 2]))
+                UGameplayStatics::SpawnDecalAtLocation(GetWorld(), Blood, FVector(30, 70 + 25 * K, 70 + 25 * K),
+                    FVector(2945, (K - 1.5) * 260.0, 140 + 40 * (K % 2)), FRotator(0, 0, K * 70.f), 0.f);
+    }
+    // Weeds rooted in the cornices: nobody has cleared the ledges since the outbreak.
+    if (UStaticMesh* Tuft = Hero::Mega(TEXT("grass_clumps_qmbr2")))
+    {
+        auto* Weeds = NewObject<UInstancedStaticMeshComponent>(Architecture);
+        Weeds->SetMobility(EComponentMobility::Movable);
+        Weeds->SetupAttachment(Architecture->GetRootComponent());
+        Weeds->SetStaticMesh(Tuft);
+        Weeds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Weeds->RegisterComponent();
+        FRandomStream Grow(1104);
+        for (int32 K = 0; K < 26; ++K)
+            Weeds->AddInstance(FTransform(FRotator(0, Grow.FRandRange(0.f, 360.f), 0),
+                FVector(Grow.FRandRange(2195.f, 2260.f), Grow.FRandRange(-1900.f, 1900.f), 2134), FVector(Grow.FRandRange(.5f, .9f))), true);
+        for (int32 K = 0; K < 34; ++K)
+        {
+            const double A = Grow.FRandRange(0.f, 2 * PI);
+            const double R = Grow.FRandRange(1610.f, 1820.f);
+            Weeds->AddInstance(FTransform(FRotator(0, Grow.FRandRange(0.f, 360.f), 0),
+                FVector(6500 + FMath::Cos(A) * R, FMath::Sin(A) * R, 3520 + 700), FVector(Grow.FRandRange(.6f, 1.1f))), true);
+        }
     }
     Hero::Emit(Architecture, Trim, Hero::Mat(TEXT("MI_DressedStone")), false);
     // Six weeks without cleaning: hazy, dusty panes that still catch the sky.
@@ -2318,8 +2556,10 @@ void ACampusGameMode::Tick(float Dt)
     const float Dark = 1.f - (Weather ? Weather->Daylight : 1.f);
     if (LobbyGlow)
     {
-        const float Night = Stage>=2 ? 50.f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? 6.f : 40.f;
-        LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Night * FMath::Lerp(.045f, 1.f, Dark));
+        // A failing generator: the lobby glows amber at night and stutters; restored power holds steady.
+        const float Night = Stage>=2 ? .8f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? .12f : .55f;
+        LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Night * FMath::SmoothStep(.35f, .9f, Dark));
+        for (auto* L : LobbyLights) if (L) L->SetIntensity(420.f * Night / .55f * FMath::SmoothStep(.5f, .95f, Dark));
     }
     if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.35f, 2.5f, Dark));
     if (FMath::Abs(Dark - CityDark) > .02f) { CityDark = Dark; Hero::SetCityLights(Dark); }

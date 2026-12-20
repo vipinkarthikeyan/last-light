@@ -345,6 +345,7 @@ public:
     TArray<float> FlickerBase;
     UPROPERTY() UMaterialInstanceDynamic* LobbyGlow;
     UPROPERTY() UMaterialInstanceDynamic* WindowGlow;
+    UPROPERTY() TArray<class UPointLightComponent*> LobbyLights;
     float CityDark = -1.f;
 
     // ---- Wave cinematics (Cinematics.cpp): a unique sequence when each wave starts and when it is cleared.

@@ -199,3 +199,25 @@ Single Layer Water) and gameplay (`Source/LastLight/CharlesWaves.h`).
 - Bullets that reach the water throw up a spout.
 - Run `-VerifyWater -benchmark -nullrhi` and search the log for `Water checks PASSED`.
 - Capture with `-ShotSplash`.
+
+## The Great Dome and Lobby 10
+
+Rebuilt from photographs (`CampusGame.cpp`, BuildCampus). The dome rises 0.8 R above a drum of radius
+17.8 m. From the bottom up:
+- the ashlar drum with the MCMXVI tablet and 64 frieze panels;
+- the cornice and the set-back upper drum;
+- the lead and copper lip, then five stepped rings;
+- the stone saucer and the verdigris oculus.
+
+The portico frieze carries MASSACHVSETTS INSTITVTE OF TECHNOLOGY. Behind the columns:
+- the five centre bays are steel-framed glass walls, with bronze doors and hoods in the middle three;
+- the outer bays keep ordinary windows.
+
+Day 41:
+- some panes are smashed out and low ones are boarded;
+- a HELP / DAY 41 sheet hangs between the centre columns;
+- spray paint, blood on the doors, run-off streaks down the drum and weeds in the cornices;
+- the lobby is dark by day and glows a weak, stuttering amber at night (a failing generator).
+
+The steps do not receive decals or the litter layer.
+

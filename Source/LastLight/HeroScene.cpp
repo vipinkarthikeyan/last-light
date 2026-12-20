@@ -585,7 +585,11 @@ void Portico(UWorld* W)
         Stone.Box(FVector(2261, Y, 2018), FVector(7, 8, 14));
 
     Emit(Owner, Stone, Mat(TEXT("MI_DressedStone")), true);
-    Emit(Owner, Granite, Mat(TEXT("MI_Granite")), true);
+    // No leaf-litter layer on the steps: its top-down projection smears down the risers.
+    UMaterialInstanceDynamic* Steps = UMaterialInstanceDynamic::Create(Mat(TEXT("MI_Granite")), Owner);
+    Steps->SetScalarParameterValue(TEXT("SnowAmount"), 0.f);
+    // Nor projected leaf decals: projected straight down, they stretch into smears on the risers.
+    if (UProceduralMeshComponent* Treads = Emit(Owner, Granite, Steps, true)) Treads->SetReceivesDecals(false);
 }
 
 // ------------------------------------------------------------------ street furniture
