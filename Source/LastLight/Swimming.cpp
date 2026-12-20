@@ -56,7 +56,7 @@ void AStudentCharacter::TickWater(float Dt)
         if (GM) GM->Splash(FVector(L.X, L.Y, Surface), FMath::Clamp(Fall / 520.f, .35f, 2.f));
         Move->SetMovementMode(MOVE_Flying);
         Move->MaxFlySpeed = 170.f;
-        Move->BrakingDecelerationFlying = 360.f;
+        Move->BrakingDecelerationFlying = 0.f;   // water drag is applied below instead
         Move->Velocity = FVector(Move->Velocity.X * .3f, Move->Velocity.Y * .3f, FMath::Max(Move->Velocity.Z * .25f, -260.f));
         StrokeTimer = .4f;
         return;
@@ -76,10 +76,14 @@ void AStudentCharacter::TickWater(float Dt)
     }
 
     // Buoyancy: eyes ride just above the surface, heaving with each wave; water drag damps it.
-    const float EyeRel = Camera ? float(Camera->GetRelativeLocation().Z) : 64.f;
-    const float Target = Surface + 13.f - EyeRel;
+    const float EyeAbove = Camera ? float(Camera->GetComponentLocation().Z - L.Z) : 64.f;
+    const float Target = Surface + 13.f - EyeAbove;
     FVector V = Move->Velocity;
     V.Z += ((Target - float(L.Z)) * 11.f - V.Z * 3.4f) * Dt;
+    // Water drag: you glide a little after a stroke, then stop.
+    const float Drag = FMath::Exp(-(Move->GetCurrentAcceleration().IsNearlyZero() ? 2.2f : .6f) * Dt);
+    V.X *= Drag;
+    V.Y *= Drag;
     Move->Velocity = V;
 
     // Cold, heavy clothes: swimming costs stamina, and an exhausted swimmer slows to a crawl.
@@ -93,6 +97,7 @@ void AStudentCharacter::TickWater(float Dt)
         StrokeTimer = FMath::FRandRange(.85f, 1.05f);
         const FVector At(L.X, L.Y, Surface);
         GM->Sound(TEXT("Stroke"), At, Speed2D > 50 ? .5f : .2f, FMath::FRandRange(.9f, 1.1f));
+        if (GM->Weather) GM->Weather->Ripple(At + GetActorForwardVector() * 30, Speed2D > 50 ? .45f : .16f);
         if (Speed2D > 50)
             GM->Spray(At + GetActorForwardVector() * 45, FVector(0, 0, 1) + GetActorForwardVector() * .4f, 7, 230.f, true);
     }
@@ -151,6 +156,8 @@ void ACampusZombie::TickFloat(float Dt)
         // Hitting the water takes most of the plunge out of the fall.
         M->SetAllPhysicsLinearVelocity(M->GetPhysicsLinearVelocity(TEXT("Hips")) * .3f);
     }
+    // Bobbing bodies send out slow rings.
+    if (GM && GM->Weather && FMath::Fmod(DeadTime, 2.3f) < Dt) GM->Weather->Ripple(Hips, .2f);
     // A drowned body floats face-down just awash: lungs and clothes hold the torso up, limbs hang.
     // Lift per body as a multiple of gravity when fully under; the chest's air keeps the back awash.
     static const TPair<const TCHAR*, float> Floats[] = {

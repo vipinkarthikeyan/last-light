@@ -37,42 +37,66 @@ float2 ring = v/max(d,.001) * cos(x*112) * exp(-520*x*x) * (1-age) * Storm;
 """
 
 # KEEP IN SYNC with Source/LastLight/CharlesWaves.h: gameplay samples the same Gerstner waves.
-WAVES = [(.83, .56, 2200., 4.0, .55), (.30, .95, 1450., 2.6, .50), (.97, -.24, 930., 1.8, .45), (.62, .78, 3400., 5.5, .40)]
+WAVES = [(0.9877, 0.1564, 4600.0, 3.0, 0.35, 0.0), (0.6157, 0.788, 3500.0, 2.4, 0.4, 2.1), (0.8988, 0.4384, 2700.0, 1.9, 0.45, 4.4), (0.2756, 0.9613, 2100.0, 1.55, 0.45, 1.3), (0.7771, 0.6293, 1650.0, 1.2, 0.5, 5.2), (0.9976, -0.0698, 1300.0, 0.95, 0.5, 3.3), (0.4848, 0.8746, 1050.0, 0.8, 0.55, 0.7), (0.9455, 0.3256, 900.0, 0.65, 0.55, 2.8)]
 
 def gerstner_code(slopes):
     """HLSL for the shared waves: displacement (slopes=False) or surface slope (slopes=True)."""
     lines = ["float3 d = 0; float2 s = 0; float amp = 1 + 3.2*Storm;"]
-    for i, (dx, dy, length, a, steep) in enumerate(WAVES):
+    for i, (dx, dy, length, a, steep, ph) in enumerate(WAVES):
         lines.append(f"""{{ float k = {6.283185307/length!r}; float w = sqrt(981*k); float a = {a!r}*amp;
-  float th = k*dot(P.xy, float2({dx!r},{dy!r})) - w*T + {1.7*i!r};
-  float h = min({steep!r}*a, .9/(k*4));
+  float th = k*dot(P.xy, float2({dx!r},{dy!r})) - w*T + {ph!r};
+  float h = min({steep!r}*a, .9/(k*{len(WAVES)}));
   d.xy += h*float2({dx!r},{dy!r})*cos(th); d.z += a*sin(th);
   s += a*k*float2({dx!r},{dy!r})*cos(th); }}""")
     lines.append("return float3(s, 0);" if slopes else "return d;")
     return chr(10).join(lines)
+
+RING = """{ float4 R = %s; float age = T - R.z;
+  if (R.w > 0 && age > 0 && age < 7) {
+    float2 v = P.xy - R.xy; float r = length(v) + .01;
+    float front = 4 + 38*age, width = 6 + 16*age, x = r - front;
+    float env = exp(-x*x/(width*width)) * R.w * exp(-.75*age) * 18/(18 + front*.25);
+    float fine = 1 - smoothstep(.45, 2.2, .6*footprint), broad = 1 - smoothstep(.45, 2.2, .16*footprint);
+    slope += (v/r) * env * (.45*cos(x*.6)*fine + .3*cos(x*.16)*broad);
+  }
+}
+"""
 
 def basin(g,m,p,t,rain):
     # Single Layer Water: light is absorbed and scattered through the murky basin instead of the
     # surface acting as a dark mirror; Lumen still supplies the reflections.
     swell = g.custom("Shared Gerstner swell", gerstner_code(False), hero.F3, P=p, T=t, Storm=rain)
     slope = g.custom("Shared Gerstner slope", gerstner_code(True), hero.F3, P=p, T=t, Storm=rain)
-    n = g.custom("Wind chop over swell",rings+"""
+    # Up to 12 disturbances (splashes, strokes, bodies, boats) as expanding ring packets, fed by C++
+    # through RippleN = (x, y, start time, strength).
+    ripples = {f"R{i}": (g.vector(f"Ripple{i}", (0, 0, -1000)), "RGBA") for i in range(12)}
+    rip_sum = "".join(RING % f"R{i}" for i in range(12))
+    n = g.custom("Wind sea, capillaries and ripples", rings + """
 float2 slope = S.xy + .069*ring;
-float2 dir = float2(.83,.56);
-float k=.0021;
 float footprint = max(length(ddx(P.xy)),length(ddy(P.xy)));
-float chop = .75 + 1.1*Storm;
-[unroll] for(int i=0;i<14;i++){
-  float fade = 1-smoothstep(.55,2.6,k*footprint);
-  float phase=dot(P.xy,dir)*k - T*sqrt(981*k) + sin(P.y*.0013+T*.48+i)*.61 + i*2.1;
-  slope += dir*(.0115+.0009*i)*chop*cos(phase)*fade;
-  dir = mul(float2x2(.638,-.770,.770,.638),dir);
-  k*=1.47;
+// 48 wind-wave components from 16 m down to 12 cm: directions spread around the wind, amplitude
+// proportional to wavelength (constant steepness), gravity-capillary dispersion. Nothing repeats.
+float wind = atan2(.56,.83);
+float L = 1600;
+float chop = 1 + 1.4*Storm;
+[loop] for (int i=0;i<48;i++){
+  float h1 = frac(sin(i*12.9898+.31)*43758.5453);
+  float h2 = frac(sin(i*78.233+1.7)*12543.1373);
+  float ang = wind + (h1-.5)*2.6;
+  float2 d = float2(cos(ang), sin(ang));
+  float k = 6.2831853/L;
+  float w = sqrt(981*k + 74*k*k*k);
+  float spread = pow(saturate(cos(ang-wind)*.5+.5), 2.0);
+  float a = L*(.0016*spread + .00025)*(.6+.8*h2);
+  float fade = 1 - smoothstep(.45, 2.2, k*footprint);
+  slope += d*(a*k)*cos(k*dot(P.xy,d) - w*T + h2*6.2831853)*fade*chop;
+  L *= .9;
 }
-// Far away the chop averages out into a softer, rougher sheen rather than aliasing.
-slope *= lerp(1, .45, saturate(footprint/900));
+""" + rip_sum + """
+// Far away the facets average out into a softer sheen rather than aliasing.
+slope *= lerp(1, .5, saturate(footprint/900));
 return normalize(float3(-slope,1));
-""",hero.F3,P=p,T=t,Storm=rain,S=slope)
+""", hero.F3, P=p, T=t, Storm=rain, S=slope, **ripples)
     foam = g.custom("Foam","""
 float bank = min(abs(P.x+20000),abs(P.x+73500));
 float lap = (1-smoothstep(20,230,bank)) * saturate(.55+.45*sin(P.y*.021+T*1.3+sin(P.y*.0047)*4));

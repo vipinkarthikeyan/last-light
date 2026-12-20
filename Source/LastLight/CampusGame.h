@@ -404,6 +404,7 @@ private:
     FVector ReactBase = FVector::ZeroVector;
     float ReactSpan = 0, ReactPeak = 0;
     bool bShotStruck = false;
+    int32 SplashShots = 0;
 public:
     class UPhysicsAsset* RagdollFor(class USkeletalMeshComponent* Mesh);
     void TrimCorpses();

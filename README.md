@@ -183,3 +183,19 @@ Hit reactions (`Source/LastLight/HitReact.cpp`) work as follows:
 - A second leg hit drops a walker or runner (not a brute) into a crawl.
 - Capture with `-ShotDuel -ShotReact` or `-ShotDuel -ShotDowned -ShotPitch=-38`.
 - `-ReactMotor=` and `-ReactKick=` scale the motor strength and impulse for tuning.
+
+## The Charles
+
+The water is one wave model shared by the material (`Tools/river_weather.py`, M_Charles,
+Single Layer Water) and gameplay (`Source/LastLight/CharlesWaves.h`).
+- Eight Gerstner waves, spread around the wind, move the surface.
+- 48 wind-wave components with gravity-capillary dispersion add the fine detail.
+- The two wave tables must stay identical.
+- Boats sample the surface under bow, stern and gunwales.
+- Swimming (`Swimming.cpp`): you float with your eyes just above the waves and pay stamina, and
+  you climb out at any ledge up to 2.3 m (Space, or swim into it).
+- Drowned bodies float and drift downwind.
+- Splashes, strokes, floating bodies and boats send expanding ring ripples through 12 material slots.
+- Bullets that reach the water throw up a spout.
+- Run `-VerifyWater -benchmark -nullrhi` and search the log for `Water checks PASSED`.
+- Capture with `-ShotSplash`.

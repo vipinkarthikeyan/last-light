@@ -2058,6 +2058,14 @@ void ACampusGameMode::TickCapture(float Dt)
         }
     float ShotTime = 4.5f;
     FParse::Value(FCommandLine::Get(), TEXT("ShotTime="), ShotTime);
+    // -ShotSplash: two things hit the water ahead of the camera 1.6 s and 0.7 s before the frame.
+    if (FParse::Param(FCommandLine::Get(), TEXT("ShotSplash")) && ShotPhase == 0)
+        if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+        {
+            const FVector Ahead = Player->Camera->GetComponentLocation() + Player->Camera->GetForwardVector().GetSafeNormal2D() * 900;
+            if (SplashShots == 0 && ShotSettle > ShotTime - 1.6f) { ++SplashShots; Splash(Ahead + Player->GetActorRightVector() * -220, 1.3f); }
+            if (SplashShots == 1 && ShotSettle > ShotTime - .7f) { ++SplashShots; Splash(Ahead + Player->GetActorRightVector() * 260 + Player->Camera->GetForwardVector().GetSafeNormal2D() * 300, .7f); }
+        }
     // -ShotReact: strike the nearest infected 0.12 s before the frame (a physical hit reaction).
     // -ShotDowned: shoot its legs out 2 s before the frame.
     {
@@ -2501,6 +2509,7 @@ void ACampusGameMode::Splash(const FVector& At, float Strength)
         Droplets.Add({P + Out * FMath::FRandRange(5.f, 30.f) * S, V, FMath::FRandRange(1.f, 2.6f), true});
     }
     Sound(TEXT("Splash"), P, FMath::Clamp(.35f + .45f * S, .2f, 1.f), FMath::FRandRange(.88f, 1.12f) / FMath::Sqrt(S));
+    if (Weather) Weather->Ripple(P, .25f + S);
 }
 
 void ACampusGameMode::Splat(const FVector& At, const FVector& Normal, float Size, float Wet)

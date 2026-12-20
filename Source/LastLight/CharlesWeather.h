@@ -12,6 +12,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
     void CycleWeather();
+    // A disturbance on the basin: an expanding ring packet drawn by the water material (12 slots).
+    void Ripple(const FVector& At, float Strength);
     float Danger = 0, Evacuation = 0;
     float Storm = .18f;
     float Clock = 0;
@@ -38,6 +40,8 @@ private:
         FBoatPose(const FVector& M, const FRotator& R, const FVector& V) : Mooring(M), Anchor(R), Velocity(V), Z(M.Z) {}
     };
     TArray<FBoatPose> BoatPose;
+    UPROPERTY() UMaterialInstanceDynamic* Basin = nullptr;
+    int32 NextRipple = 0;
     UPROPERTY() TArray<UAudioComponent*> Beds;
     UPROPERTY() class USoundWave* Thunder;
     TArray<FTransform> Drops;

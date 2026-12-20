@@ -45,7 +45,11 @@ void ACharlesWeather::BeginPlay()
         TInlineComponentArray<UMeshComponent*> Meshes(A);
         for (auto* M : Meshes)
             if (M->ComponentHasTag("Basin") || M->ComponentHasTag("WetRoad"))
-                if (auto* D=M->CreateDynamicMaterialInstance(0)) Surfaces.Add(D);
+                if (auto* D=M->CreateDynamicMaterialInstance(0))
+                {
+                    Surfaces.Add(D);
+                    if (M->ComponentHasTag("Basin")) Basin=D;
+                }
     }
     UGameplayStatics::GetAllActorsWithTag(this,"Moored",Boats);
     Rain->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
@@ -68,6 +72,14 @@ void ACharlesWeather::BeginPlay()
 }
 
 void ACharlesWeather::CycleWeather() { Preset=(Preset+1)%4; }
+
+void ACharlesWeather::Ripple(const FVector& At, float Strength)
+{
+    if (!Basin || !Charles::InBasin(At.X)) return;
+    const FName Slot(*FString::Printf(TEXT("Ripple%d"), NextRipple));
+    NextRipple = (NextRipple + 1) % 12;
+    Basin->SetVectorParameterValue(Slot, FLinearColor(At.X, At.Y, GetWorld()->GetTimeSeconds(), FMath::Clamp(Strength, 0.f, 2.f)));
+}
 
 void ACharlesWeather::Tick(float Dt)
 {
@@ -106,6 +118,9 @@ void ACharlesWeather::Tick(float Dt)
         B.Pitch=FMath::FInterpTo(B.Pitch,FMath::RadiansToDegrees(FMath::Atan2(Bow-Stern,380.f)),Dt,3.2f);
         B.Roll=FMath::FInterpTo(B.Roll,FMath::RadiansToDegrees(FMath::Atan2(Star-Port,150.f))*1.35f,Dt,2.6f);
         Boats[I]->SetActorLocationAndRotation({C.X,C.Y,B.Z},FRotator(-B.Pitch,Yaw,B.Roll));
+        // Hulls slap the water as they heave: small rings off the near boats.
+        if (FMath::Fmod(Now+I*.83f,2.6f)<Dt && FVector::DistSquared2D(C,Eye)<FMath::Square(4000.f))
+            Ripple(C+Side*(I%2 ? 70.f : -70.f),.12f+.25f*Storm+FMath::Abs(B.Velocity.Z)*.004f);
     }
     if ((NextFlash-=Dt)<=0 && Storm>.68f)
     {
