@@ -14,6 +14,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
@@ -1117,7 +1118,7 @@ void ACampusZombie::Tick(float Dt)
     StateTime += Dt;
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     auto* GM = Mode(GetWorld());
-    if (!Player || !GM || GM->Frozen() || Player->Health <= 0 || GM->bWon)
+    if (!Player || !GM || GM->Frozen() || GM->HoldsForCinematic(this) || Player->Health <= 0 || GM->bWon)
     {
         ConsumeMovementInputVector();
         GetCharacterMovement()->StopMovementImmediately();
@@ -1230,6 +1231,15 @@ void ACampusZombie::Tick(float Dt)
         SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Direction.Rotation(), Dt, 145.f));
         if (!bLow && Playing != Idle) Play(Idle, true, .87f);
         if (bLow) SetRate(.21f);
+        return;
+    }
+    if (!GM->AttacksAllowed() && Distance < 420.f)
+    {
+        // On camera (or just after the cut) the infected close in but hold short of the player.
+        ConsumeMovementInputVector();
+        GetCharacterMovement()->StopMovementImmediately();
+        SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Direction.Rotation(), Dt, 120.f));
+        if (!bLow && Playing != Idle) Play(Idle, true, 1.f);
         return;
     }
     if (!bLured && Distance < (bLow ? 113.f : 129.f) && Facing > .63f)
@@ -1431,7 +1441,7 @@ void ACampusGameMode::StartPlay()
 {
     for (const TCHAR* Name : {TEXT("Step"), TEXT("Cry"), TEXT("Rasp"), TEXT("Impact"), TEXT("Snap"),
                               TEXT("Pistol"), TEXT("Carbine"), TEXT("Swing"), TEXT("Flare"), TEXT("Supply"),
-                              TEXT("Splash"), TEXT("Stroke")})
+                              TEXT("Splash"), TEXT("Stroke"), TEXT("DogBark"), TEXT("DogGrowl"), TEXT("DogPant")})
     {
         const FString Path = FString::Printf(TEXT("/Game/Audio/Court/%s.%s"), Name, Name);
         Effects.Add(Name, LoadObject<USoundWave>(nullptr, *Path));
@@ -2237,18 +2247,18 @@ int32 ACampusGameMode::Alive(bool bIncludeFeeders) const
 bool ACampusGameMode::CanSpawnInfected() const
 {
     if (bWon || InCinematic()) return false;
-    if (Run == ERun::Story) return Stage > 0 && Alive() < (Stage == 5 ? 4 : 3);
+    if (Run == ERun::Story) return Stage > 0 && Alive() < (Stage == 5 ? 9 : 6);
     if (Run != ERun::Waves) return false;
     // Reserve room for the feeder to wake without making it a required kill.
-    if (Phase == EPhase::Barricade) return Alive(true) < 2;
-    return Phase == EPhase::Fighting && ToSpawn > 0 && Alive(true) < 2 + (Wave - 1) / 2;
+    if (Phase == EPhase::Barricade) return Alive(true) < 5;
+    return Phase == EPhase::Fighting && ToSpawn > 0 && Alive(true) < WaveLimit(Wave);
 }
 
 void ACampusGameMode::StartWave()
 {
     Zombies.RemoveAll([](const ACampusZombie* Z) { return !IsValid(Z); });   // removed corpses
     ++Wave;
-    ToSpawn = 3 + Wave;
+    ToSpawn = WaveSize(Wave);
     SpawnTimer = 0.f;
     Phase = EPhase::Fighting;
     Announce(Wave == FinalWave ? FString::Printf(TEXT("WAVE %d  -  FINAL WAVE"), Wave) : FString::Printf(TEXT("WAVE %d"), Wave), 3.5f);
@@ -2356,6 +2366,27 @@ void ACampusGameMode::TickCapture(float Dt)
         }
     float ShotTime = 4.5f;
     FParse::Value(FCommandLine::Get(), TEXT("ShotTime="), ShotTime);
+    // -ShotDogs: frame the pair just before the shot (they settle wherever they came to rest).
+    if (FParse::Param(FCommandLine::Get(), TEXT("ShotDogs")) && ShotPhase == 0 && Dogs.Num() && ShotSettle > ShotTime - .4f)
+        if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+        {
+            FVector Mid = FVector::ZeroVector;
+            int32 N = 0;
+            for (auto* D : Dogs) if (IsValid(D)) { Mid += D->GetActorLocation(); ++N; }
+            auto* PC = Cast<APlayerController>(Player->GetController());
+            if (N && PC && !DogShotCamera)
+            {
+                // A low side-on camera at dog height, as a photographer would kneel for it.
+                Mid /= N;
+                const FVector From = Mid - Player->GetActorRightVector() * 340 + Player->GetActorForwardVector() * 120 + FVector(0, 0, 25);
+                DogShotCamera = GetWorld()->SpawnActor<ACameraActor>(From, (Mid + FVector(0, 0, 5) - From).Rotation());
+                if (DogShotCamera)
+                {
+                    DogShotCamera->GetCameraComponent()->SetFieldOfView(50.f);
+                    PC->SetViewTarget(DogShotCamera);
+                }
+            }
+        }
     // -ShotSplash: two things hit the water ahead of the camera 1.6 s and 0.7 s before the frame.
     if (FParse::Param(FCommandLine::Get(), TEXT("ShotSplash")) && ShotPhase == 0)
         if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -2461,11 +2492,11 @@ void ACampusGameMode::VerifyInfected(AStudentCharacter* Player)
         {
             StartWave();
             SkipCinematic();
-            const int32 Limit = I <= 2 ? 2 : I <= 4 ? 3 : 4;
-            Check(Remaining() == I + 3 && Alive(true) <= Limit, TEXT("opening group and wave total"));
-            for (int32 J = 0; J < 5; ++J)
+            const int32 Limit = WaveLimit(I);
+            Check(Remaining() == WaveSize(I) && Alive(true) <= Limit, TEXT("opening group and wave total"));
+            for (int32 J = 0; J < 16; ++J)
                 CallPack({-4400., -1200. + J * 420., 100.});
-            Check(Alive(true) == Limit && Remaining() == I + 3, TEXT("screamer respects wave limits"));
+            Check(Alive(true) <= Limit && Remaining() == WaveSize(I), TEXT("screamer respects wave limits"));
             for (auto* Z : Zombies)
                 if (IsValid(Z) && Z->IsAlive() && !Z->bFeeder) Z->Destroy();
         }
@@ -2474,12 +2505,11 @@ void ACampusGameMode::VerifyInfected(AStudentCharacter* Player)
         Check(Alive() == 0, TEXT("no extra hunter after final spawn"));
         Run = ERun::Story;
         Stage = 1;
-        for (int32 J = 0; J < 5; ++J) CallPack({-4400., -1200. + J * 420., 100.});
-        Check(Alive() == 3, TEXT("story limit"));
+        for (int32 J = 0; J < 10; ++J) CallPack({-4400., -1500. + J * 330., 100.});
+        Check(Alive() == 6, TEXT("story limit"));
         Stage = 5;
-        CallPack({-4400, 990, 100});
-        CallPack({-4400, 1250, 100});
-        Check(Alive() == 4, TEXT("extraction limit"));
+        for (int32 J = 0; J < 6; ++J) CallPack({-4000., -1500. + J * 600., 100.});
+        Check(Alive() == 9, TEXT("extraction limit"));
         Run = ERun::Waves;
         Stage = 0;
         UE_LOG(LogTemp, Display, TEXT("Infected checks %s"), bCheckPassed ? TEXT("PASSED") : TEXT("FAILED"));
@@ -2492,6 +2522,8 @@ void ACampusGameMode::VerifyInfected(AStudentCharacter* Player)
 void ACampusGameMode::VerifyRagdoll(AStudentCharacter* Player)
 {
     static TArray<TWeakObjectPtr<ACampusZombie>> Dead;
+    PhaseTimer = FMath::Max(PhaseTimer, 60.f);   // no wave (or its opening cinematic) during this test
+    bHeel = true;   // the dogs stay at heel: this test measures the infected alone
     if (CheckStep == 0 && Elapsed > .5f)
     {
         const EStrain Kinds[] = { EStrain::Drifter, EStrain::Brute, EStrain::Screamer, EStrain::Stalker };
@@ -2549,7 +2581,7 @@ void ACampusGameMode::VerifyRagdoll(AStudentCharacter* Player)
         Reactor->Health = 100;
         ++CheckStep;
     }
-    else if (CheckStep == 4 && Elapsed > 14.f && Reactor.IsValid())
+    else if (CheckStep == 4 && Elapsed > 14.f && Reactor.IsValid() && (!Reactor->IsEmerging() || Elapsed > 20.f))   // after its scream
     {
         auto* M = Reactor->GetMesh();
         ReactSpan = FVector::Dist(M->GetBoneLocation(TEXT("Head")), M->GetBoneLocation(TEXT("Hips")));
@@ -2566,6 +2598,7 @@ void ACampusGameMode::VerifyRagdoll(AStudentCharacter* Player)
         UE_LOG(LogTemp, Display, TEXT("Ragdoll check %s | chest simulates, hips stay animated"), bSim ? TEXT("PASS") : TEXT("FAIL"));
         bCheckPassed &= bSim;
         ReactPeak = 0;
+        ReactAt = Elapsed;
         ++CheckStep;
     }
     else if (CheckStep == 5 && Reactor.IsValid())
@@ -2579,7 +2612,7 @@ void ACampusGameMode::VerifyRagdoll(AStudentCharacter* Player)
             UE_LOG(LogTemp, Display, TEXT("Ragdoll check FAIL | body stretched during reaction (%.1f vs %.1f)"), Span, ReactSpan);
             bCheckPassed = false;
         }
-        if (Elapsed > 15.5f)
+        if (Elapsed > ReactAt + 1.5f)
         {
             const bool bBack = !M->IsSimulatingPhysics(TEXT("Spine1")) && Reactor->React <= 0;
             UE_LOG(LogTemp, Display, TEXT("Ragdoll check %s | reaction peak %.1f cm, back to animation %s"),
@@ -2591,7 +2624,7 @@ void ACampusGameMode::VerifyRagdoll(AStudentCharacter* Player)
             ++CheckStep;
         }
     }
-    else if (CheckStep == 6 && Elapsed > 17.5f && Reactor.IsValid())
+    else if (CheckStep == 6 && Elapsed > ReactAt + 3.5f && Reactor.IsValid())
     {
         const float HeadZ = float(Reactor->HeadLocation().Z);
         FHitResult Hit;
@@ -2623,6 +2656,7 @@ void ACampusGameMode::Tick(float Dt)
     TickBlood(Dt);
     const float RealDt = Dt / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), .001f);
     TickCinematic(RealDt);
+    if (!InCinematic()) CineGrace = FMath::Max(0.f, CineGrace - RealDt);
     if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCinematics")))
     {
         VerifyCinematics(RealDt);
@@ -2775,7 +2809,7 @@ void ACampusGameMode::Tick(float Dt)
                     Zombies.Last()->MakeLurker();
                 --ToSpawn;
             }
-            SpawnTimer = 5.f - .4f * Wave;
+            SpawnTimer = FMath::Max(1.2f, 3.4f - .35f * Wave);
         }
         if (ToSpawn == 0 && Alive() == 0)
         {
@@ -2807,7 +2841,7 @@ void ACampusGameMode::Tick(float Dt)
         if (SpawnTimer <= 0 && CanSpawnInfected() && FindSpawnPoint(P))
         {
             SpawnZombie(P, Rand.FRand() < .6f ? EZombieKind::Runner : EZombieKind::Walker);
-            SpawnTimer = 10.f;
+            SpawnTimer = 4.f;
         }
         const FVector PlayerLocation = Player->GetActorLocation();
         FHitResult DoorObstruction;

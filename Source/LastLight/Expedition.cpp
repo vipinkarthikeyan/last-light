@@ -463,7 +463,7 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
         return true;
     });
     if (Stage==0 || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
-    SpawnTimer=Stage==5 ? 6.f : 10.f;
+    SpawnTimer=Stage==5 ? 3.f : 6.f;
     const bool Roof=Stage==5 && P.Y>-16200 && P.Z>170;
     const bool Lab=P.Z<-80 && P.X>-15000;
     for (int I=0;I<8;++I)

@@ -43,4 +43,13 @@ private:
     FLeg Legs[4]{};
     int32 Torso, Neck, Skull, Mouth, Tail[3], Ears[2], Jaw = INDEX_NONE;
     float Gait = 0, MotionTime = 0, Attention = 0;
+    // Behaviour that drives the posture (Mood, FieldDog.cpp): sit then lie at rest, sniff, alert at
+    // infected, growl on the attack, pant after running, shake off after a swim.
+    void Mood(float Dt, ACampusGameMode* Rules, AStudentCharacter* Player, ACampusZombie* Target, bool bResting);
+    float LastYaw = 0, YawRate = 0, LastSpeed = 0, Brake = 0;
+    float RestTime = 0, Sit = 0, Lie = 0, Sniff = 0, SniffTime = 0, SniffTimer = 6, Alert = 0, Growl = 0;
+    float Shake = 0, Exertion = 0, Wetness = 0;
+    float BarkCooldown = 0, GrowlCooldown = 0, PantCooldown = 0;
+    bool bWasPaddling = false, bAlerted = false;
+    UPROPERTY() class UMaterialInstanceDynamic* Coat = nullptr;
 };

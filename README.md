@@ -36,9 +36,9 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
   using one field kit or 15 health. G leaves them behind. Follow the ramp into B2, retrieve
   the recording and exit by the far ramp. Take Harvard Bridge to the radio. Return to the
   Cambridge approach, climb the rooftop stairs, survive until the flight arrives and hold E on the H.
-  The dock is quiet. After you collect the supplies, up to three infected can be alive at once.
-  Regular spawns are ten seconds apart. During extraction the limit rises to four and
-  regular spawns are six seconds apart.
+  The dock is quiet. After you collect the supplies, up to six infected can be alive at once.
+  Regular spawns are six seconds apart. During extraction the limit rises to nine and
+  regular spawns are three seconds apart.
 - **F2** starts six waves in Killian Court. Seal the Dome to win.
 - **F3** starts free roam without enemies. Run across Harvard Bridge to the Esplanade or press
   M to cycle through eight landmarks. F4 hides the HUD and weapon. F6 cycles dynamic weather,
@@ -51,8 +51,8 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
 
 ## Wave defense
 
-- **Waves** bring 4 to 9 infected with a 12-second break between waves.
-  The first two waves allow two living infected at once, the middle pair three and the last pair four.
+- **Waves** bring 9 to 24 infected (6 + 3 per wave) with a 12-second break between waves.
+  Up to 6 to 14 can be alive at once (4 + 2 per wave, capped at 14), spawning every 1.2 to 3 seconds.
   A screamer can call one hunter from the remaining wave. The opening cinematic counts toward the wave.
   Crawlers appear in wave 2 and runners in wave 3. About 35% of walkers lurk
   until disturbed. Their shriek alerts nearby infected. With three or fewer
@@ -60,7 +60,7 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
   The lone feeder takes a slot but can be left undisturbed to finish the wave.
 - **Encounters:** victims lie in blood-soaked leaves, some with feeders crouched over them.
 - **Final objective:** after wave 6, reach the entrance beneath the Dome and hold E for
-  three seconds. Up to two stragglers can be alive at once, arriving ten seconds apart.
+  three seconds. Up to five stragglers can be alive at once, arriving four seconds apart.
 - **Weapons** include a crowbar, baseball bat, machete, fire axe, service pistol
   (12 rounds) and automatic carbine (30 rounds). Headshots do triple damage.
   Gunfire wakes nearby infected. Look near the steps for both guns.
@@ -302,4 +302,33 @@ The grid is down:
 - that circuit lights only after story mode's "restart the power" objective (`SwitchGrid`).
 
 `-VerifyCourtPhysics` now prints `Court physics checks PASSED` and exits.
+
+## Cinematics pause the fight
+
+During any cinematic, every infected outside the shot holds still. The ones staged in the shot may
+move but cannot attack, and they stop short of the player. A grab is released when a cinematic starts,
+and attacks stay off for 1.5 seconds after it ends. `-VerifyCinematics` places an infected beside the
+player and checks that it does not move.
+
+## How the dogs move and behave
+
+The dogs' motion is procedural (`DogModel.cpp`):
+- every leg is two-bone IK with fixed bone lengths;
+- the torso pitches with the gallop, rolls with the trot, banks into turns and dips under braking;
+- the head nods with the walk.
+
+Behaviour (`FieldDog.cpp`, Mood):
+- beside a stationary handler they sit after 2.5 seconds and lie down after 12 to 16;
+- they sniff the ground now and then;
+- they carry their heads low with ears forward and tails up when infected are hunting within 16 m,
+  and bark at them;
+- they growl when they attack and pant audibly after a run;
+- out of the river they stop and shake from head to tail, throwing water.
+
+Coats (`Tools/dog_coat.py`, run through the Python commandlet with `-AllowCommandletRendering`):
+- the scans are desaturated and dusty, with mud on the legs and belly;
+- the coat stays dark and slick for a few minutes after a swim.
+
+The bark, growl and pant are synthesized in `Tools/build_court_audio.py`.
+Capture the dogs at rest with `-Explore -ShotDogs -HeroShot=... -ShotTime=7` (sitting) or `-ShotTime=18` (lying).
 

@@ -258,6 +258,7 @@ void ACampusGameMode::PlayCinematic(ECine Type)
     auto* PC = Player ? Cast<APlayerController>(Player->GetController()) : nullptr;
     if (!Player || !PC) return;
     if (InCinematic()) EndCinematic(false);
+    Player->Held = 0;   // a grab never carries into a cinematic
     CineShots.Reset();
     CineCast.Reset();
     const FVector P = Player->GetActorLocation();
@@ -543,6 +544,7 @@ void ACampusGameMode::EndCinematic(bool bRestoreView)
     CineTitleAlpha = 0;
     bCineFrozen = false;
     CineCast.Reset();
+    CineGrace = 1.5f;   // a beat to take in the scene before anything can strike
     UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.f);
     UGameplayStatics::SetGlobalPitchModulation(GetWorld(), 1.f, .3f);
     HitStopUntil = 0;
@@ -601,7 +603,14 @@ void ACampusGameMode::VerifyCinematics(float RealDt)
             if (Zombies.Num() && IsValid(Zombies.Last()))
                 Zombies.Last()->TakeHit(500, Player->GetActorLocation(), Zombies.Last()->HeadLocation(), true, true, false);
         }
+        if (Index == 0)
+        {
+            // An infected right beside the player when the opener starts: it must hold still throughout.
+            SpawnZombie(Player->GetActorLocation() + Player->GetActorRightVector() * 260 + FVector(0, 0, 40), EZombieKind::Runner);
+            CineWatcher = Zombies.Num() ? Zombies.Last() : nullptr;
+        }
         PlayCinematic(Type);
+        if (CineWatcher.IsValid()) CineWatchFrom = CineWatcher->GetActorLocation();
         if (!InCinematic()) Fail(TEXT("sequence did not start"));
         CineCheckTime = 0;
         ++CineCheck;
@@ -615,6 +624,14 @@ void ACampusGameMode::VerifyCinematics(float RealDt)
             if (PC->GetViewTarget() != CineCamera) Fail(TEXT("camera not taken"));
             if (!PC->IsMoveInputIgnored() || !PC->IsLookInputIgnored()) Fail(TEXT("input not locked"));
             if (Player->CanAct()) Fail(TEXT("player can act during a cinematic"));
+            if (Index == 0 && CineWatcher.IsValid())
+            {
+                const float Moved = float(FVector::Dist2D(CineWatchFrom, CineWatcher->GetActorLocation()));
+                UE_LOG(LogTemp, Display, TEXT("Cinematic hold: off-camera infected moved %.1f cm"), Moved);
+                if (Moved > 25.f) Fail(TEXT("gameplay kept running: an infected moved during the cinematic"));
+                if (AttacksAllowed()) Fail(TEXT("attacks allowed during a cinematic"));
+                CineWatcher->Destroy();
+            }
             if (CineCamera->GetActorLocation().ContainsNaN() || CineCamera->GetActorLocation().Size() > 5e6) Fail(TEXT("camera out of the world"));
         }
         if (Index != 0) SkipCinematic();   // wave 1's opener plays to the end

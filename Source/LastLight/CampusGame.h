@@ -173,7 +173,8 @@ public:
     void MakeLurker();                            // stands swaying, unaware until it sees the player
     void MakeCorpse(FRandomStream& Rand);         // a victim lying in the snow
     FVector HeadLocation() const;
-    void BeginSink();                             // corpse sinks out of sight, then is removed
+    void BeginSink();
+    bool IsEmerging() const { return State == EState::Emerging; }                             // corpse sinks out of sight, then is removed
     // Physics-driven hit reactions (HitReact.cpp): the upper body takes the impulse at the
     // impact point while motors pull it back to the animated pose.
     void PhysicalHit(const FVector& Point, const FVector& Dir, float Kick, float Length);
@@ -363,6 +364,15 @@ public:
 
     enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure };
     bool InCinematic() const { return Cine != ECine::None; }
+    // Cinematics pause the fight: everyone but the staged cast holds still, nobody may start an
+    // attack, and a short grace follows the cut back to gameplay.
+    bool HoldsForCinematic(const class ACampusZombie* Z) const { return InCinematic() && !CineCast.Contains(const_cast<class ACampusZombie*>(Z)); }
+    bool AttacksAllowed() const { return !InCinematic() && CineGrace <= 0.f; }
+    float CineGrace = 0.f;
+    TWeakObjectPtr<class ACampusZombie> CineWatcher;
+    FVector CineWatchFrom = FVector::ZeroVector;
+    static int32 WaveSize(int32 W) { return 6 + 3 * W; }                       // 9 .. 24 infected
+    static int32 WaveLimit(int32 W) { return FMath::Min(4 + 2 * W, 14); }      // 6 .. 14 alive at once
     bool ShowingDogs() const { return CineShots.IsValidIndex(CineShot) && CineShots[CineShot].bDogs; }
     void SkipCinematic();
     float CineBars = 0.f;          // letterbox amount, 0..1 (eases in and out)
@@ -425,9 +435,10 @@ private:
     void VerifyWater(AStudentCharacter* Player);
     TWeakObjectPtr<ACampusZombie> Reactor;
     FVector ReactBase = FVector::ZeroVector;
-    float ReactSpan = 0, ReactPeak = 0;
+    float ReactSpan = 0, ReactPeak = 0, ReactAt = 0;
     bool bShotStruck = false;
     int32 SplashShots = 0;
+    UPROPERTY() class ACameraActor* DogShotCamera = nullptr;
 public:
     class UPhysicsAsset* RagdollFor(class USkeletalMeshComponent* Mesh);
     void TrimCorpses();

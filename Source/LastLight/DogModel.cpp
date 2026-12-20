@@ -2,6 +2,26 @@
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+    // Middle joint of a two-segment limb from A to C with lengths La and Lb, bending toward Pole.
+    // C is pulled in if the limb cannot reach, so bones never stretch.
+    FVector SolveJoint(const FVector& A, FVector& C, double La, double Lb, const FVector& Pole)
+    {
+        FVector D = C - A;
+        double Len = D.Size();
+        const FVector Dir = Len > 1e-3 ? D / Len : FVector(0, 0, -1);
+        Len = FMath::Clamp(Len, FMath::Abs(La - Lb) + .5, La + Lb - .05);
+        C = A + Dir * Len;
+        const double X = (La * La - Lb * Lb + Len * Len) / (2 * Len);
+        const double H = FMath::Sqrt(FMath::Max(0., La * La - X * X));
+        FVector Perp = Pole - Dir * FVector::DotProduct(Pole, Dir);
+        if (!Perp.Normalize()) Perp = FVector::CrossProduct(Dir, FVector::RightVector).GetSafeNormal();
+        return A + Dir * X + Perp * H;
+    }
+}
 
 void AFieldDog::BuildModel()
 {
@@ -46,7 +66,16 @@ void AFieldDog::BuildModel()
     Body->SetBoundsScale(1.45f);
     Body->RegisterComponent();
     Body->AddTickPrerequisiteActor(this);
+    // Six weeks on the street: a duller, dustier coat than the clean scan (Tools/dog_coat.py).
+    Coat=Body->CreateDynamicMaterialInstance(0);
+    if (Coat)
+    {
+        Coat->SetScalarParameterValue(TEXT("Saturation"),bHusky ? .88f : .7f);
+        Coat->SetScalarParameterValue(TEXT("Dirt"),bHusky ? .55f : .4f);
+        Coat->SetScalarParameterValue(TEXT("Wet"),0.f);
+    }
     Stride=bHusky ? .2f : 0.f;
+    LastYaw=GetActorRotation().Yaw;
 }
 
 void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
@@ -63,9 +92,43 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
     const double Span=(bHusky ? 15.0 : 17.0)+4*Trot+6*Gallop;
     const double Rate=Speed/(2*Span*FMath::Max(.2f,Gait))*(.61-.11*Trot-.12*Gallop);
     Stride=FMath::Fmod(Stride+Dt*(bPaddling ? 1.5 : FMath::Min(Rate,4.15)),1.);
-    const double Breath=FMath::Sin(Time*2.8);
+
+    // Turning and braking: the body banks into a turn and dips its chest when it checks its speed.
+    if (Dt>0)
+    {
+        const float Yaw=GetActorRotation().Yaw;
+        YawRate=FMath::FInterpTo(YawRate,FMath::FindDeltaAngleDegrees(LastYaw,Yaw)/Dt,Dt,6.f);
+        LastYaw=Yaw;
+        Brake=FMath::FInterpTo(Brake,(Speed-LastSpeed)/Dt,Dt,5.f);
+        LastSpeed=Speed;
+    }
+    const float S=Sit*(1-Lie), L=Lie;
+    const float ShakeEnv=Shake>0 ? FMath::Sin(PI*FMath::Clamp(Shake/1.4f,0.f,1.f)) : 0.f;
+    const float ShakeWave=FMath::Sin(2*PI*7.5f*Shake);
+
+    // Breathing deepens and quickens with exertion; a hard run leaves the dog heaving.
+    const double Breath=FMath::Sin(Time*(2.8+6.5*Exertion));
     const double Bounce=FMath::Lerp(1.5*FMath::Cos(4*PI*Stride),3.2*FMath::Cos(2*PI*Stride),Gallop);
-    const FVector Shift(6*Spring,.85*Gait*FMath::Sin(2*PI*Stride),.34*Breath+Gait*Bounce-2*Spring);
+    const FVector Shift(6*Spring,.85*Gait*FMath::Sin(2*PI*Stride),(.34+1.1*Exertion)*Breath+Gait*Bounce-2*Spring);
+
+    // Torso: rocks fore and aft in the gallop, rolls with the diagonal trot, banks and brakes, sits and lies.
+    const double GaitPitch=5*Gallop*FMath::Sin(2*PI*Stride)+1.2*Trot*FMath::Sin(4*PI*Stride)
+        +FMath::Clamp(Brake*.004f,-6.f,3.f)*Gait;
+    const double GaitRoll=2.2*Trot*(1-Gallop)*FMath::Sin(2*PI*Stride)
+        +FMath::Clamp(YawRate*.03f,-11.f,11.f)*FMath::Min(1.f,Speed/250.f)+24*ShakeEnv*ShakeWave;
+    const FQuat SitTurn=FRotator(24*S+2*L,0,(bHusky ? 7 : -6)*L).Quaternion();
+    const FQuat GaitTurn=FRotator(GaitPitch,0,GaitRoll).Quaternion();
+    const FQuat Q=GaitTurn*SitTurn;
+    const FVector Shoulders=(Rest[Legs[0].Upper].GetLocation()+Rest[Legs[1].Upper].GetLocation())*.5;
+    const FVector Center=Rest[Torso].GetLocation();
+    const double HipHeight=Rest[Legs[2].Upper].GetLocation().Z-Rest[Legs[2].Paw].GetLocation().Z;
+    const FVector Drop(0,0,-.52*HipHeight*L);
+    auto BodyPoint=[&](const FVector& P)
+    {
+        const FVector Seated=Shoulders+SitTurn.RotateVector(P-Shoulders);
+        return Center+GaitTurn.RotateVector(Seated-Center)+Shift+Drop;
+    };
+
     Pose=Rest;
     auto At=[&](int I){return Rest[I].GetLocation();};
     auto Set=[&](int I,const FVector& Position,const FQuat& Delta)
@@ -73,48 +136,62 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
         Pose[I].SetLocation(Position);
         Pose[I].SetRotation(Delta*Rest[I].GetRotation());
     };
-    Set(Torso,At(Torso)+Shift,FQuat::Identity);
+    Set(Torso,BodyPoint(At(Torso)),Q);
 
-    // Spread a glance over the neck and skull. The mouth travels rigidly with the head.
+    // Head and neck: nods with each step in the walk, drops to the ground to sniff, carries low and
+    // forward when it has a threat, and stays level while the body sits or lies.
     const float Aim=FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,(Look-GetActorLocation()).Rotation().Yaw);
     LookYaw=FMath::FInterpTo(LookYaw,FMath::Clamp(Aim,-45.f,45.f),Dt,7.f);
-    const double Pitch=2+1.7*Breath+3*Attention-6*Gait-25*Spring-(bReturning ? 7 : 0);
-    const FQuat NeckTurn=FRotator(Pitch*.48,LookYaw*.44,0).Quaternion();
-    const FQuat Gaze=FRotator(Pitch,LookYaw+1.6*FMath::Sin(Time*1.83),2.5*FMath::Sin(Time*1.3)).Quaternion();
-    const FVector Head=At(Neck)+Shift+NeckTurn.RotateVector(At(Skull)-At(Neck));
+    const double Nod=2.5*Gait*(1-Trot)*FMath::Sin(4*PI*Stride)-3*Gallop*FMath::Sin(2*PI*Stride);
+    const double Pitch=2+1.7*Breath+3*Attention-6*Gait-25*Spring-(bReturning ? 7 : 0)+Nod
+        -38*Sniff-6*Alert-20*S-4*L;
+    const double Twitch=Sniff*3*FMath::Sin(Time*31.f);
+    const double HeadRoll=2.5*FMath::Sin(Time*1.3)+34*ShakeEnv*FMath::Sin(2*PI*7.5f*Shake+.9f);
+    const FQuat NeckTurn=Q*FRotator(Pitch*.48,LookYaw*.44,HeadRoll*.4).Quaternion();
+    const FQuat Gaze=Q*FRotator(Pitch,LookYaw+1.6*FMath::Sin(Time*1.83)+Twitch,HeadRoll).Quaternion();
+    const FVector NeckBase=BodyPoint(At(Neck));
+    const FVector Head=NeckBase+NeckTurn.RotateVector(At(Skull)-At(Neck));
     const FVector Bite=Head+Gaze.RotateVector(At(Mouth)-At(Skull));
-    Set(Neck,At(Neck)+Shift,NeckTurn);
+    Set(Neck,NeckBase,NeckTurn);
     Set(Skull,Head,Gaze);
     Set(Mouth,Bite,Gaze);
     MouthAnchor->SetRelativeLocationAndRotation(Bite+Body->GetRelativeLocation(),Gaze);
-    // Both ears prick up at the command, then swivel independently.
+    // Ears flick on their own, prick forward at a command or a threat, and fold back at a gallop.
     for (int I=0; I<2; ++I)
     {
-        const double Flick=FMath::Pow(FMath::Max(0.,FMath::Sin(Time*2.3+I*2.8)),18.);
-        const FQuat Swivel=FRotator(9*Flick-10*Attention,0,(I ? -1 : 1)*(7*Flick-4*Attention)).Quaternion();
+        const double Flick=FMath::Pow(FMath::Max(0.,FMath::Sin(Time*2.3+I*2.8)),18.)*(1-Alert);
+        const FQuat Swivel=FRotator(9*Flick-10*Attention-12*Alert+14*Gallop,0,(I ? -1 : 1)*(7*Flick-4*Attention-5*Alert)).Quaternion();
         Set(Ears[I],Head+Gaze.RotateVector(At(Ears[I])-At(Skull)),Gaze*Swivel);
     }
     if (Jaw!=INDEX_NONE)
     {
-        const double Pant=bReturning ? 0. : (2.2+.8*Gait)*FMath::Sin(Time*11.2);
+        // Mouth closed when carrying; otherwise a relaxed pant that opens wide after a hard run.
+        const double Pant=bReturning ? 0. : (1.5+2*Gait)*FMath::Sin(Time*11.2)+Exertion*(6+5*FMath::Sin(Time*9.5))+3*Growl;
         Set(Jaw,Head+Gaze.RotateVector(At(Jaw)-At(Skull)),Gaze*FRotator(Pant+8*Spring,0,0).Quaternion());
     }
 
-    FVector Base=At(Tail[0])+Shift;
+    // Tail: a loose happy wag at rest near the handler, held up and still on alert, down when seated.
+    const double Happy=(1-Alert)*FMath::Clamp(1.-Gait,0.,1.);
+    const double WagAmp=((bHusky ? 6 : 9)+9*Happy)*(1-.8*Alert)+30*ShakeEnv;
+    const double WagRate=4.7+2.8*Happy-2*Alert+10*ShakeEnv;
+    FVector Base=BodyPoint(At(Tail[0]));
     for (int I=0; I<3; ++I)
     {
-        const double Wag=(bHusky ? 8 : 12)*(1+.38*I)*FMath::Sin(Time*4.7-I*.52);
-        const FQuat Bend=FRotator((bHusky ? 4 : -21)*Gait,Wag,bHusky ? Wag*.6 : 0).Quaternion();
+        const double Wag=WagAmp*(1+.38*I)*FMath::Sin(Time*WagRate-I*.52);
+        const double Carry=(bHusky ? 4 : -21)*Gait+Alert*(bHusky ? 8 : 16)-38*S-28*L;
+        const FQuat Bend=Q*FRotator(Carry,Wag,bHusky ? Wag*.6 : 0).Quaternion();
         Set(Tail[I],Base,Bend);
         if (I<2) Base+=Bend.RotateVector(At(Tail[I+1])-At(Tail[I]));
     }
 
-    // Four-beat walk, diagonal trot and staggered gallop. The planted part of
-    // the cycle moves backward at travel speed, then the toes roll into swing.
+    // Legs. Four-beat walk, diagonal trot and staggered gallop: the planted part of the cycle moves
+    // backward at travel speed, then the toes roll into swing. Each limb keeps its bone lengths (IK),
+    // and folds under the body to sit or lie.
     for (int I=0; I<4; ++I)
     {
         const FLeg& Leg=Legs[I];
         const bool Front=I<2;
+        const double L1=(At(Leg.Knee)-At(Leg.Upper)).Size(), L2=(At(Leg.Hock)-At(Leg.Knee)).Size(), L3=(At(Leg.Paw)-At(Leg.Hock)).Size();
         const double Offset=FMath::Lerp(Front ? .5*(I%2) : .5*(1-I%2)-.25*(1-Trot),
             (Front ? 0. : .5)+(I%2)*.12-(I==3 ? 1. : 0.),Gallop);
         const double Cycle=FMath::Fmod(Stride+Offset+2.,1.);
@@ -123,27 +200,44 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float StageSpeed)
         const double Reach=Span*Gait*(Swing>0 ? -FMath::Cos(PI*Swing) : 1-2*Cycle/Stance);
         const double Lift=Gait*(9+6*Gallop)*FMath::Square(FMath::Sin(PI*Swing));
         FVector Paw=At(Leg.Paw)+FVector(Reach,0,0);
+        double Ground=At(Leg.Paw).Z;
         if (!bPaddling)
         {
-            const FVector Ground=Body->GetComponentTransform().TransformPosition({Paw.X,Paw.Y,0});
+            const FVector World=Body->GetComponentTransform().TransformPosition({Paw.X,Paw.Y,0});
             FHitResult Hit;
-            if (GetWorld()->LineTraceSingleByChannel(Hit,Ground+FVector(0,0,18),Ground-FVector(0,0,25),
+            if (GetWorld()->LineTraceSingleByChannel(Hit,World+FVector(0,0,18),World-FVector(0,0,25),
                 ECC_Visibility,FCollisionQueryParams(SCENE_QUERY_STAT(DogFeet),false,this)) && Hit.ImpactNormal.Z>.6)
-                Paw.Z+=FMath::Clamp(Hit.ImpactPoint.Z-Ground.Z,-11.,11.);
+                Ground+=FMath::Clamp(Hit.ImpactPoint.Z-World.Z,-11.,11.);
         }
-        Paw.Z+=Lift;
-        const FVector Hip=At(Leg.Upper)+Shift+FVector(Reach*.23,0,0);
-        const FVector Hock=At(Leg.Hock)+Paw-At(Leg.Paw)+FVector(-Reach*(Front ? .1 : .27)+Lift*(Front ? .3 : -.3),0,0);
-        const FVector Knee=At(Leg.Knee)+FMath::Lerp(Hip-At(Leg.Upper),Hock-At(Leg.Hock),.45)
-            +FVector((Front ? -.44 : .48)*Lift,0,0);
+        Paw.Z=Ground+Lift;
+        FVector Hock=Paw+(At(Leg.Hock)-At(Leg.Paw))+FVector(-Reach*(Front ? .1 : .27)+Lift*(Front ? .3 : -.3),0,0);
+        const FVector Hip=BodyPoint(At(Leg.Upper));
+        // Seated: hind paws tuck forward under the hips with the hocks flat on the ground.
+        // Lying: forelegs stretch out in front with the forearms down; hind legs folded as when seated.
+        const double Fold=Front ? 0. : FMath::Max<double>(S,L);
+        if (Fold>0)
+        {
+            const FVector Tuck(Hip.X+.35*L1,At(Leg.Paw).Y,Ground);
+            Paw=FMath::Lerp(Paw,Tuck,Fold);
+            Hock=FMath::Lerp(Hock,Tuck-FVector(L3*.95,0,-3),Fold);
+        }
+        if (Front && L>0)
+        {
+            const FVector Out(At(Leg.Paw).X+.6*(L1+L2),At(Leg.Paw).Y,Ground);
+            Paw=FMath::Lerp(Paw,Out,L);
+            Hock=FMath::Lerp(Hock,Out-FVector(L3*.95,0,-2),L);
+        }
+        Hock=Paw+(Hock-Paw).GetSafeNormal()*L3;
+        // Elbows point back, stifles forward.
+        const FVector Knee=SolveJoint(Hip,Hock,L1,L2,FVector(Front ? -1 : 1,0,0));
         auto Segment=[&](int A,int B,const FVector& Start,const FVector& End)
         {
             Set(A,Start,FQuat::FindBetweenVectors(At(B)-At(A),End-Start));
         };
         Segment(Leg.Upper,Leg.Knee,Hip,Knee);
         Segment(Leg.Knee,Leg.Hock,Knee,Hock);
-        Segment(Leg.Hock,Leg.Paw,Hock,Paw);
-        Set(Leg.Paw,Paw,FRotator(-Lift*1.65,0,0).Quaternion());
+        Segment(Leg.Hock,Leg.Paw,Hock,Hock+(Paw-Hock).GetSafeNormal()*L3);
+        Set(Leg.Paw,Hock+(Paw-Hock).GetSafeNormal()*L3,FRotator(-Lift*1.65,0,0).Quaternion());
     }
 
     const auto& Bones=Body->GetSkinnedAsset()->GetRefSkeleton();

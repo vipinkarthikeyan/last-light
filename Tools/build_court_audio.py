@@ -4,7 +4,7 @@ this same file via Unreal's Python commandlet to import the resulting WAVs.
 from pathlib import Path
 
 folder = Path(__file__).resolve().parents[1] / "SourceAssets" / "Audio"
-names = ["Rasp", "Cry", "Snap", "Step", "Impact", "Pistol", "Carbine", "Swing", "Flare", "Supply", "Splash", "Stroke"]
+names = ["Rasp", "Cry", "Snap", "Step", "Impact", "Pistol", "Carbine", "Swing", "Flare", "Supply", "Splash", "Stroke", "DogBark", "DogGrowl", "DogPant"]
 
 def generate():
     import numpy as np
@@ -13,7 +13,7 @@ def generate():
     folder.mkdir(exist_ok=True)
     rate = 44100
     rng = np.random.default_rng(19)
-    for name, seconds in zip(names, [1.55,1.8,.55,.28,.45,1.1,.78,.36,1.4,.42,1.5,.75]):
+    for name, seconds in zip(names, [1.55,1.8,.55,.28,.45,1.1,.78,.36,1.4,.42,1.5,.75,.6,1.6,1.7]):
         t = np.arange(round(rate*seconds))/rate
         def band(x, a, b):
             y = signal.sosfilt(signal.butter(2, [a,b], fs=rate, btype="bandpass", output="sos"), x)
@@ -60,6 +60,37 @@ def generate():
                 env = (t>=at)*np.exp(-np.maximum(t-at,0)/life)
                 x += rng.uniform(.25,.7)*env*np.sin(2*np.pi*f0*(1+2.2*np.maximum(t-at,0)/life*.02)*np.maximum(t-at,0))
             x = np.tanh(x*.8)
+        elif name == "DogBark":
+            # Two barks ("ruff-ruff"): a harsh, pitch-rising then falling pulse train through dog formants.
+            x = np.zeros_like(t)
+            for start, gain, base in ((.02, 1., 470.), (.25, .78, 430.)):
+                u = np.maximum(t - start, 0)
+                env = (t >= start) * np.minimum(1, u / .008) * np.exp(-np.maximum(u - .05, 0) / .065)
+                f0 = base * (1 + .25 * np.exp(-((u - .025) / .02) ** 2) - .3 * np.minimum(u / .16, 1))
+                f0 = f0 * (1 + .035 * noise(20, 90))
+                pulse = signal.sawtooth(2 * np.pi * np.cumsum(f0) / rate, .1)
+                src = pulse + .55 * noise(300, 6000)
+                voc = band(src, 480, 880) + .65 * band(src, 1150, 1800) + .35 * band(src, 2300, 3300) + .4 * band(src, 110, 220)
+                x += gain * env * voc
+            x = np.tanh(x * 1.3)
+        elif name == "DogGrowl":
+            # A low rattling growl: irregular vocal-fry pulses with a slow throb.
+            rise = np.minimum(1, t / .14) * np.minimum(1, (seconds - t) / .3)
+            f0 = 92 * (1 + .12 * noise(1, 4) + .05 * noise(15, 45))
+            fry = signal.sawtooth(2 * np.pi * np.cumsum(f0) / rate, .05)
+            rattle = .6 + .4 * np.sign(np.sin(2 * np.pi * np.cumsum(24 + 6 * noise(2, 8)) / rate))
+            src = fry * rattle + .35 * noise(150, 3000)
+            x = (band(src, 180, 360) + .7 * band(src, 560, 900) + .35 * band(src, 1300, 2000)) * rise * (.75 + .25 * np.sin(2 * np.pi * 2.6 * t))
+            x = np.tanh(x * .9)
+        elif name == "DogPant":
+            # Quick open-mouthed breaths, out stronger than in.
+            x = np.zeros_like(t)
+            breath = .29
+            for k in range(int(seconds / breath)):
+                for phase, gain in ((0, 1.), (.14, .62)):
+                    c = .05 + k * breath + phase
+                    x += gain * np.exp(-((t - c) / .035) ** 2) * (band(rng.normal(size=t.size), 700, 3800) + .5 * band(rng.normal(size=t.size), 1000, 1500))
+            x = x * np.minimum(1, t / .05)
         elif name == "Supply":
             x = tone(740)*decay(.088) + (t>.11)*tone(1108)*np.exp(-abs(t-.11)/.082)
         else:

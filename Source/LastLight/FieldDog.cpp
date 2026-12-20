@@ -1,4 +1,5 @@
 #include "FieldDog.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "CampusGame.h"
 #include "CharlesWaves.h"
 #include "CharlesWeather.h"
@@ -248,8 +249,10 @@ void AFieldDog::Tick(float Dt)
     if (Fetching()) Goal=bReturning ? P : Supply->GetActorLocation();
     const FVector Delta=Goal-Here;
     const float Dist=Delta.Size2D();
-    const bool Resting=!Fetching() && !Target && !AtHeel && Player->GetVelocity().Size2D()<20 && FVector::Dist2D(P,Here)<260;
-    const bool Travel=!Resting && Dist>(Target ? 79 : 44);
+    // Rest only once in place beside the handler, never piled up where they arrived.
+    const bool Resting=!Fetching() && !Target && !AtHeel && Player->GetVelocity().Size2D()<20 && Dist<110;
+    Mood(Dt,Rules,Player,Target,Resting);
+    const bool Travel=!Resting && Shake<=0 && Dist>(Target ? 79 : 44);
     const FVector Look=Travel || Target ? Goal : P;
     const float Yaw=(Look-Here).Rotation().Yaw;
     const float Turn=FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,double(Yaw));
@@ -295,6 +298,78 @@ void AFieldDog::Tick(float Dt)
         }
     }
     Animate(Dt,Look);
+}
+
+void AFieldDog::Mood(float Dt, ACampusGameMode* Rules, AStudentCharacter* Player, ACampusZombie* Target, bool bResting)
+{
+    const FVector Here=GetActorLocation();
+    const float Speed=GetVelocity().Size2D();
+    const float Voice=bHusky ? 1.12f : .94f;
+    BarkCooldown=FMath::Max(0.f,BarkCooldown-Dt);
+    GrowlCooldown=FMath::Max(0.f,GrowlCooldown-Dt);
+    PantCooldown=FMath::Max(0.f,PantCooldown-Dt);
+
+    // The nearest infected that is up and hunting: dogs read a threat long before it reaches you.
+    float Near=1e9f;
+    for (auto* Z : Rules->Zombies)
+        if (IsValid(Z) && Z->IsAlive() && Z->bAware && !Z->bFeeder)
+            Near=FMath::Min(Near,float(FVector::Dist2D(Z->GetActorLocation(),Here)));
+    const bool bThreat=Near<1600.f && !Rules->InCinematic();
+    Alert=FMath::FInterpTo(Alert,bThreat ? 1.f : 0.f,Dt,bThreat ? 5.f : 1.5f);
+    if (bThreat && (!bAlerted || (Near<900.f && BarkCooldown<=0)) && BarkCooldown<=0)
+    {
+        Rules->Sound(TEXT("DogBark"),Here+FVector(0,0,40),.75f,Voice*FMath::FRandRange(.95f,1.05f));
+        BarkCooldown=FMath::FRandRange(4.5f,8.f);
+    }
+    bAlerted=bThreat;
+
+    // Rest: sit after a few seconds beside a stationary handler, lie down if it goes on; a threat or
+    // a move brings the dog straight back to its feet.
+    RestTime=bResting && !bPaddling && !bThreat ? RestTime+Dt : 0.f;
+    const bool bSit=RestTime>2.5f, bLie=RestTime>(bHusky ? 16.f : 12.f);
+    Sit=FMath::FInterpTo(Sit,bSit ? 1.f : 0.f,Dt,bSit ? 2.2f : 8.f);
+    Lie=FMath::FInterpTo(Lie,bLie ? 1.f : 0.f,Dt,bLie ? 1.2f : 8.f);
+
+    Growl=FMath::FInterpTo(Growl,Target ? 1.f : 0.f,Dt,6.f);
+    if (Target && GrowlCooldown<=0)
+    {
+        Rules->Sound(TEXT("DogGrowl"),Here+FVector(0,0,40),.6f,Voice*FMath::FRandRange(.94f,1.04f));
+        GrowlCooldown=3.4f;
+    }
+
+    // Exertion builds with speed and fades at rest; a winded dog pants audibly.
+    Exertion=FMath::Clamp(Exertion+(Speed/650.f-.16f)*Dt*.55f,0.f,1.f);
+    if (Exertion>.35f && Speed<140 && PantCooldown<=0)
+    {
+        Rules->Sound(TEXT("DogPant"),Here+FVector(0,0,40),.18f+.25f*Exertion,Voice);
+        PantCooldown=1.6f;
+    }
+
+    // Nose down every so often while ambling or standing.
+    if (!bThreat && !Target && !Fetching() && Speed<260 && Sit<.2f && !bPaddling)
+    {
+        SniffTimer-=Dt;
+        if (SniffTimer<=0) { SniffTime=FMath::FRandRange(1.4f,2.6f); SniffTimer=FMath::FRandRange(7.f,14.f); }
+    }
+    SniffTime=FMath::Max(0.f,SniffTime-Dt);
+    Sniff=FMath::FInterpTo(Sniff,SniffTime>0 ? 1.f : 0.f,Dt,5.f);
+
+    // Out of the river: stop, shake hard from head to tail, throw water, and stay darker for a while.
+    if (bPaddling) Wetness=1.f;
+    if (bWasPaddling && !bPaddling)
+    {
+        Shake=1.4f;
+        Rules->Sound(TEXT("Stroke"),Here,.5f,1.35f);
+    }
+    bWasPaddling=bPaddling;
+    if (Shake>0)
+    {
+        Shake=FMath::Max(0.f,Shake-Dt);
+        const FVector Side=GetActorRightVector()*(FMath::RandBool() ? 1.f : -1.f);
+        Rules->Spray(Here+FVector(0,0,15),Side+FVector(0,0,.35f),3,330.f,true);
+    }
+    Wetness=FMath::Max(0.f,Wetness-Dt/150.f);
+    if (Coat) Coat->SetScalarParameterValue(TEXT("Wet"),Wetness);
 }
 
 void AFieldDog::TakePosition(float Seconds,float Dt)
