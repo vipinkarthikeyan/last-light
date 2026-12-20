@@ -1,6 +1,7 @@
 #include "CampusGame.h"
 #include "InfectedAnim.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/PhysicalAnimationComponent.h"
 #include "Components/SphereComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
@@ -683,6 +684,7 @@ ACampusZombie::ACampusZombie()
     Skull->SetGenerateOverlapEvents(false);
     Skull->SetCollisionResponseToAllChannels(ECR_Ignore);
     Skull->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    Physical = CreateDefaultSubobject<UPhysicalAnimationComponent>(TEXT("PhysicalAnimation"));
 }
 
 void ACampusZombie::BeginPlay()
@@ -788,6 +790,7 @@ void ACampusZombie::Setup(EZombieKind InKind, int32 Wave, FRandomStream& R)
         GetMesh()->AddLocalOffset(FVector(0,0,50));
     }
     JerkTimer = R.FRandRange(.5f, 3.f);
+    UseRagdollBodies();
     if (Skin)
     {
         const FLinearColor Tones[] = {{1.f, 1.f, 1.f}, {.86f, .92f, .84f}, {.95f, .86f, .82f}, {.78f, .8f, .86f}};
@@ -900,7 +903,9 @@ void ACampusZombie::TakeHit(float Damage, const FVector& From, const FVector& Po
         GM->Splat(GetActorLocation() + Dir * 60 + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), 0.f),
                   FVector::UpVector, FMath::FRandRange(45.f, 85.f));
     }
-    if (!bLimp && Kind!=EZombieKind::Crawler && Point.Z<GetActorLocation().Z-24)
+    const bool bLegHit = Kind!=EZombieKind::Crawler && Point.Z<GetActorLocation().Z-24;
+    const bool bSecondLeg = bLegHit && bLimp;
+    if (bLegHit && !bLimp)
     {
         Speed*=.56f;
         bLimp=true;
@@ -916,6 +921,9 @@ void ACampusZombie::TakeHit(float Damage, const FVector& From, const FVector& Po
         return;
     }
     RecoilFrom(Dir.GetSafeNormal2D(), bHeavy ? .65f : .32f, bHeavy ? 490.f : 265.f);
+    if (bSecondLeg && Strain != EStrain::Brute) GoDown(Dir);
+    else PhysicalHit(Point, Dir, (bHeavy ? 950.f : 570.f) * (bHead ? 1.3f : 1.f) * (Strain == EStrain::Brute ? .45f : 1.f),
+                     bHeavy ? .75f : .5f);
 }
 
 void ACampusZombie::RecoilFrom(const FVector& Direction, float Duration, float Force)
@@ -1013,7 +1021,10 @@ void ACampusZombie::Die(const FVector& Fling, bool bSever)
             }
         }
     }
-    if (UPhysicsAsset* Body = GM ? GM->RagdollFor(GetMesh()) : nullptr) GetMesh()->SetPhysicsAsset(Body, true);
+    React = 0.f;
+    if (UPhysicsAsset* Body = GM ? GM->RagdollFor(GetMesh()) : nullptr)
+        if (GetMesh()->GetPhysicsAsset() != Body) GetMesh()->SetPhysicsAsset(Body, true);
+    if (Physical) Physical->ApplyPhysicalAnimationSettingsBelow(TEXT("Hips"), FPhysicalAnimationData(), true);
     if (GetMesh()->GetPhysicsAsset())
     {
         // Ragdoll: the body is thrown along the line of the blow. Freeze the clip so the
@@ -1023,6 +1034,7 @@ void ACampusZombie::Die(const FVector& Fling, bool bSever)
         GetMesh()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
         GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
         GetMesh()->SetSimulatePhysics(true);
+        GetMesh()->SetAllBodiesPhysicsBlendWeight(1.f);
         GetMesh()->SetEnableGravity(true);
         GetMesh()->WakeAllRigidBodies();
         GetMesh()->SetAllPhysicsLinearVelocity(Fling);
@@ -1077,6 +1089,7 @@ void ACampusZombie::Tick(float Dt)
             GetMesh()->PutAllRigidBodiesToSleep();   // settled: stop twitching on the ground
         return;
     }
+    TickReact(Dt);
     StateTime += Dt;
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     auto* GM = Mode(GetWorld());
@@ -1986,6 +1999,28 @@ void ACampusGameMode::TickCapture(float Dt)
         }
     float ShotTime = 4.5f;
     FParse::Value(FCommandLine::Get(), TEXT("ShotTime="), ShotTime);
+    // -ShotReact: strike the nearest infected 0.12 s before the frame (a physical hit reaction).
+    // -ShotDowned: shoot its legs out 2 s before the frame.
+    {
+        const bool bReact = FParse::Param(FCommandLine::Get(), TEXT("ShotReact"));
+        const bool bDowned = FParse::Param(FCommandLine::Get(), TEXT("ShotDowned"));
+        const float Lead = bDowned ? 2.f : .12f;
+        if ((bReact || bDowned) && ShotPhase == 0 && !bShotStruck && ShotSettle > ShotTime - Lead && Zombies.Num() && IsValid(Zombies.Last()))
+            if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+            {
+                bShotStruck = true;
+                ACampusZombie* Z = Zombies.Last();
+                Z->Health = 100;
+                const FVector From = Player->GetActorLocation();
+                if (bDowned)
+                {
+                    const FVector Shin = Z->GetActorLocation() - FVector(0, 0, 60);
+                    Z->TakeHit(1, From, Shin, false, false, false);
+                    Z->TakeHit(1, From, Shin, false, false, false);
+                }
+                else Z->TakeHit(1, From, Z->GetMesh()->GetBoneLocation(TEXT("Spine1")) + FVector(0, 0, 10), true, false, false);
+            }
+    }
     if (ShotPhase == 0 && ShotSettle > ShotTime)
     {
         IStreamingManager::Get().StreamAllResources(8.f);
@@ -2115,6 +2150,66 @@ void ACampusGameMode::VerifyRagdoll(AStudentCharacter* Player)
         for (auto& W : Dead) Left += W.IsValid() ? 1 : 0;
         UE_LOG(LogTemp, Display, TEXT("Ragdoll: %d of %d corpses remain after sinking"), Left, Dead.Num());
         bCheckPassed &= Left == 0;
+        // Hit reactions: a tough lurker takes a torso blow, then two leg shots.
+        SpawnZombie(Player->GetActorLocation() + Player->GetActorForwardVector() * 420 + FVector(0, 0, 10), EZombieKind::Walker);
+        Reactor = Zombies.Last();
+        Reactor->MakeLurker();
+        Reactor->Health = 100;
+        ++CheckStep;
+    }
+    else if (CheckStep == 4 && Elapsed > 14.f && Reactor.IsValid())
+    {
+        auto* M = Reactor->GetMesh();
+        ReactSpan = FVector::Dist(M->GetBoneLocation(TEXT("Head")), M->GetBoneLocation(TEXT("Hips")));
+        {
+            const float Stand = float(M->GetBoneLocation(TEXT("Head")).Z - (Reactor->GetActorLocation().Z - Reactor->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+            const bool bUp = Stand > 125;
+            UE_LOG(LogTemp, Display, TEXT("Ragdoll check %s | living infected stands upright (head %.1f cm above feet, sim=%d)"),
+                   bUp ? TEXT("PASS") : TEXT("FAIL"), Stand, M->IsAnySimulatingPhysics() ? 1 : 0);
+            bCheckPassed &= bUp;
+        }
+        ReactBase = Reactor->GetActorTransform().InverseTransformPosition(M->GetBoneLocation(TEXT("Head")));
+        Reactor->TakeHit(1, Player->GetActorLocation(), M->GetBoneLocation(TEXT("Spine1")), true, false, false);
+        const bool bSim = M->IsSimulatingPhysics(TEXT("Spine1")) && !M->IsSimulatingPhysics(TEXT("Hips"));
+        UE_LOG(LogTemp, Display, TEXT("Ragdoll check %s | chest simulates, hips stay animated"), bSim ? TEXT("PASS") : TEXT("FAIL"));
+        bCheckPassed &= bSim;
+        ReactPeak = 0;
+        ++CheckStep;
+    }
+    else if (CheckStep == 5 && Reactor.IsValid())
+    {
+        auto* M = Reactor->GetMesh();
+        const FVector Head = Reactor->GetActorTransform().InverseTransformPosition(M->GetBoneLocation(TEXT("Head")));
+        ReactPeak = FMath::Max(ReactPeak, float(FVector::Dist(Head, ReactBase)));
+        const float Span = FVector::Dist(M->GetBoneLocation(TEXT("Head")), M->GetBoneLocation(TEXT("Hips")));
+        if (Span > ReactSpan * 1.35f || Span < ReactSpan * .5f)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Ragdoll check FAIL | body stretched during reaction (%.1f vs %.1f)"), Span, ReactSpan);
+            bCheckPassed = false;
+        }
+        if (Elapsed > 15.5f)
+        {
+            const bool bBack = !M->IsSimulatingPhysics(TEXT("Spine1")) && Reactor->React <= 0;
+            UE_LOG(LogTemp, Display, TEXT("Ragdoll check %s | reaction peak %.1f cm, back to animation %s"),
+                   bBack && ReactPeak > 4 && ReactPeak < 90 ? TEXT("PASS") : TEXT("FAIL"), ReactPeak, bBack ? TEXT("yes") : TEXT("no"));
+            bCheckPassed &= bBack && ReactPeak > 4 && ReactPeak < 90;
+            const FVector Shin = Reactor->GetActorLocation() - FVector(0, 0, 60);
+            Reactor->TakeHit(1, Shin - Reactor->GetActorForwardVector() * 200, Shin, false, false, false);
+            Reactor->TakeHit(1, Shin - Reactor->GetActorForwardVector() * 200, Shin, false, false, false);
+            ++CheckStep;
+        }
+    }
+    else if (CheckStep == 6 && Elapsed > 17.5f && Reactor.IsValid())
+    {
+        const float HeadZ = float(Reactor->HeadLocation().Z);
+        FHitResult Hit;
+        FCollisionQueryParams Q;
+        Q.AddIgnoredActor(Reactor.Get());
+        GetWorld()->LineTraceSingleByChannel(Hit, Reactor->GetActorLocation(), Reactor->GetActorLocation() - FVector(0, 0, 400), ECC_WorldStatic, Q);
+        const float Above = HeadZ - float(Hit.ImpactPoint.Z);
+        const bool bDown = Reactor->bDowned && Reactor->Kind == EZombieKind::Crawler && Reactor->IsAlive() && Above < 95;
+        UE_LOG(LogTemp, Display, TEXT("Ragdoll check %s | two leg shots: crawling, head %.1f cm above ground"), bDown ? TEXT("PASS") : TEXT("FAIL"), Above);
+        bCheckPassed &= bDown;
         UE_LOG(LogTemp, Display, TEXT("Ragdoll checks %s"), bCheckPassed ? TEXT("PASSED") : TEXT("FAILED"));
         ++CheckStep;
         FPlatformMisc::RequestExit(false);

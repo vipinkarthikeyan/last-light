@@ -168,3 +168,12 @@ Killed infected use a 13-body ragdoll built at runtime (`Source/LastLight/Ragdol
 6 seconds. After 30 seconds they sink away, or vanish at once if off screen. At most 16 stay at a time.
 Add `-VerifyRagdoll -benchmark -nullrhi` to check that every body type ends up on the ground and is
 cleared (`Ragdoll checks PASSED`). Use `-HeroShot=... -ShotCorpses` to capture four fresh kills.
+
+Hit reactions (`Source/LastLight/HitReact.cpp`) work as follows:
+- Living infected carry the same bodies, kinematic until struck.
+- A hit hands the chest, head and arms to physics for 0.5 to 0.9 seconds. The impulse lands where the
+  blow struck, and physical-animation motors pull the pose back. A heavy blow moves the head about
+  24 cm. Brutes take less than half the impulse.
+- A second leg hit drops a walker or runner (not a brute) into a crawl.
+- Capture with `-ShotDuel -ShotReact` or `-ShotDuel -ShotDowned -ShotPitch=-38`.
+- `-ReactMotor=` and `-ReactKick=` scale the motor strength and impulse for tuning.

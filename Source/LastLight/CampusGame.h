@@ -164,6 +164,15 @@ public:
     void MakeCorpse(FRandomStream& Rand);         // a victim lying in the snow
     FVector HeadLocation() const;
     void BeginSink();                             // corpse sinks out of sight, then is removed
+    // Physics-driven hit reactions (HitReact.cpp): the upper body takes the impulse at the
+    // impact point while motors pull it back to the animated pose.
+    void PhysicalHit(const FVector& Point, const FVector& Dir, float Kick, float Length);
+    void GoDown(const FVector& Dir);              // legs shot out: collapses and keeps crawling
+    void TickReact(float Dt);
+    void UseRagdollBodies();
+    UPROPERTY() class UPhysicalAnimationComponent* Physical = nullptr;
+    float React = 0.f, ReactLength = .5f;
+    bool bDowned = false;
     float DeadTime = 0.f;
     bool bSinking = false;
 
@@ -379,6 +388,10 @@ private:
     void TickCapture(float Dt);
     void VerifyInfected(AStudentCharacter* Player);
     void VerifyRagdoll(AStudentCharacter* Player);
+    TWeakObjectPtr<ACampusZombie> Reactor;
+    FVector ReactBase = FVector::ZeroVector;
+    float ReactSpan = 0, ReactPeak = 0;
+    bool bShotStruck = false;
 public:
     class UPhysicsAsset* RagdollFor(class USkeletalMeshComponent* Mesh);
     void TrimCorpses();
