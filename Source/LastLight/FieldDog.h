@@ -1,0 +1,46 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "FieldDog.generated.h"
+
+class AStudentCharacter;
+class ACampusZombie;
+class ACampusGameMode;
+class ACampusPickup;
+enum class EPickup : uint8;
+
+UCLASS()
+class LASTLIGHT_API AFieldDog : public ACharacter
+{
+    GENERATED_BODY()
+public:
+    AFieldDog();
+    void Join(AStudentCharacter* Player, bool IsHusky);
+    void TakePosition(float Seconds,float Dt);
+    virtual void Tick(float Dt) override;
+    bool IsHusky() const { return bHusky; }
+    bool Fetch(ACampusGameMode* Rules, EPickup Kind);
+    void CancelFetch();
+    bool Fetching() const { return Supply.IsValid(); }
+    FString Duty() const;
+    float Recovery = 0;
+private:
+    void BuildModel();
+    void Animate(float Dt, const FVector& Look, float StageSpeed = -1.f);
+    void Regroup(AStudentCharacter* Player);
+    bool Clear(const FVector& From, const FVector& To, const AActor* Ignore) const;
+    ACampusZombie* ChooseTarget(ACampusGameMode* Rules, AStudentCharacter* Player) const;
+    bool bHusky = false, bPaddling = false;
+    float Stride = 0, Lunge = 0, Blocked = 0, LookYaw = 0;
+    TWeakObjectPtr<ACampusPickup> Supply;
+    UPROPERTY() class UStaticMeshComponent* Cargo;
+    float FetchTime = 0;
+    bool bReturning = false;
+    UPROPERTY() class UPoseableMeshComponent* Body;
+    UPROPERTY() USceneComponent* MouthAnchor;
+    TArray<FTransform> Rest, Pose;
+    struct FLeg { int32 Upper, Knee, Hock, Paw; };
+    FLeg Legs[4]{};
+    int32 Torso, Neck, Skull, Mouth, Tail[3], Ears[2], Jaw = INDEX_NONE;
+    float Gait = 0, MotionTime = 0, Attention = 0;
+};

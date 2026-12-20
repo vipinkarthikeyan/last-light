@@ -147,15 +147,23 @@ void Waterfront(UWorld* W)
     for (int S : {-1,1}) Cable.Tube({-390,930.+148*S,659},{-390,930.+149*S,226},1,1,5,true);
     for (const FVector O : {FVector(-121,-188,47),FVector(-787,187,-41),FVector(-111,428,68)})
     {
-        auto Arc=[&](int K,double Radius)
+        // Shared cross sections prevent cracks on the outer edge of the ring in close-ups.
+        auto Ring=[&](FMeshData& Mesh,int K,double Radius,double Thickness)
         {
-            const double Angle=K*PI/24;
-            return O+FVector(Radius*FMath::Cos(Angle),0,Radius*FMath::Sin(Angle));
+            auto Vertex=[&](int I,int J)
+            {
+                const double Angle=I*PI/24, Roll=J*PI/8;
+                const FVector Radial(FMath::Cos(Angle),0,FMath::Sin(Angle));
+                const FVector Normal=Radial*FMath::Cos(Roll)+FVector::YAxisVector*FMath::Sin(Roll);
+                return Mesh.Vert(O+Radial*Radius+Normal*Thickness,Normal);
+            };
+            for (int J=0; J<16; ++J)
+                Mesh.Quad(Vertex(K,J),Vertex(K+1,J),Vertex(K+1,J+1),Vertex(K,J+1));
         };
         for (int K=0;K<48;++K)
         {
-            (K%12<3 ? Tape : Rescue).Tube(Arc(K,34),Arc(K+1,34),8,8,10,true);
-            Cable.Tube(Arc(K,44),Arc(K+1,44),1,1,6,false);
+            Ring(K%12<3 ? Tape : Rescue,K,34,8);
+            Ring(Cable,K,44,1);
         }
     }
     for (int I=-5;I<=5;++I)

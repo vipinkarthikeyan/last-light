@@ -9,8 +9,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Camera/CameraActor.h"
-#include "Camera/CameraComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 namespace
@@ -150,6 +150,20 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
     Announce(TEXT("LAST LIGHT     /     DAY 41"),4);
     Notify(TEXT("DISPATCH    A patrol left a trauma kit and a pistol on the sailing dock."));
     Wave=1;
+    // Use the actual pickup meshes. The dock objective awards both together.
+    auto Supply = [&](const TCHAR* Name, FVector At, float Yaw)
+    {
+        auto* M = Hero::Prop(Name);
+        if (!M) return;
+        const FVector Size = M->GetBounds().BoxExtent;
+        FVector Thin = FVector::ZeroVector;
+        Thin[Size.X < Size.Y ? (Size.X < Size.Z ? 0 : 2) : (Size.Y < Size.Z ? 1 : 2)] = 1;
+        const FQuat Flat = FQuat::FindBetweenNormals(Thin, FVector::UpVector);
+        const FRotator R = (FQuat(FVector::UpVector, FMath::DegreesToRadians(Yaw)) * Flat).Rotator();
+        if (auto* A = Hero::Place(GetWorld(), M, At, R, false)) DockSupplies.Add(A);
+    };
+    Supply(TEXT("medical_box"), {-21380,26000,-134.8}, -16);
+    Supply(TEXT("service_pistol"), {-21342,26013,-134.8}, 29);
 
     for (int I=0;I<2;++I)
     {
@@ -165,6 +179,7 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
         Body->RegisterComponent();
         Body->PlayAnimation(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle")),true);
     }
+    if (!bCapture) PlayCinematic(ECine::Prologue);
 }
 
 bool ACampusGameMode::AtTask(const FVector& P) const
@@ -199,15 +214,57 @@ FVector ACampusGameMode::Guide(const FVector& P) const
     return Sites[Stage];
 }
 
-static void RescueAircraft(UWorld* W,AActor*& Body,AActor*& Rotor)
+// The cabin has flat door rails, a rounded belly and compound curves around the windscreen.
+static void Airframe(Hero::FMeshData& Hull,Hero::FMeshData& Glass,Hero::FMeshData& Frame,Hero::FMeshData& Trim)
+{
+    struct FSection { double X, Width, Floor, Roof; };
+    const FSection Form[] = {
+        {-324,32,9,80},{-272,65,-22,93},{-215,93,-63,99},{-174,109,-93,103},
+        {-128,111,-109,105},{0,111,-112,105},{124,109,-108,102},{161,102,-103,96},
+        {204,93,-96,76},{250,78,-85,39},{279,57,-71,9},{296,32,-56,-16},{301,1,-39,-36}
+    };
+    constexpr int Segments=40;
+    auto Point=[&](int I,int J)
+    {
+        const FSection& S=Form[I];
+        const double A=2*PI*J/Segments;
+        auto Profile=[](double V){return FMath::Sign(V)*FMath::Pow(FMath::Abs(V),.68);};
+        return FVector(S.X,S.Width*Profile(FMath::Cos(A)),.5*(S.Roof+S.Floor+(S.Roof-S.Floor)*Profile(FMath::Sin(A))));
+    };
+    auto Normal=[&](int I,int J)
+    {
+        const FVector Along=Point(FMath::Min(I+1,int(UE_ARRAY_COUNT(Form))-1),J)-Point(FMath::Max(I-1,0),J);
+        return FVector::CrossProduct(Point(I,J+1)-Point(I,J-1),Along).GetSafeNormal();
+    };
+    for (int I=0; I+1<int(UE_ARRAY_COUNT(Form)); ++I)
+    {
+        for (int J=0; J<Segments; ++J)
+        {
+            const int K=J>30 ? J-Segments : J;
+            const bool Canopy = I>=7 && I<10 && K>=-1 && K<21;
+            const bool SideWindow = I>=5 && I<7 && ((K>=-1 && K<4) || (K>=16 && K<21));
+            const bool Stripe = (K==-4 || K==23) && I>=1 && I<=9;
+            auto& Surface = Canopy || SideWindow ? Glass : Stripe ? Trim : Hull;
+            auto V=[&](int A,int B){return Surface.Vert(Point(A,B),Normal(A,B));};
+            Surface.Quad(V(I,J),V(I+1,J),V(I+1,J+1),V(I,J+1));
+            if (Canopy && (I==7 || I==9))
+            {
+                const int Edge=I==7 ? I : I+1;
+                Frame.Tube(Point(Edge,J),Point(Edge,J+1),3,3,6,false);
+            }
+        }
+        if (I>=7 && I<10)
+            for (int J : {-1,3,10,17,21}) Frame.Tube(Point(I,J),Point(I+1,J),3,3,7,false);
+    }
+}
+
+static void RescueAircraft(UWorld* W,AActor*& Body,AActor*& Rotor,UProceduralMeshComponent*& Tail,UMaterialInstanceDynamic*& Pulse)
 {
     Body=Hero::NewActor(W);
     Rotor=Hero::NewActor(W);
-    Hero::FMeshData Hull,Glass,Frame,Fan;
-    Hull.Tube({-280,0,20},{150,0,0},81,124,18,true);
-    Glass.Tube({150,0,0},{269,0,-28},123,72,18,true);
-    Hull.Tube({269,0,-28},{303,0,-43},72,15,18,true);
-    Hull.Tube({-268,0,32},{-813,0,96},67,18,12,true);
+    Hero::FMeshData Hull,Glass,Frame,Fan,Trim,Tips,FinRotor,Strobe;
+    Airframe(Hull,Glass,Frame,Trim);
+    Hull.Tube({-268,0,39},{-813,0,96},56,18,18,true);
     Frame.Tube({-800,0,87},{-875,0,252},32,23,7,true);
     Frame.Box({-748,0,86},{38,151,7});
     Frame.Tube({0,0,90},{0,0,198},11,10,12,true);
@@ -217,16 +274,82 @@ static void RescueAircraft(UWorld* W,AActor*& Body,AActor*& Rotor)
         Frame.Tube({240,S*94.,-148},{277,S*94.,-115},7,7,10,true);
         for (int J : {-1,1}) Frame.Tube({J*117.,S*60.,-54},{J*117.,S*94.,-148},6,6,8,true);
         Hull.Tube({-234,S*52.,100},{92,S*52.,100},32,42,12,true);
-        Glass.Box({69,S*111.,15},{58,7,41});
-        Frame.Box({-91,S*104.,-11},{81,7,74});
-        Fan.Box({S*346.,0,0},{339,14,3});
-        Fan.Box({0,S*346.,0},{14,339,3});
+        Frame.Box({-91,S*104.,-4},{81,8,68});
+        Hull.Box({-91,S*113.,-4},{78,2,65});
+        Frame.Box({-91,S*116.,26},{67,2,29});
+        Glass.Box({-91,S*119.,26},{64,2,26});
+        Frame.Box({-91,S*122.,26},{3,2,26});
+        Frame.Box({-30,S*118.,-18},{10,2,2});
+        Trim.Box({-91,S*116.,-45},{78,2,8});
+        Frame.Tube({-173,S*111.,-75},{37,S*111.,-75},3,3,8,true);
+        Frame.Tube({-170,S*119.,-115},{129,S*119.,-115},3,3,8,true);
+        for (int J : {-1,1})
+            Frame.Tube({J*124.,S*85.,-89},{J*124.,S*119.,-115},3,3,8,true);
+        // Turbine intakes and exhausts, access panel louvres and high visibility blade tips.
+        Frame.Tube({92,S*52.,100},{98,S*52.,100},35,35,18,true);
+        for (int K=0;K<6;++K)
+            Frame.Box({-205.+K*10,S*83.,100},{2,3,15});
+        Frame.Tube({-168,S*60.,105},{-260,S*65.,113},24,19,12,true);
+        Fan.Box({S*327.,0,0},{317,14,3});
+        Fan.Box({0,S*327.,0},{14,317,3});
+        Tips.Box({S*664.,0,0},{20,14,3});
+        Tips.Box({0,S*664.,0},{14,20,3});
+        FinRotor.Box({S*56.,0,0},{55,3,7});
+        FinRotor.Box({0,0,S*56.},{7,3,55});
     }
-    Hero::Emit(Body,Hull,Hero::Paint(Body,{.61f,.26f,.055f},.45f,.34f),false);
+    for (int K=0; K<2; ++K)
+        Trim.Tube({-574.-K*62,0,71.+6.5*K},{-600.-K*62,0,74.+6.5*K},36-4*K,35-4*K,18,false);
+    Frame.Tube({-835,0,163},{-835,47,163},12,10,10,true);
+    Frame.Tube({0,0,130},{0,0,172},42,25,14,true);
+    Frame.Tube({0,0,172},{0,0,204},16,18,14,true);
+    Frame.Tube({183,0,-91},{188,0,-121},18,14,14,true);
+    Frame.Tube({258,0,-69},{245,0,-116},2,1,6,true);
+    Strobe.Tube({-875,0,258},{-875,0,273},10,8,10,true);
+    auto* Ivory=Hero::Paint(Body,{.87f,.79f,.62f},.15f,.38f);
+    Hero::Emit(Body,Trim,Ivory,false);
+    Hero::Emit(Rotor,Tips,Ivory,false);
+    Pulse=UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Light")),Body);
+    Pulse->SetVectorParameterValue("Color",FLinearColor(1,.012f,.003f));
+    Hero::Emit(Body,Strobe,Pulse,false);
+    auto* Search=NewObject<USpotLightComponent>(Body);
+    Search->SetupAttachment(Body->GetRootComponent());
+    Search->SetRelativeLocationAndRotation({188,0,-128},FRotator(-67,0,0));
+    Search->SetIntensityUnits(ELightUnits::Candelas);
+    Search->SetIntensity(42000);
+    Search->SetAttenuationRadius(5600);
+    Search->SetInnerConeAngle(9);
+    Search->SetOuterConeAngle(19);
+    Search->SetLightColor({.86f,.94f,1});
+    Search->SetCastShadows(true);
+    Search->RegisterComponent();
+    Hero::Emit(Body,Hull,Hero::Paint(Body,{.78f,.21f,.035f},.27f,.34f),false);
     Hero::Emit(Body,Glass,Hero::Paint(Body,{.023f,.049f,.065f},.71f,.1f),false);
     auto* Steel=Hero::Paint(Body,{.033f,.039f,.045f},.57f,.32f);
     Hero::Emit(Body,Frame,Steel,false);
     Hero::Emit(Rotor,Fan,Steel,false);
+    Tail=Hero::Emit(Body,FinRotor,Steel,false);
+    Tail->SetRelativeLocation({-835,48,163});
+}
+
+void ACampusGameMode::PoseAircraft(float Approach, float Departure)
+{
+    if (!IsValid(Aircraft) || !IsValid(Blades)) return;
+    // Ease into a low hover over the H. Climb clear of the roof before banking toward the river.
+    const float T = Departure;
+    const float Turn = FMath::SmoothStep(.6f, 4.5f, T);
+    const float Out = FMath::Max(0.f, T-2.6f);
+    const float Travel = 186*Out*Out;
+    const float Sink = Approach*FMath::SmoothStep(0.f, 4.f, Approach);
+    const FVector Flight=Sites[5]+FVector(260-550*Sink-Travel,-35*Sink+Travel*.21f,
+        104+85*Sink+8*FMath::Sin(Elapsed*3)+1130*FMath::SmoothStep(0.f,4.4f,T)+Out*108);
+    const FRotator Attitude(-7*Turn+4*FMath::Sin(PI*FMath::SmoothStep(0.f,6.f,Approach)),
+        10+158*Turn,FMath::Min(Approach,5.f)-12*FMath::Sin(PI*Turn));
+    Aircraft->SetActorLocationAndRotation(Flight,Attitude);
+    const auto Pose=Aircraft->GetActorTransform();
+    Blades->SetActorLocationAndRotation(Pose.TransformPosition({0,0,194}),
+        Pose.GetRotation()*FQuat(FVector::UpVector,Elapsed*31.7));
+    TailRotor->SetRelativeRotation(FRotator(Elapsed*7140,0,0));
+    Beacon->SetScalarParameterValue("Intensity",FMath::Fmod(Elapsed,1.15f)<.125f ? 2400.f : .6f);
 }
 void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
 {
@@ -234,16 +357,19 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
     Player->bInteracting=false;
     Sound(TEXT("Supply"),Player->GetActorLocation());
     Player->Scrap+=2;
-    SpawnTimer=1;
+    SpawnTimer=5.f;
     switch (Stage)
     {
     case 0:
+        for (auto* A : DockSupplies) if (IsValid(A)) A->Destroy();
+        DockSupplies.Reset();
         ++Player->Kits;
         Player->Give(EWeapon::Pistol);
         Notify(TEXT("PISTOL + FIELD KIT     Dispatch needs power. Return up the gangway."));
         break;
     case 1:
-        SwitchGrid(true);
+        PlayCinematic(ECine::Power);
+        if (!InCinematic()) SwitchGrid(true);
         Player->Ammo+=24;
         AlertNear(Sites[1],4800);
         Notify(TEXT("RADIO    This is Jo. We're trapped in classroom four. Eli is bleeding."));
@@ -273,7 +399,9 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         Rescue=38;
         Player->Ammo+=42;
         Player->Flares+=2;
-        RescueAircraft(GetWorld(),Aircraft,Blades);
+        RescueAircraft(GetWorld(),Aircraft,Blades,TailRotor,Beacon);
+        PoseAircraft(Rescue);
+        PlayCinematic(ECine::Inbound);
         Notify(bSaved ? TEXT("JO    We stopped the bus. Pilot inbound. Take the stairs up to the roof.")
                       : TEXT("PILOT    Convoy lost. Return to the roof via the stairs. Hold until I arrive."));
         break;
@@ -281,16 +409,7 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         bWon=true;
         BannerTime=ToastTime=0;
         Phase=EPhase::Won;
-        if (auto* PC=Cast<APlayerController>(Player->GetController()))
-        {
-            auto* Shot=GetWorld()->SpawnActor<ACameraActor>(FVector(-14960,-14420,857),FRotator(-7,44,0));
-            if (Shot)
-            {
-                BarricadeActors.Add(Shot);
-                Shot->GetCameraComponent()->FieldOfView=67;
-                PC->SetViewTargetWithBlend(Shot,1.3f);
-            }
-        }
+        PlayCinematic(ECine::Departure);
         return;
     }
     ++Stage;
@@ -300,13 +419,19 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
 
 void ACampusGameMode::CallPack(const FVector& At)
 {
-    if (Alive()>14) return;
+    if (!CanSpawnInfected() || (Run==ERun::Waves && Phase!=EPhase::Fighting)) return;
+    // Try both sides for a single hunter. It uses one of the remaining wave slots.
     for (int S : {-1,1})
     {
         const FVector P=At+FVector(S*240,410,0);
         FHitResult Hit;
-        if (GetWorld()->LineTraceSingleByChannel(Hit,P,P-FVector(0,0,195),ECC_Pawn) && Hit.ImpactNormal.Z>.8)
-            SpawnZombie(Hit.ImpactPoint+FVector(0,0,102),EZombieKind::Runner,EStrain::Hunter);
+        if (!GetWorld()->LineTraceSingleByChannel(Hit,P,P-FVector(0,0,195),ECC_Pawn) || Hit.ImpactNormal.Z<=.8) continue;
+        const int32 Before=Zombies.Num();
+        SpawnZombie(Hit.ImpactPoint+FVector(0,0,102),EZombieKind::Runner,EStrain::Hunter);
+        if (Zombies.Num()==Before) continue;
+        if (Run==ERun::Waves) --ToSpawn;
+        SpawnTimer=FMath::Max(SpawnTimer,5.f);
+        return;
     }
 }
 void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
@@ -324,9 +449,7 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
     if (Stage==5)
     {
         Rescue=FMath::Max(0.f,Rescue-Dt);
-        const FVector Flight=Sites[5]+FVector(260-550*Rescue,-35*Rescue,100+85*Rescue+10*FMath::Sin(Elapsed*3));
-        Aircraft->SetActorLocationAndRotation(Flight,FRotator(0,10,FMath::Min(Rescue,8.f)));
-        Blades->SetActorLocationAndRotation(Flight+FVector(0,0,194),FRotator(0,Elapsed*1150,0));
+        PoseAircraft(Rescue);
     }
     const bool Ready=AtTask(P) && Player->bInteracting && Rescue<=0;
     Hold=Ready ? Hold+Dt : 0;
@@ -339,8 +462,8 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
         Z->Destroy();
         return true;
     });
-    if (Stage==0 || (SpawnTimer-=Dt)>0 || Alive()>=9) return;
-    SpawnTimer=Stage==5 ? 2.15f : 5.2f;
+    if (Stage==0 || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
+    SpawnTimer=Stage==5 ? 6.f : 10.f;
     const bool Roof=Stage==5 && P.Y>-16200 && P.Z>170;
     const bool Lab=P.Z<-80 && P.X>-15000;
     for (int I=0;I<8;++I)
@@ -362,6 +485,15 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
 
 void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
 {
+    if (bWon)
+    {
+        auto* PC = Cast<APlayerController>(Player->GetController());
+        bCheckPassed &= bSaved && !bGridPending && DockSupplies.IsEmpty() && PC
+            && !PC->IsMoveInputIgnored() && !PC->IsLookInputIgnored() && IsValid(Aircraft);
+        UE_LOG(LogTemp,Display,TEXT("Expedition check %s"),bCheckPassed ? TEXT("PASS") : TEXT("FAIL"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     Player->bGodMode=true;
     if (CheckStep++<18) return;
     if (CheckStep==19)
@@ -423,6 +555,21 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
         UE_LOG(LogTemp,Display,TEXT("Inventory and barricade %s"),bCheckPassed ? TEXT("PASS") : TEXT("FAIL"));
     }
     if (CheckStep%14!=0) return;
+    const auto* Controller=Cast<APlayerController>(Player->GetController());
+    bCheckPassed &= Controller && Controller->GetViewTarget()==Player && Player->CanAct();
+    if (Stage==0) bCheckPassed &= DockSupplies.Num()==2;
+    if (Stage==2)
+    {
+        int32 Powered=0;
+        for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+        {
+            TInlineComponentArray<UPointLightComponent*> Lights(*It);
+            for (auto* L : Lights)
+                if (L->ComponentHasTag("DriveLight") && L->Intensity>0) ++Powered;
+        }
+        bCheckPassed &= Powered>0 && !bGridPending;
+        UE_LOG(LogTemp,Display,TEXT("Memorial Drive circuit: %d live lights"),Powered);
+    }
     Player->SetActorLocation(Sites[Stage],false,nullptr,ETeleportType::TeleportPhysics);
     FHitResult Hit;
     FCollisionQueryParams Q;
@@ -433,10 +580,4 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
     Rescue=0;
     Player->bInteracting=true;
     Hold=1.35f;
-    if (Stage==5)
-    {
-        StoryTick(.01f,Player);
-        FPlatformMisc::RequestExit(false);
-        UE_LOG(LogTemp,Display,TEXT("Expedition check %s"),bCheckPassed && bWon && bSaved ? TEXT("PASS") : TEXT("FAIL"));
-    }
 }

@@ -1,4 +1,5 @@
 #include "CampusGame.h"
+#include "FieldDog.h"
 #include "InfectedAnim.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/PhysicalAnimationComponent.h"
@@ -246,6 +247,9 @@ void AStudentCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::C, IE_Pressed, this, &AStudentCharacter::Craft);
     Input->BindKey(EKeys::B, IE_Pressed, this, &AStudentCharacter::BuildCover);
     Input->BindKey(EKeys::G, IE_Pressed, this, &AStudentCharacter::Leave);
+    Input->BindKey(EKeys::K, IE_Pressed, this, &AStudentCharacter::CallDogs);
+    Input->BindKey(EKeys::J, IE_Pressed, this, &AStudentCharacter::FetchKit);
+    Input->BindKey(EKeys::L, IE_Pressed, this, &AStudentCharacter::FetchAmmo);
     Input->BindAction("Weather", IE_Pressed, this, &AStudentCharacter::WeatherChange);
     Input->BindAction("Shove", IE_Pressed, this, &AStudentCharacter::Shove);
     Input->BindAction("Flare", IE_Pressed, this, &AStudentCharacter::ThrowFlare);
@@ -273,10 +277,10 @@ void AStudentCharacter::Forward(float V) { if (CanAct()) AddMovementInput(GetAct
 void AStudentCharacter::Right(float V) { if (CanAct()) AddMovementInput(GetActorRightVector(), V); }
 void AStudentCharacter::Turn(float V) { if (Health > 0) { AddControllerYawInput(V); Sway.X = FMath::Clamp(Sway.X + V * .6f, -3.f, 3.f); } }
 void AStudentCharacter::Look(float V) { if (Health > 0) { AddControllerPitchInput(V); Sway.Y = FMath::Clamp(Sway.Y + V * .6f, -3.f, 3.f); } }
-void AStudentCharacter::ToggleLight() { Flashlight->ToggleVisibility(); }
+void AStudentCharacter::ToggleLight() { if (CanAct()) Flashlight->ToggleVisibility(); }
 void AStudentCharacter::SprintOn() { bSprint = true; bAiming = false; }
 void AStudentCharacter::SprintOff() { bSprint = false; }
-void AStudentCharacter::InteractOn() { bInteracting = true; }
+void AStudentCharacter::InteractOn() { if (CanAct()) bInteracting = true; }
 void AStudentCharacter::InteractOff() { bInteracting = false; }
 void AStudentCharacter::JumpOn()
 {
@@ -286,9 +290,9 @@ void AStudentCharacter::JumpOn()
 }
 void AStudentCharacter::SkipCine() { if (auto* GM = Mode(GetWorld())) GM->SkipCinematic(); }
 void AStudentCharacter::JumpOff() { StopJumping(); }
-void AStudentCharacter::TriggerOn() { bTrigger = true; Attack(); }
+void AStudentCharacter::TriggerOn() { if (CanAct()) { bTrigger = true; Attack(); } }
 void AStudentCharacter::TriggerOff() { bTrigger = false; }
-void AStudentCharacter::AimOn() { bAiming = WeaponSpec(Current).bRanged; }
+void AStudentCharacter::AimOn() { bAiming = CanAct() && WeaponSpec(Current).bRanged; }
 void AStudentCharacter::AimOff() { bAiming = false; }
 void AStudentCharacter::Restart()
 {
@@ -435,7 +439,8 @@ void AStudentCharacter::Tick(float Dt)
     HitFeedback = FMath::Max(0.f, HitFeedback - Dt);
     Recoil = FMath::Max(0.f, Recoil - Dt * 7.f);
     TracerTime = FMath::Max(0.f, TracerTime - Dt);
-    const bool HideHands=bCleanView || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
+    const auto* GM = Mode(GetWorld());
+    const bool HideHands=bCleanView || (GM && (GM->InCinematic() || GM->bWon)) || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
     if (Arms->bHiddenInGame!=HideHands)
     {
         Arms->SetHiddenInGame(HideHands);
@@ -1373,6 +1378,7 @@ void ACampusPickup::Setup(EPickup InKind, EWeapon InWeapon, float RespawnSeconds
 void ACampusPickup::Tick(float Dt)
 {
     Super::Tick(Dt);
+    if (bReserved) return;
     if (Hidden > 0)
     {
         Hidden -= Dt;
@@ -1403,6 +1409,12 @@ void ACampusPickup::Tick(float Dt)
         break;
     }
     GM->Sound(TEXT("Supply"), GetActorLocation(), .32f);
+    Consume();
+}
+
+void ACampusPickup::Consume()
+{
+    bReserved = false;
     if (Respawn > 0) { Hidden = Respawn; SetActorHiddenInGame(true); Glint->SetVisibility(false); }
     else Destroy();
 }
@@ -1446,7 +1458,7 @@ void ACampusGameMode::Sound(FName Name, const FVector& At, float Gain, float Pit
         UGameplayStatics::PlaySoundAtLocation(this, Sample, At, Gain, Pitch, 0, Falloff);
 }
 
-bool ACampusGameMode::Frozen() const { return bCapture && !bCaptureLive; }
+bool ACampusGameMode::Frozen() const { return (bCapture && !bCaptureLive) || (Run == ERun::Story && InCinematic()); }
 
 void ACampusGameMode::BuildCampus()
 {
@@ -1949,6 +1961,19 @@ void ACampusGameMode::BuildCampus()
 void ACampusGameMode::PlacePickups()
 {
     struct FSpot { FVector At; EPickup Kind; EWeapon Weapon; float Respawn; };
+    // Single-use caches along the story route. The dock objective still requires interaction.
+    if (Run==ERun::Story)
+    {
+        for (const FVector& Site : {FVector(-19450,24150,0), FVector(-17150,17600,0),
+             FVector(-14500,13450,0), FVector(-14200,-4810,-451), FVector(-21800,-18200,446),
+             FVector(-14200,-14450,463)})
+            for (int Sign : {-1,1})
+                if (auto* Box=GetWorld()->SpawnActor<ACampusPickup>(Site+FVector(Sign*145,0,0),FRotator::ZeroRotator))
+                {
+                    Box->Setup(Sign<0 ? EPickup::Health : EPickup::Ammo, EWeapon::Crowbar,0);
+                    Pickups.Add(Box);
+                }
+    }
     const FSpot Spots[] = {
         {{-6300, -1760, 0}, EPickup::Weapon, EWeapon::Bat, 0},
         {{-1500, 1720, 0},  EPickup::Weapon, EWeapon::Machete, 0},
@@ -2028,6 +2053,14 @@ void ACampusGameMode::TickFlare(float Dt)
 
 void ACampusGameMode::ResetRound()
 {
+    if (InCinematic()) EndCinematic(true);
+    for (auto* Dog : Dogs) if (IsValid(Dog)) Dog->Destroy();
+    Dogs.Reset();
+    bHeel = false;
+    for (auto* A : DockSupplies) if (IsValid(A)) A->Destroy();
+    DockSupplies.Reset();
+    TailRotor = nullptr;
+    Beacon = nullptr;
     if (IsValid(Flare)) Flare->Destroy();
     Flare = nullptr;
     FlareLight = nullptr;
@@ -2047,14 +2080,13 @@ void ACampusGameMode::ResetRound()
     Aircraft=Blades=nullptr;
     SwitchGrid(Run!=ERun::Story);
     Stop=Stage=0;
-    Hold=Rescue=EscapeTime=0;
+    Hold=Rescue=EscapeTime=Flyout=0;
     bSaved=false;
     for (auto& D : Decals) if (D.IsValid()) D->DestroyComponent();
     Decals.Empty();
     Pools.Empty();
     Jets.Empty();
     Droplets.Empty();
-    if (InCinematic()) EndCinematic(true);
     CineBars = 0;
     LastKilled = nullptr;
     UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.f);
@@ -2066,7 +2098,7 @@ void ACampusGameMode::ResetRound()
         Luggage->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
         Luggage->WakeAllRigidBodies();
     }
-    bWon = false; Barricade = 0; Elapsed = 0;
+    bWon = false; Barricade = 0; Elapsed = PlayTime = 0;
     Wave = 0; ToSpawn = 0; SpawnTimer = 0;
     Phase = EPhase::Intermission;
     PhaseTimer = 8.f;
@@ -2103,6 +2135,19 @@ void ACampusGameMode::ResetRound()
         if (Player->GetController()) Player->GetController()->SetControlRotation(FRotator(Pitch, Yaw, 0));
         Player->Flashlight->SetVisibility(false);
         Player->ResetLoadout();
+        const bool Review = FParse::Param(FCommandLine::Get(), TEXT("ShotDogs"));
+        if ((!bCapture || Review) && !FParse::Param(FCommandLine::Get(), TEXT("NoDogs"))
+            && !FParse::Param(FCommandLine::Get(), TEXT("VerifyInfected")) && !FParse::Param(FCommandLine::Get(), TEXT("VerifyRagdoll")))
+        {
+            FActorSpawnParameters Params;
+            Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            for (bool Husky : {false, true})
+                if (auto* Dog = GetWorld()->SpawnActor<AFieldDog>(Start, FRotator::ZeroRotator, Params))
+                {
+                    Dog->Join(Player, Husky);
+                    Dogs.Add(Dog);
+                }
+        }
     }
     PlacePickups();
     if (Run!=ERun::Waves)
@@ -2125,6 +2170,7 @@ void ACampusGameMode::ResetRound()
         Phase = EPhase::Fighting;
         Wave = 3;
         BannerTime = 0; ToastTime = 0;
+        if (FParse::Param(FCommandLine::Get(),TEXT("ShotDogs"))) return;
         FString CineSpec;
         if (FParse::Value(FCommandLine::Get(), TEXT("ShotCine="), CineSpec))
         {
@@ -2180,24 +2226,36 @@ void ACampusGameMode::ResetRound()
 void ACampusGameMode::Announce(const FString& Text, float Seconds) { Banner = Text; BannerTime = Seconds; }
 void ACampusGameMode::Notify(const FString& Text) { Toast = Text; ToastTime = 3.f; }
 
-int32 ACampusGameMode::Alive() const
+int32 ACampusGameMode::Alive(bool bIncludeFeeders) const
 {
     int32 Count = 0;
-    for (auto* Z : Zombies) if (IsValid(Z) && Z->IsAlive() && !Z->bFeeder) ++Count;
+    for (auto* Z : Zombies)
+        if (IsValid(Z) && Z->IsAlive() && (bIncludeFeeders || !Z->bFeeder)) ++Count;
     return Count;
+}
+
+bool ACampusGameMode::CanSpawnInfected() const
+{
+    if (bWon || InCinematic()) return false;
+    if (Run == ERun::Story) return Stage > 0 && Alive() < (Stage == 5 ? 4 : 3);
+    if (Run != ERun::Waves) return false;
+    // Reserve room for the feeder to wake without making it a required kill.
+    if (Phase == EPhase::Barricade) return Alive(true) < 2;
+    return Phase == EPhase::Fighting && ToSpawn > 0 && Alive(true) < 2 + (Wave - 1) / 2;
 }
 
 void ACampusGameMode::StartWave()
 {
     Zombies.RemoveAll([](const ACampusZombie* Z) { return !IsValid(Z); });   // removed corpses
     ++Wave;
-    ToSpawn = 5 + 3 * Wave;
+    ToSpawn = 3 + Wave;
     SpawnTimer = 0.f;
     Phase = EPhase::Fighting;
     Announce(Wave == FinalWave ? FString::Printf(TEXT("WAVE %d  -  FINAL WAVE"), Wave) : FString::Printf(TEXT("WAVE %d"), Wave), 3.5f);
     if (auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) WaveKillBase = Player->Kills;
     WaveClock = 0;
     if (Run == ERun::Waves && !bCapture) PlayCinematic(ECine::WaveStart);
+    if (InCinematic()) SpawnTimer = 4.f;  // let the player deal with the staged group first
 }
 
 bool ACampusGameMode::FindSpawnPoint(FVector& Out)
@@ -2242,6 +2300,8 @@ void ACampusGameMode::SpawnZombie(const FVector& At, EZombieKind Kind, EStrain S
 void ACampusGameMode::ZombieKilled(ACampusZombie* Zombie)
 {
     LastKilled = Zombie;
+    // A full encounter may have an overdue spawn. Don't replace a kill immediately.
+    SpawnTimer = FMath::Max(SpawnTimer, Run == ERun::Story ? (Stage == 5 ? 3.f : 6.f) : 2.f);
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (Player) { ++Player->Kills; if (Player->Kills%2==0) ++Player->Scrap; }
     const float Roll = Rand.FRand();
@@ -2395,6 +2455,33 @@ void ACampusGameMode::VerifyInfected(AStudentCharacter* Player)
     {
         ResetRound();
         Check(!Flare && FlareTime == 0 && Player->Flares == 2 && Player->ShoveCooldown == 0 && Alive() == 0, TEXT("restart and dormant feeders"));
+        Check(Alive(true) == 1, TEXT("one dormant feeder"));
+        // Skip the openers, then try to overfill each wave with screamer calls.
+        for (int32 I = 1; I <= FinalWave; ++I)
+        {
+            StartWave();
+            SkipCinematic();
+            const int32 Limit = I <= 2 ? 2 : I <= 4 ? 3 : 4;
+            Check(Remaining() == I + 3 && Alive(true) <= Limit, TEXT("opening group and wave total"));
+            for (int32 J = 0; J < 5; ++J)
+                CallPack({-4400., -1200. + J * 420., 100.});
+            Check(Alive(true) == Limit && Remaining() == I + 3, TEXT("screamer respects wave limits"));
+            for (auto* Z : Zombies)
+                if (IsValid(Z) && Z->IsAlive() && !Z->bFeeder) Z->Destroy();
+        }
+        ToSpawn = 0;
+        CallPack({-4400, 0, 100});
+        Check(Alive() == 0, TEXT("no extra hunter after final spawn"));
+        Run = ERun::Story;
+        Stage = 1;
+        for (int32 J = 0; J < 5; ++J) CallPack({-4400., -1200. + J * 420., 100.});
+        Check(Alive() == 3, TEXT("story limit"));
+        Stage = 5;
+        CallPack({-4400, 990, 100});
+        CallPack({-4400, 1250, 100});
+        Check(Alive() == 4, TEXT("extraction limit"));
+        Run = ERun::Waves;
+        Stage = 0;
         UE_LOG(LogTemp, Display, TEXT("Infected checks %s"), bCheckPassed ? TEXT("PASSED") : TEXT("FAILED"));
         ++CheckStep;
         FPlatformMisc::RequestExit(false);
@@ -2525,8 +2612,12 @@ void ACampusGameMode::Tick(float Dt)
 {
     Super::Tick(Dt);
     Elapsed += Dt;
-    BannerTime = FMath::Max(0.f, BannerTime - Dt);
-    ToastTime = FMath::Max(0.f, ToastTime - Dt);
+    if (!InCinematic())
+    {
+        PlayTime += Dt;
+        BannerTime = FMath::Max(0.f, BannerTime - Dt);
+        ToastTime = FMath::Max(0.f, ToastTime - Dt);
+    }
     TickCapture(Dt);
     TickFlare(Dt);
     TickBlood(Dt);
@@ -2602,6 +2693,11 @@ void ACampusGameMode::Tick(float Dt)
         }
     }
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+    if (Player && FParse::Param(FCommandLine::Get(), TEXT("VerifyDogs")))
+    {
+        VerifyDogs(Player);
+        return;
+    }
     if (Player && FParse::Param(FCommandLine::Get(), TEXT("VerifyInfected")))
     {
         VerifyInfected(Player);
@@ -2624,7 +2720,24 @@ void ACampusGameMode::Tick(float Dt)
             if (IsValid(Z) && Z->IsAlive() && Z->bAware)
                 Tension=FMath::Max(Tension,1.f-float(FVector::Distance(Z->GetActorLocation(),Player->GetActorLocation()))/2250.f);
         Weather->Danger=bWon ? 0 : FMath::Clamp(Tension+(Player->Health<35 ? .4f : 0.f),0.f,1.f);
-        Weather->Evacuation=Stage==5 ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0;
+        Weather->Evacuation=Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
+            : Stage==5 ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0.f;
+    }
+    if (InCinematic()) return;
+    if (bWon && Run==ERun::Story)
+    {
+        if (Flyout<15.f)
+        {
+            Flyout+=Dt;
+            PoseAircraft(0,Flyout);
+            if (Flyout>=15.f && Aircraft && Blades)
+            {
+                Aircraft->SetActorHiddenInGame(true);
+                Blades->SetActorHiddenInGame(true);
+            }
+        }
+        if (Player && FParse::Param(FCommandLine::Get(),TEXT("VerifyExpedition"))) VerifyStory(Player);
+        return;
     }
     if (!Player || Player->Health <= 0 || bWon || bCapture) return;
     if (Run==ERun::Explore) return;
@@ -2635,7 +2748,6 @@ void ACampusGameMode::Tick(float Dt)
         return;
     }
 
-    if (InCinematic()) return;   // timers and spawning wait for the sequence
     switch (Phase)
     {
     case EPhase::Intermission:
@@ -2646,8 +2758,7 @@ void ACampusGameMode::Tick(float Dt)
     {
         WaveClock += Dt;
         SpawnTimer -= Dt;
-        const int32 MaxAlive = FMath::Min(6 + 2 * Wave, 18);
-        if (ToSpawn > 0 && SpawnTimer <= 0 && Alive() < MaxAlive)
+        if (SpawnTimer <= 0 && CanSpawnInfected())
         {
             FVector P;
             if (FindSpawnPoint(P))
@@ -2664,14 +2775,14 @@ void ACampusGameMode::Tick(float Dt)
                     Zombies.Last()->MakeLurker();
                 --ToSpawn;
             }
-            SpawnTimer = FMath::Max(.5f, 2.4f - .3f * Wave);
+            SpawnTimer = 5.f - .4f * Wave;
         }
         if (ToSpawn == 0 && Alive() == 0)
         {
             if (Wave >= FinalWave)
             {
                 Phase = EPhase::Barricade;
-                SpawnTimer = 6.f;
+                SpawnTimer = 10.f;
                 Announce(TEXT("SEAL THE DOME"), 4.f);
                 Notify(TEXT("Reach the entrance beneath the Dome and hold E to barricade it."));
                 PlayCinematic(ECine::WaveClear);
@@ -2693,10 +2804,10 @@ void ACampusGameMode::Tick(float Dt)
         // Stragglers keep coming while the player works on the door.
         SpawnTimer -= Dt;
         FVector P;
-        if (SpawnTimer <= 0 && Alive() < 6 && FindSpawnPoint(P))
+        if (SpawnTimer <= 0 && CanSpawnInfected() && FindSpawnPoint(P))
         {
             SpawnZombie(P, Rand.FRand() < .6f ? EZombieKind::Runner : EZombieKind::Walker);
-            SpawnTimer = 6.f;
+            SpawnTimer = 10.f;
         }
         const FVector PlayerLocation = Player->GetActorLocation();
         FHitResult DoorObstruction;
@@ -2894,9 +3005,9 @@ void ACampusGameMode::PlaceVictims()
     // People who did not make it: bodies in the snow, some with something still feeding on them.
     struct FScene { FVector At; int32 Feeders; float Yaw; };
     const FScene Scenes[] = {
-        {{-2950, 520, 0}, 1, 30.f},       // beside the student's suitcase trail
-        {{-7900, -1450, 0}, 2, 160.f},    // on the west walk
-        {{-500, 1620, 0}, 1, 250.f},      // under the lamps by the east wing
+        {{-2950, 520, 0}, 0, 30.f},       // beside the student's suitcase trail
+        {{-7900, -1450, 0}, 1, 160.f},    // on the west walk
+        {{-500, 1620, 0}, 0, 250.f},      // under the lamps by the east wing
         {{1250, -980, 0}, 0, 90.f},       // fell on the forecourt
     };
     for (const FScene& S : Scenes)
@@ -2948,17 +3059,28 @@ void ACampusHUD::DrawHUD()
     const FLinearColor Soft(.88f, .9f, .95f, .92f), Dim(.7f, .74f, .8f, .75f), Warm(1.f, .78f, .45f, 1.f);
     const float M = 36 * S;
 
-    // Wave cinematics: letterbox, title card in the lower third, skip hint. The normal HUD waits.
+    // A 2.39:1 matte, including on ultrawide displays.
+    const float Matte = FMath::Max(0.f, (H - W / 2.39f) * .5f);
     if (GM->CineBars > 0.f)
     {
-        const float Bar = H * .115f * FMath::InterpEaseInOut(0.f, 1.f, GM->CineBars, 2.f);
+        const float Bar = Matte * FMath::InterpEaseInOut(0.f, 1.f, GM->CineBars, 2.f);
         DrawRect(FLinearColor::Black, 0, 0, W, Bar);
         DrawRect(FLinearColor::Black, 0, H - Bar, W, Bar);
     }
     if (GM->InCinematic())
     {
         const float A = GM->CineTitleAlpha;
-        if (A > 0.f && !GM->CineTitle.IsEmpty())
+        if (A > 0.f && GM->Run==ERun::Story)
+        {
+            // Feather the water reflections under the titles without obscuring the skyline.
+            const float X = W * .075f, Y = H - Matte - 161*S;
+            for (int I=0; I<64; ++I)
+                DrawRect(FLinearColor(0,.006f,.012f,A*.63f*FMath::Square((I+1)/64.f)),0,H-Matte-(64-I)*6*S,W,6*S);
+            DrawRect(FLinearColor(Warm.R,Warm.G,Warm.B,A),X,Y+9*S,48*S,3*S);
+            Label(GM->CineSubtitle, X+64*S, Y, FLinearColor(1,.84f,.61f,A), 1.45f*S);
+            Label(GM->CineTitle, X, Y+30*S, FLinearColor(1,.97f,.91f,A), 4.15f*S);
+        }
+        else if (A > 0.f && !GM->CineTitle.IsEmpty())
         {
             const float Y = H * .69f;
             DrawRect(FLinearColor(Warm.R, Warm.G, Warm.B, .85f * A), W / 2 - 34 * S, Y - 14 * S, 68 * S, 2 * S);
@@ -2966,8 +3088,8 @@ void ACampusHUD::DrawHUD()
             if (!GM->CineSubtitle.IsEmpty())
                 Label(GM->CineSubtitle.ToUpper(), W / 2, Y + 50 * S, FLinearColor(Soft.R, Soft.G, Soft.B, .9f * A), .95f * S, true);
         }
-        if (!GM->bCapture)
-            Label(TEXT("SPACE   SKIP"), W - M - 120 * S, H - H * .115f + 22 * S, FLinearColor(Dim.R, Dim.G, Dim.B, .6f * GM->CineBars), .8f * S);
+        if (!GM->bCapture && !FParse::Param(FCommandLine::Get(),TEXT("DogReel")) && !FParse::Param(FCommandLine::Get(),TEXT("StoryFrames")) && !FParse::Param(FCommandLine::Get(),TEXT("StoryReel")))
+            Label(TEXT("SPACE   SKIP"), W - M - 120 * S, H - FMath::Max(36*S, Matte*.55f), FLinearColor(Dim.R, Dim.G, Dim.B, .7f * GM->CineBars), .9f * S);
         return;
     }
 
@@ -3048,19 +3170,35 @@ void ACampusHUD::DrawHUD()
     }
 
     }
-    if (GM->Elapsed<16 || Player->bPack || GM->Run==ERun::Explore)
+    if (GM->PlayTime<16 || Player->bPack || GM->Run==ERun::Explore)
         Label(TEXT("F1   Story      F2   Waves      F3   Free roam      TAB   Pack"),W-M-456*S,M,Soft,.87f*S);
+    if (GM->Dogs.Num() && GM->PlayTime<16 && !Player->bPack)
+        Label(TEXT("J   Fetch kit      L   Fetch ammo      K   Heel / Assist"),W-M-456*S,M+30*S,Warm,.91f*S);
     if (Player->Held>0) Label(TEXT("V    BREAK FREE"),W/2,H*.41f,Warm,1.4f*S,true);
     if (Player->bPack)
     {
         const float X=W-M-396*S,Y=M+65*S;
-        DrawRect({.012f,.024f,.032f,.9f},X-21*S,Y-16*S,417*S,236*S);
+        DrawRect({.012f,.024f,.032f,.9f},X-21*S,Y-16*S,417*S,(GM->Dogs.Num() ? 410 : 236)*S);
         Label(FString::Printf(TEXT("FIELD PACK      /      %d SCRAP"),Player->Scrap),X,Y,Warm,S);
         Label(FString::Printf(TEXT("H     Use field kit      x%d"),Player->Kits),X,Y+45*S,Soft,S);
         Label(TEXT("C     Craft field kit      2 scrap"),X,Y+83*S,Soft,S);
         Label(TEXT("B     Barricade           3 scrap"),X,Y+121*S,Soft,S);
         Label(FString::Printf(TEXT("%d kills     /     %d flares     /     %d rounds"),Player->Kills,Player->Flares,Player->Ammo),
             X,Y+176*S,Dim,.89f*S);
+        if (GM->Dogs.Num())
+        {
+            Label(GM->bHeel ? TEXT("K    Heel   /   Switch to assist") : TEXT("K    Assist   /   Call to heel"),X,Y+220*S,Warm,S);
+            for (int32 I=0; I<GM->Dogs.Num(); ++I)
+            {
+                const auto* Dog = GM->Dogs[I];
+                if (!IsValid(Dog)) continue;
+                const FString State = Dog->Fetching() ? Dog->Duty() : GM->bHeel ? TEXT("Heel") : Dog->Recovery > 0 ?
+                    FString::Printf(TEXT("%ds"), FMath::CeilToInt(Dog->Recovery)) : TEXT("Ready");
+                Label(FString::Printf(TEXT("%s     %s"),Dog->IsHusky() ? TEXT("Husky   /   Guard") : TEXT("Shepherd   /   Intercept"),*State),
+                    X,Y+(260+34*I)*S,Soft,.92f*S);
+            }
+            Label(TEXT("J   Fetch kit       L   Fetch ammo"),X,Y+348*S,Warm,.95f*S);
+        }
     }
     // Health, bottom left.
     const float BarW = 280 * S, BarY = H - M - 8 * S;
@@ -3117,7 +3255,7 @@ void ACampusHUD::DrawHUD()
     }
     if (GM->ToastTime > 0)
         Label(GM->Toast, W / 2, H * .72f, FLinearColor(Soft.R, Soft.G, Soft.B, FMath::Clamp(GM->ToastTime, 0.f, 1.f)), .95f * S, true);
-    if (GM->Elapsed < 14 && !GM->bCapture)
+    if (GM->PlayTime < 14 && !GM->bCapture)
         Label(TEXT("LMB attack   RMB aim   R reload   1-6 weapons   SHIFT sprint   F torch   E interact"),
             W / 2, H - M - 4 * S, Dim, .75f * S, true);
 

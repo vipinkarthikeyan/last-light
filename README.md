@@ -36,6 +36,9 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
   using one field kit or 15 health. G leaves them behind. Follow the ramp into B2, retrieve
   the recording and exit by the far ramp. Take Harvard Bridge to the radio. Return to the
   Cambridge approach, climb the rooftop stairs, survive until the flight arrives and hold E on the H.
+  The dock is quiet. After you collect the supplies, up to three infected can be alive at once.
+  Regular spawns are ten seconds apart. During extraction the limit rises to four and
+  regular spawns are six seconds apart.
 - **F2** starts six waves in Killian Court. Seal the Dome to win.
 - **F3** starts free roam without enemies. Run across Harvard Bridge to the Esplanade or press
   M to cycle through eight landmarks. F4 hides the HUD and weapon. F6 cycles dynamic weather,
@@ -48,14 +51,16 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
 
 ## Wave defense
 
-- **Waves** bring 8 to 23 infected with a 12-second break between waves.
+- **Waves** bring 4 to 9 infected with a 12-second break between waves.
+  The first two waves allow two living infected at once, the middle pair three and the last pair four.
+  A screamer can call one hunter from the remaining wave. The opening cinematic counts toward the wave.
   Crawlers appear in wave 2 and runners in wave 3. About 35% of walkers lurk
   until disturbed. Their shriek alerts nearby infected. With three or fewer
   left, the HUD shows the direction and distance to the nearest one.
-  Dormant feeders do not count toward wave completion.
+  The lone feeder takes a slot but can be left undisturbed to finish the wave.
 - **Encounters:** victims lie in blood-soaked leaves, some with feeders crouched over them.
 - **Final objective:** after wave 6, reach the entrance beneath the Dome and hold E for
-  three seconds while stragglers keep coming.
+  three seconds. Up to two stragglers can be alive at once, arriving ten seconds apart.
 - **Weapons** include a crowbar, baseball bat, machete, fire axe, service pistol
   (12 rounds) and automatic carbine (30 rounds). Headshots do triple damage.
   Gunfire wakes nearby infected. Look near the steps for both guns.
@@ -76,14 +81,73 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
 | --- | --- |
 | WASD / mouse | Move / look |
 | Shift / Space | Sprint / jump |
+| Space or Enter during a cinematic | Skip the current sequence |
 | Left mouse | Attack / fire |
 | Right mouse | Aim with a firearm |
 | R | Reload a firearm or restart after death or victory |
 | V | Shove |
 | Q | Throw a flare toward the crosshair |
+| J / L | Send a dog for a field kit / ammunition |
+| K | Switch between heel and assist, cancelling active fetches |
+| Tab | Check the dogs' assignments and recovery times |
 | 1-6, mouse wheel | Switch weapon |
 | F | Flashlight |
 | Hold E | Interact at the story objective or seal the Dome after wave 6 |
+
+## Your dogs
+
+The [German Shepherd and Husky](Docs/Cinematics/Story/Dogs.png) travel with you in story,
+wave defense and free roam. They match your pace and regroup if separated. In assist mode the
+Shepherd goes for the legs of approaching infected. The Husky protects your flanks, knocks back
+close attackers and can break a grab. Call them to heel to stop attacks. They ignore dormant
+feeders and sleepers, and will not block your shots.
+
+Press **J** for a kit or **L** for 12 rounds. Both dogs can fetch either item. Press both
+keys to send them on separate trips. The dogs look for visible pickups within 30 metres
+and physically carry them back. Kits go into your field pack even at full health. Use **H**
+to treat wounds. Cancelling a trip or losing the route leaves the pickup at its original spot.
+The mission supplies on the dock still require holding E. Use `-NoDogs` to play solo.
+
+Run `-VerifyDogs -NoCinematics -benchmark -nullrhi` for companion checks. For video frames
+of the opening shot with both dogs, add `-DogReel` to the offscreen expedition check.
+For individual [Shepherd](Docs/Cinematics/Story/Shepherd.png) and
+[Husky](Docs/Cinematics/Story/Husky.png) portraits, use
+`-DogPortraits -ResX=1200 -ResY=1200` in a separate run. The PNGs go into `Saved`.
+
+The companion meshes and 4K texture maps come from Grab3D's CC0
+[German Shepherd](https://grab3d.com/models/animals/german-shepherd/) and
+[Siberian Husky](https://grab3d.com/models/animals/husky-dog/). The game uses the
+rigged assets in `Content/Characters/Dogs`. It drives the legs, neck, head, tail
+and carried items from `Source/LastLight/DogModel.cpp`.
+
+To rebuild the assets, place the original `german-shepherd.glb` and `husky-dog.glb`
+in `Saved`. Run `Tools/rig_dogs.py` with Python 3.13, bpy 5.3.1 and NumPy.
+Then run `Tools/import_dogs.py` with Unreal's PythonScript commandlet.
+These steps are only needed when changing the rigs or source models.
+
+## Story cinematics
+
+Four skippable sequences follow the campaign across nine shots. The opening moves from the
+[river](Docs/Cinematics/Story/Charles.png) to the sailing pavilion and the
+[dock supplies](Docs/Cinematics/Story/Supplies.png) before both dogs take their positions.
+Restoring power switches on the
+[bridge lights](Docs/Cinematics/Story/Power.png) and pavilion lamps. Calling rescue reveals
+the [inbound helicopter](Docs/Cinematics/Story/Rescue.png). After boarding, the camera follows
+the flight out over the Charles and shows the outcome of the Field School decision.
+
+Story encounters and the rescue countdown wait while the camera is away. Skipping still
+restores the power and keeps the full 38 seconds until rescue. Add `-NoCinematics` to the
+game launch to disable story and wave sequences, or use F3 for free roam.
+
+For a camera review, use the game launch above with `-VerifyExpedition -benchmark -fps=30`.
+The test moves between objectives automatically and takes the rescue branch.
+
+- Add `-RenderOffscreen -StoryFrames` to capture each midpoint in `Saved/Story_*.png`.
+- Add `-RenderOffscreen -StoryReel` to capture every cinematic frame in `Saved/StoryReel/`.
+  A 1280 × 720 run takes about 1 GB. Repeated runs reuse frame names.
+- Add `-nullrhi -SkipStoryChecks` to exercise early skips. Look for `Expedition check PASS`
+  and the live light count in the log.
+- Use `-VerifyCinematics -benchmark -nullrhi` separately for the 13 wave sequences.
 
 ## World
 

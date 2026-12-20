@@ -1,16 +1,19 @@
-// Wave cinematics for Killian Court: a unique, skippable sequence when each wave begins and when it is
-// cleared, plus a victory sequence. Shots are camera moves (eased dolly, crane or orbit) with tracked
+// Story and wave cinematics share the same skippable camera player.
+// Shots are camera moves (eased dolly, crane or orbit) with tracked
 // focus, letterboxing, title cards, handheld drift and optional slow motion. Some shots stage the wave's
 // first infected so the player sees what is coming; staged infected count toward the wave.
 #include "CampusGame.h"
+#include "FieldDog.h"
 #include "CharlesWeather.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -33,6 +36,81 @@ namespace
 }
 
 // ------------------------------------------------------------------ sequences
+void ACampusGameMode::BuildStoryShots(ECine Type)
+{
+    auto Dolly = [this](FVector Start, FVector Finish, FVector Subject, float Fov, float Seconds, float Stop) -> FCineShot&
+    {
+        auto& S = CineShots.AddDefaulted_GetRef();
+        S.From=Start; S.To=Finish;
+        S.LookFrom=S.LookTo=Subject;
+        S.FovFrom=S.FovTo=Fov;
+        S.Duration=Seconds; S.FStop=Stop; S.Shake=.09f;
+        return S;
+    };
+    switch (Type)
+    {
+    case ECine::Prologue:
+    {
+        // Look across the masts into the sun, then pick up the sign behind the life ring.
+        auto& Dawn = Dolly({-21120,23560,188},{-21230,24400,288},{-57700,58000,1770},59,4.4f,8);
+        Dawn.Arc={65,0,42};
+        Dawn.Title=TEXT("L A S T   L I G H T");
+        Dawn.Subtitle=TEXT("DAY 41     /     CHARLES RIVER");
+        auto& Sign = Dolly({-20061,25602,90},{-20170,25620,155},{-20500,26472,94},47,3.1f,2);
+        Sign.NearFocus={-20121,25812,47};
+        Sign.bPullFocus=true;
+        Sign.LookFrom={-20364,26472,30};
+        auto& Kit = Dolly({-21301,25860,-43},{-21357,25877,-67},{-21365,26003,-129},39,2.8f,4);
+        Kit.Arc={4,0,-8};
+        if (Dogs.Num()==2)
+        {
+            auto* Player=UGameplayStatics::GetPlayerPawn(this,0);
+            const FVector F=Player->GetActorForwardVector(), Side=Player->GetActorRightVector();
+            const FVector Base=Player->GetActorLocation()-FVector(0,0,100);
+            auto& Pair=Dolly(Base-F*133-Side*57+FVector(0,0,14),Base+F*12+FVector(0,0,49),
+                Base+F*174+FVector(0,0,54),63,4.6f,3.5f);
+            Pair.bDogs=true;
+            Pair.Arc=Side*27+FVector(0,0,-9);
+            Pair.LookTo.Z+=12;
+            Pair.FovTo=48;
+        }
+        break;
+    }
+    case ECine::Power:
+    {
+        auto& Bridge = Dolly({-21310,-17860,566},{-22530,-18110,704},{-42000,-18200,895},53,3.4f,5.6f);
+        Bridge.Arc={0,-48,32};
+        auto& Station = Dolly({-20150,25110,62},{-20460,25320,99},{-20500,26472,90},45,2.5f,3.5f);
+        Station.Title=TEXT("MEMORIAL DRIVE");
+        Station.Subtitle=TEXT("POWER RESTORED");
+        break;
+    }
+    case ECine::Inbound:
+    {
+        auto& Flight = Dolly({-34600,-17060,2780},{-34300,-16200,3150},{},52,3.6f,5.6f);
+        Flight.Track=Aircraft;
+        Flight.TrackOffset={-80,0,0};
+        Flight.Arc={-140,0,60};
+        break;
+    }
+    case ECine::Departure:
+    {
+        auto& Lift = Dolly({-13075,-14670,533},{-13500,-15480,955},{},66,3.6f,4);
+        Lift.Track=Aircraft;
+        Lift.TrackOffset={-100,-145,60};
+        Lift.Arc={120,-92,0};
+        auto& Away = Dolly({-12600,-17000,2100},{-13800,-17600,2800},{},52,5.4f,8);
+        Away.Track=Aircraft;
+        Away.TrackOffset={0,0,270};
+        Away.Arc={0,260,250};
+        Away.Title=bSaved ? TEXT("CONVOY SAVED") : TEXT("CONVOY LOST");
+        Away.Subtitle=TEXT("DAY 41     /     EVACUATION");
+        break;
+    }
+    default: break;
+    }
+}
+
 void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
 {
     const FVector Eye = P + FVector(0, 0, 64);
@@ -185,6 +263,10 @@ void ACampusGameMode::PlayCinematic(ECine Type)
     const FVector P = Player->GetActorLocation();
     switch (Type)
     {
+    case ECine::Prologue:
+    case ECine::Power:
+    case ECine::Inbound:
+    case ECine::Departure: BuildStoryShots(Type); break;
     case ECine::WaveStart: BuildWaveStart(CineShots, P); break;
     case ECine::WaveClear: BuildWaveClear(CineShots, P, Player->Kills - WaveKillBase, WaveClock); break;
     case ECine::Victory:
@@ -213,14 +295,15 @@ void ACampusGameMode::PlayCinematic(ECine Type)
         CineCamera->GetCameraComponent()->bConstrainAspectRatio = false;
     }
     Cine = Type;
+    bGridPending = Type == ECine::Power;
     bCineFrozen = false;
     BannerTime = 0;
-    Player->bTrigger = Player->bAiming = false;
+    Player->bTrigger = Player->bAiming = Player->bInteracting = false;
     PC->SetIgnoreMoveInput(true);
     PC->SetIgnoreLookInput(true);
     BeginShot(0);
-    TickCinematic(0.f);   // place the camera before the blend starts
-    PC->SetViewTargetWithBlend(CineCamera, Type == ECine::WaveClear ? .2f : .7f, VTBlend_EaseInOut, 2.f);
+    TickCinematic(0.f);
+    PC->SetViewTarget(CineCamera);
     UE_LOG(LogTemp, Display, TEXT("Cinematic %d for wave %d: %d shots"), int32(Type), Wave, CineShots.Num());
 }
 
@@ -228,14 +311,30 @@ void ACampusGameMode::BeginShot(int32 Index)
 {
     CineShot = Index;
     CineTime = 0;
+    // A real cut discards the previous frame's temporal history and motion vectors.
+    if (auto* Manager = UGameplayStatics::GetPlayerCameraManager(this,0)) Manager->SetGameCameraCutThisFrame();
     FCineShot& S = CineShots[Index];
+    if (S.bDogs && !DogFill)
+    {
+        DogFill=NewObject<UPointLightComponent>(CineCamera);
+        DogFill->SetupAttachment(CineCamera->GetRootComponent());
+        DogFill->SetRelativeLocation({25,-76,112});
+        DogFill->SetIntensityUnits(ELightUnits::Candelas);
+        DogFill->SetIntensity(37);
+        DogFill->SetAttenuationRadius(475);
+        DogFill->SetSourceRadius(45);
+        DogFill->SetLightColor({1,.87f,.71f});
+        DogFill->SetCastShadows(false);
+        DogFill->RegisterComponent();
+    }
+    if (DogFill) DogFill->SetVisibility(S.bDogs);
     auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
     StageEvent(S.Event, Player ? Player->GetActorLocation() : FVector::ZeroVector);
     if (S.TrackCast >= 0 && CineCast.IsValidIndex(S.TrackCast)) S.Track = CineCast[S.TrackCast];
     CineTitle = S.Title;
     CineSubtitle = S.Subtitle;
     // Sound: a low hit under every title card; slow-motion shots drag all audio down with time.
-    if (!S.Title.IsEmpty())
+    if (!S.Title.IsEmpty() && Run==ERun::Waves)
         if (USoundWave** Hit = Effects.Find(TEXT("Impact")); Hit && *Hit)
             UGameplayStatics::PlaySound2D(this, *Hit, .95f, .42f);
     UGameplayStatics::SetGlobalPitchModulation(GetWorld(), S.Dilation < 1.f ? .55f : 1.f, .15f);
@@ -259,7 +358,7 @@ void ACampusGameMode::StageEvent(uint8 Event, const FVector& P)
     case EvDrifter: Enlist({-600, -1400, 100}, EZombieKind::Walker, EStrain::Drifter); break;
     case EvCrawler: Enlist({-2300, 450, 100}, EZombieKind::Crawler, EStrain::Drifter); break;
     case EvRunners:
-        for (int32 I = 0; I < 3; ++I)
+        for (int32 I = 0; I < 2; ++I)
             Enlist({-9500.f + I * 260.f, -500.f + I * 500.f, 100.f}, EZombieKind::Runner, I % 2 ? EStrain::Hunter : EStrain::Stalker);
         break;
     case EvScreamer:
@@ -272,10 +371,9 @@ void ACampusGameMode::StageEvent(uint8 Event, const FVector& P)
     case EvBrute: Enlist({-1200, 250, 100}, EZombieKind::Walker, EStrain::Brute); break;
     case EvHorde:
     {
-        const FVector2D Spots[] = {{-1800, -1400}, {-1200, 900}, {-400, -300}, {300, 1500}, {800, -1100}, {1200, 400}};
-        for (int32 I = 0; I < UE_ARRAY_COUNT(Spots); ++I)
-            Enlist({Spots[I].X, Spots[I].Y, 100}, I == 2 ? EZombieKind::Crawler : I % 3 == 1 ? EZombieKind::Runner : EZombieKind::Walker,
-                  I == 4 ? EStrain::Brute : I == 1 ? EStrain::Hunter : EStrain::Drifter);
+        Enlist({-1200, 900, 100}, EZombieKind::Runner, EStrain::Hunter);
+        Enlist({-400, -300, 100}, EZombieKind::Crawler, EStrain::Drifter);
+        Enlist({800, -1100, 100}, EZombieKind::Walker, EStrain::Brute);
         break;
     }
     case EvStorm: if (Weather) Weather->Storm = .95f; break;
@@ -297,9 +395,38 @@ void ACampusGameMode::TickCinematic(float RealDt)
         EndCinematic(true);
         return;
     }
-    FCineShot& S = CineShots[CineShot];
     if (!bCineFrozen) CineTime += RealDt;
-    const float E = bCineFrozen ? .5f : Ease(CineTime / FMath::Max(S.Duration, .01f));
+    if (bGridPending && CineTime >= .85f)
+    {
+        SwitchGrid(true);
+        bGridPending=false;
+        if (auto* Hit=Effects.FindRef(TEXT("Impact"))) UGameplayStatics::PlaySound2D(this,Hit,.7f,.63f);
+    }
+    // Place the new camera on the same frame as the cut, retaining fractional frame time.
+    while (CineTime >= CineShots[CineShot].Duration)
+    {
+        const float Extra = CineTime - CineShots[CineShot].Duration;
+        if (CineShot + 1 >= CineShots.Num()) { EndCinematic(true); return; }
+        BeginShot(CineShot + 1);
+        CineTime = Extra;
+    }
+    FCineShot& S = CineShots[CineShot];
+    const float U = bCineFrozen ? .5f : CineTime / S.Duration;
+    if (S.bDogs)
+    {
+        for (auto* Dog : Dogs) if (IsValid(Dog)) Dog->TakePosition(CineTime,RealDt);
+        if (CineTime>=1.85f && CineTime-RealDt<1.85f)
+            if (auto* Hit=Effects.FindRef(TEXT("Impact"))) UGameplayStatics::PlaySound2D(this,Hit,1.1f,.38f);
+        if (RealDt>0 && FParse::Param(FCommandLine::Get(),TEXT("DogReel")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("DogReel/Pair_%06d.png"),FMath::RoundToInt(CineTime*1000)),false,false);
+    }
+    const float E = Run==ERun::Story ? FMath::Lerp(U,Ease(U),.45f) : Ease(U);
+    if (Cine==ECine::Inbound) PoseAircraft(Rescue + S.Duration - CineTime);
+    if (Cine==ECine::Departure)
+    {
+        Flyout = CineTime + (CineShot ? CineShots[0].Duration : 0.f);
+        PoseAircraft(0, Flyout);
+    }
     UGameplayStatics::SetGlobalTimeDilation(GetWorld(), S.Dilation);
 
     FVector Aim = FMath::Lerp(S.LookFrom, S.LookTo, E);
@@ -317,7 +444,23 @@ void ACampusGameMode::TickCinematic(float RealDt)
         const FVector Center = S.Track.IsValid() ? Aim : S.LookFrom;
         Pos = Center + FVector(FMath::Cos(A) * S.Radius, FMath::Sin(A) * S.Radius, S.Height);
     }
-    else Pos = FMath::Lerp(S.From, S.To, E);
+    else Pos = FMath::Lerp(S.From, S.To, E) + S.Arc * (4*E*(1-E));
+
+    // Optional square stills from the command shot, one portrait per dog.
+    const bool Portrait=S.bDogs && FParse::Param(FCommandLine::Get(),TEXT("DogPortraits"));
+    if (Portrait)
+    {
+        CineBars=0;
+        const bool Husky=CineTime>=3.25f;
+        const auto* Player=UGameplayStatics::GetPlayerPawn(this,0);
+        const FVector Forward=Player->GetActorForwardVector();
+        const FVector Side=Player->GetActorRightVector()*(Husky ? 1 : -1);
+        Pos=Player->GetActorLocation()-FVector(0,0,36)-Side*10;
+        Aim=Player->GetActorLocation()+Forward*175+Side*29-FVector(0,0,Husky ? 33 : 23);
+        const float Capture=Husky ? 4.23f : 3.04f;
+        if (CineTime>=Capture && CineTime-RealDt<Capture)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Husky ? TEXT("Husky.png") : TEXT("Shepherd.png")),false,false);
+    }
 
     // Operator drift: slow, low-amplitude noise so locked-off shots still breathe.
     FRotator Rot = (Aim - Pos).Rotation();
@@ -328,28 +471,60 @@ void ACampusGameMode::TickCinematic(float RealDt)
     CineCamera->SetActorLocationAndRotation(Pos, Rot);
 
     UCameraComponent* Cam = CineCamera->GetCameraComponent();
-    Cam->SetFieldOfView(FMath::Lerp(S.FovFrom, S.FovTo, E));
+    Cam->SetFieldOfView(Portrait ? 43.f : FMath::Lerp(S.FovFrom, S.FovTo, E));
     FPostProcessSettings& PP = Cam->PostProcessSettings;
-    PP.bOverride_DepthOfFieldFocalDistance = true;  PP.DepthOfFieldFocalDistance = FMath::Max(50.f, float(FVector::Dist(Pos, Aim)));
-    PP.bOverride_DepthOfFieldFstop = true;          PP.DepthOfFieldFstop = S.FStop;
-    PP.bOverride_DepthOfFieldSensorWidth = true;    PP.DepthOfFieldSensorWidth = 24.576f;
-    PP.bOverride_VignetteIntensity = true;          PP.VignetteIntensity = .55f;
-    PP.bOverride_FilmGrainIntensity = true;         PP.FilmGrainIntensity = .12f;
+    float Focus = FVector::Dist(Pos, Aim);
+    if (Portrait) Focus-=12.f;
+    if (S.bPullFocus)
+    {
+        // Pull in diopters, like turning a lens barrel from the foreground mark to infinity.
+        const float Near = FMath::Max(20.f, float(FVector::DotProduct(S.NearFocus-Pos,Rot.Vector())));
+        Focus = 1.f/FMath::Lerp(1.f/Near,1.f/FMath::Max(20.f,Focus),FMath::SmoothStep(.14f,.57f,U));
+    }
+    PP.bOverride_DepthOfFieldFocalDistance = true;  PP.DepthOfFieldFocalDistance = FMath::Max(20.f, Focus);
+    PP.bOverride_DepthOfFieldFstop = true;          PP.DepthOfFieldFstop = Portrait ? 8.f : S.FStop;
+    PP.bOverride_DepthOfFieldSensorWidth = true;    PP.DepthOfFieldSensorWidth = 36.f;
+    PP.bOverride_VignetteIntensity = true;          PP.VignetteIntensity = .38f;
+    PP.bOverride_FilmGrainIntensity = true;         PP.FilmGrainIntensity = .075f;
+    PP.bOverride_MotionBlurAmount = true;           PP.MotionBlurAmount = .32f;
+    PP.bOverride_MotionBlurMax = true;              PP.MotionBlurMax = 3.f;
+    PP.bOverride_ColorGainShadows = true;           PP.ColorGainShadows = FVector4(.94f,.99f,1.055f,1.f);
+    PP.bOverride_ColorGainHighlights = true;        PP.ColorGainHighlights = FVector4(1.04f,1.f,.94f,1.f);
     Cam->PostProcessBlendWeight = 1.f;
 
     CineTitleAlpha = S.Title.IsEmpty() ? 0.f : bCineFrozen ? 1.f
         : FMath::Clamp(FMath::Min(CineTime - .25f, S.Duration - CineTime) / .45f, 0.f, 1.f);
 
-    if (!bCineFrozen && CineTime >= S.Duration)
+    if (RealDt>0 && Run==ERun::Story && FParse::Param(FCommandLine::Get(),TEXT("VerifyExpedition")))
     {
-        if (CineShot + 1 < CineShots.Num()) BeginShot(CineShot + 1);
-        else EndCinematic(true);
+        auto* PC=GetWorld()->GetFirstPlayerController();
+        if (!PC || PC->GetViewTarget()!=CineCamera || !PC->IsMoveInputIgnored() || !PC->IsLookInputIgnored()
+            || Pos.ContainsNaN() || !FMath::IsFinite(Focus) || (Cine==ECine::Inbound && Rescue!=38.f))
+            bCheckPassed=false;
+        if (FParse::Param(FCommandLine::Get(),TEXT("SkipStoryChecks")) && CineTime>.3f) { SkipCinematic(); return; }
+        if (FParse::Param(FCommandLine::Get(),TEXT("StoryReel")))
+        {
+            const FString File = FString::Printf(TEXT("StoryReel/Shot_%d_%d_%06d.png"),int32(Cine),CineShot,FMath::RoundToInt(CineTime*1000));
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/File,false,false);
+        }
+        else if (U>=.5f && CineTime-RealDt<S.Duration*.5f && FParse::Param(FCommandLine::Get(),TEXT("StoryFrames")))
+        {
+            FString File = FString::Printf(TEXT("Story_%d_%d.png"),int32(Cine),CineShot);
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/File,false,false);
+        }
     }
 }
 
 void ACampusGameMode::SkipCinematic()
 {
     if (!InCinematic()) return;
+    if (Cine==ECine::Departure)
+    {
+        // Leave the same river vista under the result screen even when skipped on the pad.
+        BeginShot(CineShots.Num()-1);
+        CineTime=CineShots.Last().Duration-.001f;
+        TickCinematic(0);
+    }
     // Staging that the skipped shots would have done still happens (weather, the wave's first infected).
     auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
     for (int32 I = CineShot + 1; I < CineShots.Num(); ++I)
@@ -359,6 +534,10 @@ void ACampusGameMode::SkipCinematic()
 
 void ACampusGameMode::EndCinematic(bool bRestoreView)
 {
+    if (DogFill) DogFill->SetVisibility(false);
+    if (bGridPending) { SwitchGrid(true); bGridPending=false; }
+    if (Cine==ECine::Inbound) PoseAircraft(Rescue);
+    const bool bFinal = Cine==ECine::Departure;
     Cine = ECine::None;
     CineShot = -1;
     CineTitleAlpha = 0;
@@ -370,9 +549,13 @@ void ACampusGameMode::EndCinematic(bool bRestoreView)
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (auto* PC = Player ? Cast<APlayerController>(Player->GetController()) : nullptr)
     {
-        PC->ResetIgnoreMoveInput();
-        PC->ResetIgnoreLookInput();
-        if (bRestoreView) PC->SetViewTargetWithBlend(Player, .7f, VTBlend_EaseInOut, 2.f);
+        PC->SetIgnoreMoveInput(false);
+        PC->SetIgnoreLookInput(false);
+        if (bRestoreView && !bFinal)
+        {
+            PC->SetViewTarget(Player);
+            if (PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+        }
     }
 }
 
@@ -432,7 +615,7 @@ void ACampusGameMode::VerifyCinematics(float RealDt)
             if (PC->GetViewTarget() != CineCamera) Fail(TEXT("camera not taken"));
             if (!PC->IsMoveInputIgnored() || !PC->IsLookInputIgnored()) Fail(TEXT("input not locked"));
             if (Player->CanAct()) Fail(TEXT("player can act during a cinematic"));
-            if (!CineCamera->GetActorLocation().ContainsNaN() && CineCamera->GetActorLocation().Size() > 5e6) Fail(TEXT("camera out of the world"));
+            if (CineCamera->GetActorLocation().ContainsNaN() || CineCamera->GetActorLocation().Size() > 5e6) Fail(TEXT("camera out of the world"));
         }
         if (Index != 0) SkipCinematic();   // wave 1's opener plays to the end
         CineCheckTime = 0;

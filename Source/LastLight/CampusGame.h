@@ -63,6 +63,10 @@ public:
     void Roam();
     void Travel();
     void ToggleHUD();
+    void CallDogs();
+    void FetchKit();
+    void FetchAmmo();
+    void Fetch(EPickup Kind);
     void Inventory();
     void Treat();
     void Craft();
@@ -263,6 +267,8 @@ public:
     ACampusPickup();
     virtual void Tick(float DeltaSeconds) override;
     void Setup(EPickup InKind, EWeapon InWeapon, float RespawnSeconds);
+    void Consume();
+    bool bReserved = false;
     EPickup Kind = EPickup::Health;
     EWeapon WeaponKind = EWeapon::Crowbar;
     float Respawn = 0.f;     // 0 = single use
@@ -283,7 +289,7 @@ public:
     ERun Run=ERun::Story;
     int32 Stage=0, Stop=0;
     bool bSaved=false;
-    float Hold=0, Rescue=0, EscapeTime=0;
+    float Hold=0, Rescue=0, EscapeTime=0, Flyout=0;
     FVector Guide(const FVector& P) const;
     const TCHAR* Task() const;
     bool AtTask(const FVector& P) const;
@@ -293,15 +299,19 @@ public:
     void SwitchGrid(bool Powered);
     void StoryTick(float Dt,AStudentCharacter* Player);
     void VerifyStory(AStudentCharacter* Player);
+    void PoseAircraft(float Approach, float Departure = 0);
     void CallPack(const FVector& At);
     UPROPERTY() TArray<AActor*> Crew;
     UPROPERTY() AActor* Aircraft;
     UPROPERTY() AActor* Blades;
+    UPROPERTY() TArray<AActor*> DockSupplies;
+    UPROPERTY() class UProceduralMeshComponent* TailRotor;
+    UPROPERTY() UMaterialInstanceDynamic* Beacon;
     UPROPERTY() TArray<AActor*> Cover;
     UPROPERTY() TArray<class USkeletalMesh*> Variants;
     UPROPERTY() class UPhysicsAsset* RagdollAsset = nullptr;
     UPROPERTY() class ACharlesWeather* Weather;
-    int32 Alive() const;
+    int32 Alive(bool bIncludeFeeders = false) const;
     int32 Remaining() const { return Alive() + ToSpawn; }
     void Announce(const FString& Text, float Seconds = 3.f);
     void Notify(const FString& Text);
@@ -331,6 +341,7 @@ public:
     FVector Entrance = FVector(2600, 0, 100);
     float Barricade = 0.f;
     float Elapsed = 0.f;
+    float PlayTime = 0.f;
     bool bWon = false;
     bool bCapture = false;   // -HeroShot: deterministic beauty capture
     bool bCaptureLive = false;
@@ -339,6 +350,8 @@ public:
     FString Toast;
     float ToastTime = 0.f;
     UPROPERTY() TArray<ACampusZombie*> Zombies;
+    UPROPERTY() TArray<class AFieldDog*> Dogs;
+    bool bHeel = false;
     UPROPERTY() TArray<ACampusPickup*> Pickups;
     UPROPERTY() UInstancedStaticMeshComponent* Snow;     // drifting leaves
     UPROPERTY() TArray<UPointLightComponent*> FlickerLights;
@@ -348,9 +361,9 @@ public:
     UPROPERTY() TArray<class UPointLightComponent*> LobbyLights;
     float CityDark = -1.f;
 
-    // ---- Wave cinematics (Cinematics.cpp): a unique sequence when each wave starts and when it is cleared.
-    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory };
+    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure };
     bool InCinematic() const { return Cine != ECine::None; }
+    bool ShowingDogs() const { return CineShots.IsValidIndex(CineShot) && CineShots[CineShot].bDogs; }
     void SkipCinematic();
     float CineBars = 0.f;          // letterbox amount, 0..1 (eases in and out)
     FString CineTitle, CineSubtitle;
@@ -363,6 +376,10 @@ private:
         FVector LookFrom = FVector::ZeroVector, LookTo = FVector::ZeroVector;   // aim point when no actor is tracked
         TWeakObjectPtr<AActor> Track;          // aim at (and focus on) this actor
         FVector TrackOffset = FVector::ZeroVector;
+        FVector Arc = FVector::ZeroVector;    // midpoint displacement from a straight dolly
+        FVector NearFocus = FVector::ZeroVector;
+        bool bPullFocus = false;
+        bool bDogs = false;
         int32 TrackCast = -1;                  // >= 0: track the Nth zombie staged in this sequence
         bool bOrbit = false;                   // circle Track / LookFrom instead of following From -> To
         float Radius = 0, Height = 0, AngleFrom = 0, AngleTo = 0;
@@ -374,14 +391,17 @@ private:
     TArray<FCineShot> CineShots;
     int32 CineShot = -1;
     float CineTime = 0.f;
+    bool bGridPending = false;
     bool bCineFrozen = false;      // review captures hold a shot at its midpoint
     UPROPERTY() class ACameraActor* CineCamera;
+    UPROPERTY() UPointLightComponent* DogFill;
     UPROPERTY() TArray<ACampusZombie*> CineCast;   // zombies staged for the current sequence
     int32 WaveKillBase = 0;
     float WaveClock = 0.f;
     int32 CineCheck = 0;
     float CineCheckTime = 0.f;
     void PlayCinematic(ECine Type);
+    void BuildStoryShots(ECine Type);
     void BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P);
     void BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P, int32 Kills, float Seconds);
     void BeginShot(int32 Index);
@@ -393,12 +413,14 @@ private:
     UPROPERTY() class USoundAttenuation* Falloff;
     void BuildCampus();
     void StartWave();
+    bool CanSpawnInfected() const;
     void SpawnZombie(const FVector& At, EZombieKind Kind, EStrain Strain=EStrain::Drifter);
     bool FindSpawnPoint(FVector& Out);
     void PlacePickups();
     void PlaceVictims();
     void TickCapture(float Dt);
     void VerifyInfected(AStudentCharacter* Player);
+    void VerifyDogs(AStudentCharacter* Player);
     void VerifyRagdoll(AStudentCharacter* Player);
     void VerifyWater(AStudentCharacter* Player);
     TWeakObjectPtr<ACampusZombie> Reactor;

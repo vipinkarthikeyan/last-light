@@ -13,6 +13,7 @@
 
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Sound/SoundWave.h"
@@ -87,7 +88,11 @@ void ACharlesWeather::Tick(float Dt)
     auto* Player=UGameplayStatics::GetPlayerPawn(this,0);
     if (!Player) return;
     Clock+=Dt;
-    const FVector Eye=Player->GetPawnViewLocation();
+    // The weather volume and audio listener travel with the camera on cutaways.
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    auto* View=PC ? PC->GetViewTarget() : nullptr;
+    const FVector Eye=View && View!=Player ? View->GetActorLocation() : Player->GetPawnViewLocation();
+    if (FVector::DistSquared(Eye,GetActorLocation())>FMath::Square(800.)) LightTimer=0;
     const float Front=FMath::SmoothStep(-.36f,.84f,FMath::Sin(Clock*.026f-.15f)+.17f*FMath::Sin(Clock*.103f));
     Storm=FMath::FInterpConstantTo(Storm,Preset==0?Front:Preset==2?1.f:0.f,Dt,.24f);
     const float Gust=FMath::PerlinNoise1D(Clock*.48f)*.85f+.44f*FMath::Sin(Clock*.65f);
@@ -160,13 +165,14 @@ void ACharlesWeather::Tick(float Dt)
             if (Beds[I]) Beds[I]->SetVolumeMultiplier(FMath::Max(.001f,Volumes[I]*(bCovered && I<3?.28f:1.f)));
     }
     Rain->SetVisibility(!bCovered && Storm>.035f);
+    // Even with no visible drops, retain the last listener position for detecting cuts.
+    FVector Travel=Eye-GetActorLocation();
+    SetActorLocation(Eye);
     if (!Rain->IsVisible()) return;
     const FVector V(122+170*Storm+97*Gust, 68*Gust, -1040);
     const FQuat Rotation=FRotationMatrix::MakeFromZ(V).ToQuat();
     // Keep drops fixed in world space as the player runs, wrapping at the rain volume edges.
-    FVector Travel=Eye-GetActorLocation();
     if (Travel.SizeSquared()>FMath::Square(800.)) Travel=FVector::ZeroVector;
-    SetActorLocation(Eye);
     for (auto& D : Drops)
     {
         FVector P=D.GetLocation()+V*Dt-Travel;
