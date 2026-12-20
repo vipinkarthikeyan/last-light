@@ -61,6 +61,7 @@ void ACharlesWeather::BeginPlay()
     Thunder=LoadObject<USoundWave>(nullptr,TEXT("/Game/Audio/Court/Thunder.Thunder"));
     FParse::Value(FCommandLine::Get(),TEXT("Weather="),Preset);
     FParse::Value(FCommandLine::Get(),TEXT("HourOffset="),Clock);
+    FParse::Value(FCommandLine::Get(),TEXT("SkyBoost="),SkyBoost);
     if (Preset==2) Storm=1;
     if (Preset==1) Storm=0;
 }
@@ -78,6 +79,7 @@ void ACharlesWeather::Tick(float Dt)
     Storm=FMath::FInterpConstantTo(Storm,Preset==0?Front:Preset==2?1.f:0.f,Dt,.24f);
     const float Gust=FMath::PerlinNoise1D(Clock*.48f)*.85f+.44f*FMath::Sin(Clock*.65f);
     const float Day=Preset==3 ? 0.f : FMath::SmoothStep(-.22f,.43f,FMath::Sin(.32f+Clock*(2*PI/900.f)));
+    Daylight=Day*(1-.45f*Storm);
     const float WaterDistance=FMath::Max(0.,FMath::Max(Eye.X+20000.,-73500.-Eye.X));
     const float Shore=1-FMath::SmoothStep(300.f,3600.f,WaterDistance);
     for (int I=0; I<Boats.Num(); ++I)
@@ -107,7 +109,7 @@ void ACharlesWeather::Tick(float Dt)
             Sun->SetIntensity(Day*(31-26*Storm));
             Sun->SetLightColor(FMath::Lerp(FLinearColor(1,.81f,.62f),FLinearColor(.68f,.78f,.96f),Storm));
         }
-        if (Sky) Sky->SetIntensity(.65f+1.55f*Day);
+        if (Sky) Sky->SetIntensity((.65f+1.55f*Day)*SkyBoost);
         if (Cloud) Cloud->SetLayerBottomAltitude(2.35f-Storm*1.65f);
         if (Fog)
         {

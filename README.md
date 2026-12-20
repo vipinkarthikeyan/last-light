@@ -101,6 +101,12 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
   lamps) and the Back Bay skyline with the Prudential and Hancock at their real bearings.
 - **Light:** late-fall sunrise from the east-south-east, morning mist, failing power
   (most lamps dead, some flickering).
+  - Window light follows the day cycle. Lobby 10, campus windows, city buildings and the Back Bay
+    skyline glow at night, but by day they show only a faint warm glimpse through dusty glass.
+  - Back Bay is mostly dark: the grid is down.
+  - Shaded walls take a 2.2× skylight boost so open shade reads as cool morning light
+    (`-SkyBoost=` overrides it).
+  - Grime streaks run down from the sills of upper windows around the court.
 
 ## Assets and licences
 

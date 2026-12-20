@@ -15,6 +15,8 @@ public:
     float Danger = 0, Evacuation = 0;
     float Storm = .18f;
     float Clock = 0;
+    float Daylight = 1;   // 0 night .. 1 full day, for lights that should read against the sky
+    float SkyBoost = 2.2f;   // skylight multiplier (open shade at sunrise is lit by the blue sky)
     int32 Preset = 0;
 private:
     float Music=0;

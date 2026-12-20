@@ -335,6 +335,8 @@ public:
     UPROPERTY() TArray<UPointLightComponent*> FlickerLights;
     TArray<float> FlickerBase;
     UPROPERTY() UMaterialInstanceDynamic* LobbyGlow;
+    UPROPERTY() UMaterialInstanceDynamic* WindowGlow;
+    float CityDark = -1.f;
 
     // ---- Wave cinematics (Cinematics.cpp): a unique sequence when each wave starts and when it is cleared.
     enum class ECine : uint8 { None, WaveStart, WaveClear, Victory };

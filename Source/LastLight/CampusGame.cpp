@@ -1493,6 +1493,8 @@ void ACampusGameMode::BuildCampus()
     TArray<FTransform> Boards;
     FRandomStream WinRand(77);
     int32 WindowCount = 0;
+    struct FSill { FVector At, Out; };
+    TArray<FSill> Sills;
     for (const FWall& Wall : Walls)
     {
         const FVector Out = FVector(Wall.Normal.X, Wall.Normal.Y, 0).GetSafeNormal();
@@ -1563,19 +1565,57 @@ void ACampusGameMode::BuildCampus()
                 Box(Trim, Ctr + FVector(0, 0, 136) + Out * 15, 98, 17, 10);                     // head
                 Box(Trim, Ctr + FVector(0, 0, 150) + Out * 19, 104, 21, 4);                     // drip cap
                 Box(Trim, Ctr - FVector(0, 0, 125) + Out * 17, 95, 19, 7);                      // sill
+                if (!bLobby && Z > 300 && FVector2D(Ctr.X + 4800, Ctr.Y * 1.6f).Size() < 9500)
+                    Sills.Add({Ctr - FVector(0, 0, 132) + Out * 2, Out});
             }
     }
     Hero::Emit(Architecture, Trim, Hero::Mat(TEXT("MI_DressedStone")), false);
+    // Six weeks without cleaning: hazy, dusty panes that still catch the sky.
+    auto Dusty = [](UMaterialInstanceDynamic* M)
+    {
+        M->SetScalarParameterValue(TEXT("Roughness"), .16f);
+        M->SetScalarParameterValue(TEXT("Specular"), .7f);
+        M->SetVectorParameterValue(TEXT("Color"), FLinearColor(.03f, .031f, .032f));
+    };
     if (auto* GlassMesh = Hero::Emit(Architecture, Glass, Hero::Mat(TEXT("M_Glass")), false))
         if (auto* Lit = GlassMesh->CreateDynamicMaterialInstance(0))
-            Lit->SetScalarParameterValue(TEXT("Interior"), 2.5f);
+        {
+            Dusty(Lit);
+            Lit->SetScalarParameterValue(TEXT("Interior"), .35f);
+            WindowGlow = Lit;
+        }
     if (Lobby.V.Num())
         if (auto* LobbyMesh = Hero::Emit(Architecture, Lobby, Hero::Mat(TEXT("M_Glass")), false))
             if (auto* Lit = LobbyMesh->CreateDynamicMaterialInstance(0))
             {
-                Lit->SetScalarParameterValue(TEXT("Interior"), 40.f);
+                Dusty(Lit);
+                Lit->SetScalarParameterValue(TEXT("Interior"), 1.8f);
                 LobbyGlow = Lit;
             }
+    // Dirt washed down from the sills: a streak under most upper windows facing the court.
+    {
+        const TCHAR* Streaks[] = { TEXT("leakage_tcumebvc"), TEXT("subtle_leakage_tdiledyc"), TEXT("industrial_decal_leak_02_tdlodebc") };
+        UMaterialInterface* StreakMats[3];
+        for (int32 K = 0; K < 3; ++K)
+            StreakMats[K] = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"), Streaks[K], Streaks[K], Streaks[K]));
+        int32 Count = 0;
+        for (const FSill& S : Sills)
+        {
+            if (WinRand.FRand() > .6f) continue;
+            UMaterialInterface* M = StreakMats[WinRand.RandRange(0, 2)];
+            if (!M) continue;
+            const float Size = WinRand.FRandRange(120.f, 190.f);
+            FRotator Rot = (-S.Out).Rotation();
+            Rot.Roll = 90.f;
+            if (auto* D = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), M, FVector(24.f, Size, Size * .55f),
+                    S.At - FVector(0, 0, Size * .5f + 4.f), Rot, 0.f))
+            {
+                D->SetFadeScreenSize(.0012f);
+                ++Count;
+            }
+        }
+        UE_LOG(LogTemp, Display, TEXT("Facade weathering: %d sill streaks (%d candidate sills, %d windows)"), Count, Sills.Num(), WindowCount);
+    }
     Hero::Emit(Architecture, Sash, Hero::Paint(Architecture, FLinearColor(.02f, .022f, .025f), .4f, .45f), false);
     if (PlankMesh && Boards.Num())
     {
@@ -2247,8 +2287,15 @@ void ACampusGameMode::Tick(float Dt)
                 : (FMath::PerlinNoise1D(T * .4f) > .25f ? .05f : 1.f);
             L->SetIntensity(FlickerBase.IsValidIndex(I) ? FlickerBase[I] * K : L->Intensity);
         }
+    // Interior light only reads as a glow once the sky dims; by day it is a faint warm glimpse.
+    const float Dark = 1.f - (Weather ? Weather->Daylight : 1.f);
     if (LobbyGlow)
-        LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Stage>=2 ? 50.f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? 6.f : 40.f);
+    {
+        const float Night = Stage>=2 ? 50.f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? 6.f : 40.f;
+        LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Night * FMath::Lerp(.045f, 1.f, Dark));
+    }
+    if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.35f, 2.5f, Dark));
+    if (FMath::Abs(Dark - CityDark) > .02f) { CityDark = Dark; Hero::SetCityLights(Dark); }
     if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCourtPhysics")) && IsValid(Luggage))
     {
         if (PhysicsCheckPhase == 0 && Elapsed > 2)

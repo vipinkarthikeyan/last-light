@@ -1113,6 +1113,25 @@ void River(UWorld* W)
         }
 }
 
+// Facade materials whose lit windows follow the daylight, with their night intensity.
+static TArray<TPair<TWeakObjectPtr<UMaterialInstanceDynamic>, float>> CityLights;
+
+static UMaterialInstanceDynamic* NightLit(UMaterialInstanceDynamic* M)
+{
+    float Night = 3.f;
+    M->GetScalarParameterValue(FName(TEXT("LitIntensity")), Night);
+    CityLights.Emplace(M, Night);
+    M->SetScalarParameterValue(TEXT("LitIntensity"), Night * .08f);
+    return M;
+}
+
+void SetCityLights(float Dark)
+{
+    const float K = FMath::Lerp(.08f, 1.f, FMath::Clamp(Dark, 0.f, 1.f));
+    for (auto& L : CityLights)
+        if (L.Key.IsValid()) L.Key->SetScalarParameterValue(TEXT("LitIntensity"), L.Value * K);
+}
+
 // ------------------------------------------------------------------ the wider campus and city
 int32 CityBuildings(UWorld* W)
 {
@@ -1122,8 +1141,10 @@ int32 CityBuildings(UWorld* W)
     int64 At = 0;
     auto U32 = [&]() { uint32 V = 0; FMemory::Memcpy(&V, Bytes.GetData() + At, 4); At += 4; return V; };
     auto F32 = [&]() { float V = 0; FMemory::Memcpy(&V, Bytes.GetData() + At, 4); At += 4; return V; };
-    UMaterialInterface* Styles[3] = {Mat(TEXT("MI_FacadeLimestone")), Mat(TEXT("MI_FacadeBrick")), Mat(TEXT("MI_FacadeModern"))};
     AActor* Owner = NewActor(W);
+    UMaterialInterface* Styles[3] = {Mat(TEXT("MI_FacadeLimestone")), Mat(TEXT("MI_FacadeBrick")), Mat(TEXT("MI_FacadeModern"))};
+    for (auto*& S : Styles)
+        if (S) S = NightLit(UMaterialInstanceDynamic::Create(S, Owner));
     const uint32 Chunks = U32();
     int32 Tris = 0;
     for (uint32 C = 0; C < Chunks && At < Bytes.Num(); ++C)
@@ -1190,7 +1211,7 @@ void Skyline(UWorld* W)
         M->SetVectorParameterValue(TEXT("WallColor"), Wall);
         M->SetScalarParameterValue(TEXT("LitFraction"), Lit);
         M->SetScalarParameterValue(TEXT("LitIntensity"), Intensity);
-        return M;
+        return NightLit(M);
     };
     FRandomStream Rand(1873);
     AActor* Owner = NewActor(W);
@@ -1229,11 +1250,11 @@ void Skyline(UWorld* W)
     Modern.Box(Pru + FVector(0, 0, 22100), FVector(2100, 2100, 500));
     Modern.Box(Pru + FVector(0, 0, 23300), FVector(900, 900, 700));
     Modern.Box(Pru - FVector(0, 0, 0) + FVector(0, 0, 900), FVector(9000, 6000, 900));
-    // Christmas Eve: most offices are dark; homes along Beacon Street are lit.
-    Emit(Owner, Brown, Variant(Owner, FLinearColor(.16f, .085f, .06f), .3f, 4.5f), true);
-    Emit(Owner, Brick, Variant(Owner, FLinearColor(.2f, .09f, .065f), .22f, 4.f), true);
-    Emit(Owner, Stone, Variant(Owner, FLinearColor(.36f, .33f, .3f), .18f, 4.f), true);
-    Emit(Owner, Modern, Variant(Owner, FLinearColor(.24f, .25f, .27f), .2f, 5.f), true);
+    // Day 41: the grid is down across the river; a few windows on generators or candles.
+    Emit(Owner, Brown, Variant(Owner, FLinearColor(.16f, .085f, .06f), .045f, 3.f), true);
+    Emit(Owner, Brick, Variant(Owner, FLinearColor(.2f, .09f, .065f), .035f, 3.f), true);
+    Emit(Owner, Stone, Variant(Owner, FLinearColor(.36f, .33f, .3f), .03f, 3.f), true);
+    Emit(Owner, Modern, Variant(Owner, FLinearColor(.24f, .25f, .27f), .02f, 3.5f), true);
     Emit(Owner, Ground, Mat(TEXT("MI_Asphalt")), true);
     // John Hancock Tower (~241 m): a thin rhomboid glass slab set at an angle to the street grid.
     AActor* Hancock = NewActor(W, FVector(-111000, 140000, 0));
