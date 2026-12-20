@@ -7,6 +7,7 @@
 #include "Sound/SoundWave.h"
 #include "HeroScene.h"
 #include "CharlesWeather.h"
+#include "CharlesWaves.h"
 #include "AIController.h"
 #include "ProceduralMeshComponent.h"
 #include "Animation/AnimSequence.h"
@@ -279,6 +280,7 @@ void AStudentCharacter::InteractOff() { bInteracting = false; }
 void AStudentCharacter::JumpOn()
 {
     if (auto* GM = Mode(GetWorld()); GM && GM->InCinematic()) { GM->SkipCinematic(); return; }
+    if (bSwimming) { if (CanAct()) TryClimbOut(true); return; }
     if (CanAct()) Jump();
 }
 void AStudentCharacter::SkipCine() { if (auto* GM = Mode(GetWorld())) GM->SkipCinematic(); }
@@ -487,8 +489,8 @@ void AStudentCharacter::Tick(float Dt)
                       FMath::Abs(FMath::Cos(BobTime)) * -1.4f * (.25f + SpeedFactor) * Calm + Sway.Y * Calm);
     Arms->SetRelativeLocation(ArmsBase + Hip * (1.f - AimAlpha) + Bob);
     Arms->SetRelativeRotation(FRotator(Recoil * 2.5f + Thrust * 8, -90.f + Sway.X * .8f * Calm, -Thrust * 14));
-    if ((GetActorLocation().Z < -700 || (GetActorLocation().Z < -220 && GetActorLocation().X < -20000
-        && GetActorLocation().X > -73500)) && Health>0 && !bGodMode)
+    TickWater(Dt);
+    if (GetActorLocation().Z < -900 && Health>0 && !bGodMode)
     {
         const bool Boston=GetActorLocation().X < -46750;
         SetActorLocation(FVector(Boston?-74100:-19500,GetActorLocation().Y,140),false,nullptr,ETeleportType::TeleportPhysics);
@@ -560,7 +562,7 @@ void AStudentCharacter::ThrowFlare()
 void AStudentCharacter::Attack()
 {
     auto* GM = Mode(GetWorld());
-    if (!GM || !CanAct() || AttackCooldown > 0 || Reloading > 0) return;
+    if (!GM || !CanAct() || AttackCooldown > 0 || Reloading > 0 || bSwimming || Climb > 0) return;
     const FWeaponSpec& S = WeaponSpec(Current);
     const FVector Start = Camera->GetComponentLocation();
     const FVector Aim = GetControlRotation().Vector();
@@ -588,8 +590,16 @@ void AStudentCharacter::Attack()
         const float Spread = FMath::Lerp(Current == EWeapon::Rifle ? .022f : .016f, .003f, AimAlpha);
         const FVector Dir = (Aim + FMath::VRand() * Spread).GetSafeNormal();
         FVector End = Start + Dir * S.Reach;
+        // A round that reaches the river before anything solid stops in a spout of water.
+        bool bWater = false;
+        if (Start.Z > Charles::WaterZ && End.Z < Charles::WaterZ)
+        {
+            const FVector Cross = Start + (End - Start) * float((Start.Z - Charles::WaterZ) / (Start.Z - End.Z));
+            if (Charles::InBasin(Cross.X)) { End = Cross; bWater = true; }
+        }
         FHitResult Hit;
-        if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+        if (bWater && !GetWorld()->LineTraceTestByChannel(Start, End, ECC_Visibility, Params)) GM->Splash(End, .22f);
+        else if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
         {
             End = Hit.ImpactPoint;
             if (auto* Z = Cast<ACampusZombie>(Hit.GetActor()))
@@ -1083,13 +1093,21 @@ void ACampusZombie::Tick(float Dt)
         {
             GetMesh()->SetAllPhysicsLinearVelocity(FVector(0, 0, -22.f));
             GetMesh()->SetAllPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+            return;
         }
-        else if (DeadTime > 30.f) BeginSink();
-        else if (DeadTime > 6.f && DeadTime - Dt <= 6.f && GetMesh()->IsSimulatingPhysics())
+        TickFloat(Dt);
+        if (DeadTime > (bInWater ? 60.f : 30.f)) BeginSink();
+        else if (!bInWater && DeadTime > 6.f && DeadTime - Dt <= 6.f && GetMesh()->IsSimulatingPhysics())
             GetMesh()->PutAllRigidBodiesToSleep();   // settled: stop twitching on the ground
         return;
     }
     TickReact(Dt);
+    if (Charles::InBasin(GetActorLocation().X) && GetActorLocation().Z < Charles::WaterZ - 30)
+    {
+        if (auto* G = Mode(GetWorld())) G->Splash(GetActorLocation(), 1.f);
+        Die(GetVelocity() * .3f, false);
+        return;
+    }
     StateTime += Dt;
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     auto* GM = Mode(GetWorld());
@@ -1399,7 +1417,8 @@ ACampusGameMode::ACampusGameMode()
 void ACampusGameMode::StartPlay()
 {
     for (const TCHAR* Name : {TEXT("Step"), TEXT("Cry"), TEXT("Rasp"), TEXT("Impact"), TEXT("Snap"),
-                              TEXT("Pistol"), TEXT("Carbine"), TEXT("Swing"), TEXT("Flare"), TEXT("Supply")})
+                              TEXT("Pistol"), TEXT("Carbine"), TEXT("Swing"), TEXT("Flare"), TEXT("Supply"),
+                              TEXT("Splash"), TEXT("Stroke")})
     {
         const FString Path = FString::Printf(TEXT("/Game/Audio/Court/%s.%s"), Name, Name);
         Effects.Add(Name, LoadObject<USoundWave>(nullptr, *Path));
@@ -1411,7 +1430,7 @@ void ACampusGameMode::StartPlay()
     Rand.Initialize(1225);
     bCapture = FParse::Value(FCommandLine::Get(), TEXT("HeroShot="), ShotPath);
     if ((bCapture && !FParse::Param(FCommandLine::Get(),TEXT("StoryHUD"))) || FParse::Param(FCommandLine::Get(),TEXT("Waves")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyInfected"))
-        || FParse::Param(FCommandLine::Get(),TEXT("VerifyCourtPhysics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyCinematics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyRagdoll"))) Run=ERun::Waves;
+        || FParse::Param(FCommandLine::Get(),TEXT("VerifyCourtPhysics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyCinematics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyRagdoll")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyWater"))) Run=ERun::Waves;
     if (FParse::Param(FCommandLine::Get(),TEXT("Explore"))) Run=ERun::Explore;
     for (const TCHAR* Name : {TEXT("Heavy"),TEXT("Hollow"),TEXT("Caller")})
         Variants.Add(LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Characters/Zombie/SK_%s.SK_%s"),Name,Name)));
@@ -2342,6 +2361,11 @@ void ACampusGameMode::Tick(float Dt)
         VerifyRagdoll(Player);
         return;
     }
+    if (Player && FParse::Param(FCommandLine::Get(), TEXT("VerifyWater")))
+    {
+        VerifyWater(Player);
+        return;
+    }
     if (Weather && Player)
     {
         float Tension=0;
@@ -2463,6 +2487,22 @@ void ACampusGameMode::Spray(const FVector& At, const FVector& Dir, int32 Count, 
     }
 }
 
+// Water thrown up where something breaks the Charles: a crown of white spray, rings of droplets
+// falling back, and the sound scaled with the impact.
+void ACampusGameMode::Splash(const FVector& At, float Strength)
+{
+    const float S = FMath::Clamp(Strength, .1f, 2.f);
+    const FVector P(At.X, At.Y, Charles::Height(At.X, At.Y, GetWorld()->GetTimeSeconds(), Weather ? Weather->Storm : 0.f));
+    for (int32 I = 0; I < int32(46 * S) && Droplets.Num() < 700; ++I)
+    {
+        const float A = FMath::FRandRange(0.f, 2 * PI);
+        const FVector Out(FMath::Cos(A), FMath::Sin(A), 0);
+        const FVector V = Out * FMath::FRandRange(60.f, 220.f) * S + FVector(0, 0, FMath::FRandRange(260.f, 620.f) * S);
+        Droplets.Add({P + Out * FMath::FRandRange(5.f, 30.f) * S, V, FMath::FRandRange(1.f, 2.6f), true});
+    }
+    Sound(TEXT("Splash"), P, FMath::Clamp(.35f + .45f * S, .2f, 1.f), FMath::FRandRange(.88f, 1.12f) / FMath::Sqrt(S));
+}
+
 void ACampusGameMode::Splat(const FVector& At, const FVector& Normal, float Size, float Wet)
 {
     if (!DecalMaterial) return;
@@ -2578,6 +2618,7 @@ void ACampusGameMode::TickBlood(float Dt)
         D.V *= 1.f - (D.bSnow ? 2.5f : .6f) * Dt;
         const FVector Next = D.P + D.V * Dt;
         FHitResult Hit;
+        if (D.V.Z < 0 && Charles::InBasin(Next.X) && Next.Z < Charles::WaterZ + 4) { Droplets.RemoveAtSwap(I); continue; }
         if (GetWorld()->LineTraceSingleByChannel(Hit, D.P, Next, ECC_WorldStatic, Q) || Next.Z < -400.f)
         {
             if (!D.bSnow && FMath::FRand() < .28f)

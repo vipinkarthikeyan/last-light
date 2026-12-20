@@ -59,6 +59,8 @@ namespace Hero
     void Skyline(UWorld* World);
     // Lit windows on the city and skyline facades: scaled from a faint glimpse by day (Dark=0) to full at night.
     void SetCityLights(float Dark);
+    // Registers a facade material for SetCityLights and applies the grid-down window fraction.
+    UMaterialInstanceDynamic* Blackout(UMaterialInstanceDynamic* Facade);
     // The wider campus and city: Cambridge GIS buildings (SourceAssets/CampusWorld/world.bin, made by
     // Tools/build_campus_world.py) with limestone, brick or modern facades. Returns building count.
     int32 CityBuildings(UWorld* World);    // Back Bay across the river: row houses, mid-rise, Prudential, Hancock

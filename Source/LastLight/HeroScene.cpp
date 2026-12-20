@@ -1118,16 +1118,22 @@ static TArray<TPair<TWeakObjectPtr<UMaterialInstanceDynamic>, float>> CityLights
 
 static UMaterialInstanceDynamic* NightLit(UMaterialInstanceDynamic* M)
 {
+    // Day 41: the grid is down. Only one window in a few hundred still burns (generators, lamps, fires).
+    float Fraction = .05f;
+    M->GetScalarParameterValue(FName(TEXT("LitFraction")), Fraction);
+    M->SetScalarParameterValue(TEXT("LitFraction"), FMath::Min(Fraction, .05f) * .08f);
     float Night = 3.f;
     M->GetScalarParameterValue(FName(TEXT("LitIntensity")), Night);
     CityLights.Emplace(M, Night);
-    M->SetScalarParameterValue(TEXT("LitIntensity"), Night * .08f);
+    M->SetScalarParameterValue(TEXT("LitIntensity"), 0.f);
     return M;
 }
 
+UMaterialInstanceDynamic* Blackout(UMaterialInstanceDynamic* Facade) { return Facade ? NightLit(Facade) : nullptr; }
+
 void SetCityLights(float Dark)
 {
-    const float K = FMath::Lerp(.08f, 1.f, FMath::Clamp(Dark, 0.f, 1.f));
+    const float K = FMath::Lerp(0.f, 1.f, FMath::Clamp(Dark, 0.f, 1.f));   // invisible by day
     for (auto& L : CityLights)
         if (L.Key.IsValid()) L.Key->SetScalarParameterValue(TEXT("LitIntensity"), L.Value * K);
 }

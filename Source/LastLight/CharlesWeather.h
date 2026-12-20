@@ -30,6 +30,14 @@ private:
     UPROPERTY() class UInstancedStaticMeshComponent* Rain;
     UPROPERTY() TArray<UMaterialInstanceDynamic*> Surfaces;
     UPROPERTY() TArray<AActor*> Boats;
+    struct FBoatPose
+    {
+        FVector Mooring; FRotator Anchor; FVector Velocity;
+        double Z = 0; float Pitch = 0, Roll = 0;
+        FBoatPose() = default;
+        FBoatPose(const FVector& M, const FRotator& R, const FVector& V) : Mooring(M), Anchor(R), Velocity(V), Z(M.Z) {}
+    };
+    TArray<FBoatPose> BoatPose;
     UPROPERTY() TArray<UAudioComponent*> Beds;
     UPROPERTY() class USoundWave* Thunder;
     TArray<FTransform> Drops;

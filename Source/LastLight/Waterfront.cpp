@@ -202,7 +202,7 @@ void Waterfront(UWorld* W)
     for (int J=0;J<3;++J) Lights.Box({-138000,78000,21100.+J*180},{2630,2630,26});
     Ribs.Tube({-138000,78000,23800},{-138000,78000,27100},90,21,8,true);
     Lights.Box({-138000,78000,27100},{50,50,60});
-    Emit(Skyline,Crown,Mat(TEXT("M_Facade")),false);
+    Emit(Skyline,Crown,Blackout(UMaterialInstanceDynamic::Create(Mat(TEXT("M_Facade")),Skyline)),false);
     Emit(Skyline,Ribs,Metal,false);
     Emit(Skyline,Lights,Light,false);
 }

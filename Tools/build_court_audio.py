@@ -4,7 +4,7 @@ this same file via Unreal's Python commandlet to import the resulting WAVs.
 from pathlib import Path
 
 folder = Path(__file__).resolve().parents[1] / "SourceAssets" / "Audio"
-names = ["Rasp", "Cry", "Snap", "Step", "Impact", "Pistol", "Carbine", "Swing", "Flare", "Supply"]
+names = ["Rasp", "Cry", "Snap", "Step", "Impact", "Pistol", "Carbine", "Swing", "Flare", "Supply", "Splash", "Stroke"]
 
 def generate():
     import numpy as np
@@ -13,7 +13,7 @@ def generate():
     folder.mkdir(exist_ok=True)
     rate = 44100
     rng = np.random.default_rng(19)
-    for name, seconds in zip(names, [1.55,1.8,.55,.28,.45,1.1,.78,.36,1.4,.42]):
+    for name, seconds in zip(names, [1.55,1.8,.55,.28,.45,1.1,.78,.36,1.4,.42,1.5,.75]):
         t = np.arange(round(rate*seconds))/rate
         def band(x, a, b):
             y = signal.sosfilt(signal.butter(2, [a,b], fs=rate, btype="bandpass", output="sos"), x)
@@ -44,6 +44,22 @@ def generate():
             x += .22*noise(1100,4800)*np.exp(-((t-.11)/.048)**2)
             if name == "Impact":
                 x = np.tanh(x + 1.2*noise(300,800)*decay(.064))
+        elif name in ("Splash", "Stroke"):
+            # Water: a broadband crash and plunge, then a tail of resonant bubbles (Minnaert pings).
+            if name == "Splash":
+                x = 1.4*noise(180,9000)*decay(.075) + 2.2*tone(78-38*(1-decay(.05)))*decay(.13)
+                x += .55*noise(2200,9500)*decay(.38)
+                count, spread, start = 70, .9, .04
+            else:
+                x = noise(250,2600)*np.exp(-((t-.24)/.11)**2) + .4*noise(1800,7000)*np.exp(-((t-.3)/.09)**2)
+                count, spread, start = 14, .45, .12
+            for _ in range(count):
+                at = start + spread*rng.random()**1.6
+                f0 = rng.uniform(380, 1600)
+                life = rng.uniform(.008, .03)
+                env = (t>=at)*np.exp(-np.maximum(t-at,0)/life)
+                x += rng.uniform(.25,.7)*env*np.sin(2*np.pi*f0*(1+2.2*np.maximum(t-at,0)/life*.02)*np.maximum(t-at,0))
+            x = np.tanh(x*.8)
         elif name == "Supply":
             x = tone(740)*decay(.088) + (t>.11)*tone(1108)*np.exp(-abs(t-.11)/.082)
         else:

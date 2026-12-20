@@ -70,6 +70,12 @@ public:
     void Leave();
     bool bPack=false, bCleanView=false, bSprint=false, bWinded=false;
     float Energy=100, Infection=0, Held=0;
+    // Swimming in the Charles (Swimming.cpp): float on the shared waves, climb out at a ledge.
+    void TickWater(float Dt);
+    bool TryClimbOut(bool bForce);
+    bool bSwimming = false;
+    float StrokeTimer = 0, Climb = 0;
+    FVector ClimbFrom = FVector::ZeroVector, ClimbTo = FVector::ZeroVector;
     int32 Kits=0, Scrap=0;
     float ShoveCooldown = 0;
     float ShoveTime = 0;
@@ -175,6 +181,8 @@ public:
     bool bDowned = false;
     float DeadTime = 0.f;
     bool bSinking = false;
+    bool bInWater = false;
+    void TickFloat(float Dt);                     // buoyancy and drag on a ragdoll in the river
 
     EStrain Strain=EStrain::Drifter;
     float CallCooldown=0, VaultCooldown=0;
@@ -302,6 +310,7 @@ public:
     // Gore and impact feedback.
     void Spray(const FVector& At, const FVector& Dir, int32 Count, float Speed, bool bSnow = false);
     void Splat(const FVector& At, const FVector& Normal, float Size, float Wet = 1.f);
+    void Splash(const FVector& At, float Strength);
     void Pool(const FVector& At, float Size);
     void Fountain(USkeletalMeshComponent* Mesh, FName Bone, float Seconds);
     void HitStop(float Seconds);
@@ -390,6 +399,7 @@ private:
     void TickCapture(float Dt);
     void VerifyInfected(AStudentCharacter* Player);
     void VerifyRagdoll(AStudentCharacter* Player);
+    void VerifyWater(AStudentCharacter* Player);
     TWeakObjectPtr<ACampusZombie> Reactor;
     FVector ReactBase = FVector::ZeroVector;
     float ReactSpan = 0, ReactPeak = 0;

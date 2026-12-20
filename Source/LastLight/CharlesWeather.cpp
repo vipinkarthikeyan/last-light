@@ -2,6 +2,7 @@
 #include "HeroScene.h"
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "CharlesWaves.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -82,12 +83,29 @@ void ACharlesWeather::Tick(float Dt)
     Daylight=Day*(1-.45f*Storm);
     const float WaterDistance=FMath::Max(0.,FMath::Max(Eye.X+20000.,-73500.-Eye.X));
     const float Shore=1-FMath::SmoothStep(300.f,3600.f,WaterDistance);
+    // Moored boats ride the same waves the water shows: sample the surface under bow, stern and
+    // both gunwales, then follow with the lag of a hull's mass, swinging a little on the mooring.
+    const float Now=GetWorld()->GetTimeSeconds();
+    if (BoatPose.Num()!=Boats.Num())
+    {
+        BoatPose.SetNum(Boats.Num());
+        for (int I=0; I<Boats.Num(); ++I) BoatPose[I]={Boats[I]->GetActorLocation(),Boats[I]->GetActorRotation(),FVector::ZeroVector};
+    }
     for (int I=0; I<Boats.Num(); ++I)
     {
-        const auto P=Boats[I]->GetActorLocation();
-        const float T=Clock*1.54f-P.X*.0021f-P.Y*.0012f;
-        Boats[I]->SetActorLocationAndRotation({P.X,P.Y,-195.-(2.7+Storm*2.7)*FMath::Sin(T)},
-            FRotator(1.1*FMath::Cos(T), -90+4*FMath::Sin(.21*T+I), (1.6+2.5*Storm)*FMath::Sin(T*1.3)));
+        FBoatPose& B=BoatPose[I];
+        const float Yaw=B.Anchor.Yaw+5.f*FMath::Sin(Now*.09f+I*1.7f)*(1+Storm);
+        const FVector Fwd=FRotator(0,Yaw,0).Vector(), Side(-Fwd.Y,Fwd.X,0);
+        const FVector C=B.Mooring;
+        auto H=[&](const FVector& P){ return float(Charles::Height(P.X,P.Y,Now,Storm)); };
+        const float Bow=H(C+Fwd*190), Stern=H(C-Fwd*190), Port=H(C-Side*75), Star=H(C+Side*75);
+        const float Target=(Bow+Stern+Port+Star)*.25f+2.f;
+        // Heave as a damped spring: the hull lags and overshoots the surface slightly.
+        B.Velocity.Z+=((Target-float(B.Z))*14.f-B.Velocity.Z*3.6f)*Dt;
+        B.Z+=B.Velocity.Z*Dt;
+        B.Pitch=FMath::FInterpTo(B.Pitch,FMath::RadiansToDegrees(FMath::Atan2(Bow-Stern,380.f)),Dt,3.2f);
+        B.Roll=FMath::FInterpTo(B.Roll,FMath::RadiansToDegrees(FMath::Atan2(Star-Port,150.f))*1.35f,Dt,2.6f);
+        Boats[I]->SetActorLocationAndRotation({C.X,C.Y,B.Z},FRotator(-B.Pitch,Yaw,B.Roll));
     }
     if ((NextFlash-=Dt)<=0 && Storm>.68f)
     {
