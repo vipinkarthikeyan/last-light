@@ -2531,7 +2531,7 @@ void ACampusGameMode::SpawnZombie(const FVector& At, EZombieKind Kind, EStrain S
         Z->Strain=Strain;
         // Strains keep their tell-tale bodies; the rest of the crowd draws from every body.
         const int32 Body=Strain==EStrain::Brute ? 0 : Strain==EStrain::Screamer ? 2 :
-            Strain==EStrain::Stalker || Strain==EStrain::Sleeper ? 1 : Rand.RandRange(-1, Variants.Num()-1);
+            Strain==EStrain::Stalker || Strain==EStrain::Sleeper ? 1 : TrailerBody >= -1 ? TrailerBody : Rand.RandRange(-1, Variants.Num()-1);
         if (Variants.IsValidIndex(Body) && Variants[Body])
         {
             Z->GetMesh()->SetSkeletalMesh(Variants[Body]);
@@ -2913,7 +2913,7 @@ void ACampusGameMode::Tick(float Dt)
             float K = L->CastShadows
                 ? .75f + .25f * FMath::PerlinNoise1D(T) + .12f * FMath::Sin(T * 2.3f)
                 : (FMath::PerlinNoise1D(T * .4f) > .25f ? .05f : 1.f);
-            L->SetIntensity(FlickerBase.IsValidIndex(I) ? FlickerBase[I] * K : L->Intensity);
+            L->SetIntensity((FlickerBase.IsValidIndex(I) ? FlickerBase[I] * K : L->Intensity) * (TrailerLampScale.IsValidIndex(I) ? TrailerLampScale[I] : 1.f));
         }
     // Interior light only reads as a glow once the sky dims; by day it is a faint warm glimpse.
     const float Dark = 1.f - (Weather ? Weather->Daylight : 1.f);
@@ -2921,12 +2921,13 @@ void ACampusGameMode::Tick(float Dt)
     {
         // A failing generator: the lobby glows amber at night and stutters; restored power holds steady.
         const float Night = Stage>=2 ? .8f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? .12f : .55f;
-        LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Night * FMath::SmoothStep(.35f, .9f, Dark));
-        for (auto* L : LobbyLights) if (L) L->SetIntensity(420.f * Night / .55f * FMath::SmoothStep(.5f, .95f, Dark));
+        LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Night * FMath::SmoothStep(.35f, .9f, Dark) * TrailerWindowScale);
+        for (auto* L : LobbyLights) if (L) L->SetIntensity(420.f * Night / .55f * FMath::SmoothStep(.5f, .95f, Dark) * TrailerWindowScale);
     }
     // The film's night shots black out every window (the grid is down); the Dome is the only light.
-    const float Windows = bTrailerBlackout ? 0.f : Dark;
-    if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), bTrailerBlackout ? 0.f : FMath::Lerp(.35f, 2.5f, Dark));
+    const float Lit = bTrailerBlackout ? 0.f : TrailerWindowScale;
+    const float Windows = Dark * Lit;
+    if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.35f, 2.5f, Dark) * Lit);
     if (FMath::Abs(Windows - CityDark) > .02f) { CityDark = Windows; Hero::SetCityLights(Windows); }
     if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCourtPhysics")) && IsValid(Luggage))
     {

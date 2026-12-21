@@ -7,4 +7,6 @@ imageio-ffmpeg
 # Optional
 # kokoro-onnx==0.6.1     narration v1 (Tools/narrator.py; also needs the Kokoro model files, see README)
 # torch                   narration v2 (Tools/narrator_models.py installs Chatterbox into Saved/TTSTools)
+# transformers            narration v3 (Tools/narrator_dia.py: Dia 1.6B in Saved/TTSTools/dia, Whisper small.en);
+#                         torch with CUDA also grades the film on the GPU (Tools/film.py)
 # bpy==5.3.1             wreck scan prep (Tools/wreck_prep.py; Python 3.13, e.g. the engine's bundled Python)

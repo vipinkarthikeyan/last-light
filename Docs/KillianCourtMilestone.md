@@ -1,7 +1,7 @@
 # Killian Court winter study | Pre-implementation record
 
 ## Intent and baseline
-The player looks north toward MIT Building 10 from snow-covered Killian Court. The baseline image is Before.png, a 1280 by 720 gameplay capture. Cambridge survey geometry supplies building positions. The current central elevation has a polygonal dome, a shallow portico, isolated window panels and an uninterrupted sheet of snow. The suitcase currently has fixed geometry. SourceAssets contains dated city data and the project already uses photographed snow and sandstone textures.
+The player looks north toward MIT Building 10 from snow-covered Killian Court. The baseline image is [Progress/01_first_render.jpg](Progress/01_first_render.jpg), a 1280 by 720 gameplay capture. Cambridge survey geometry supplies building positions. The current central elevation has a polygonal dome, a shallow portico, isolated window panels and an uninterrupted sheet of snow. The suitcase currently has fixed geometry. SourceAssets contains dated city data and the project already uses photographed snow and sandstone textures.
 
 ## Reference and scope
 Use a frontal public photograph of Killian Court to compare the width and profile of the dome, portico and lawn. Record the source and distinguish visual estimates from surveyed geometry. Preserve the playable encounter and its entrance objective. This pass targets the opening shot. West-campus housing remains at its current level of detail.

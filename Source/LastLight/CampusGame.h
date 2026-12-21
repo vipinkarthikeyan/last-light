@@ -481,8 +481,12 @@ private:
     TArray<TWeakObjectPtr<AActor>> TrailerProps;     // staged for one shot of the -Film cut
     bool bTrailerRoomDark = false;
     bool bTrailerBlackout = false;                   // film night shots: every window in campus and city dark
+    float TrailerWindowScale = 1.f;                  // film: windows and the lobby, 1 normal .. 0 dark
+    TArray<float> TrailerLampScale;                  // film: per failing-lamp scale (FlickerLights order)
     bool bTrailerDomeLit = false;
     float TrailerDockZ = -120.f;
+    int32 TrailerBeat = 0;                           // film: next scripted beat in the current shot
+    int32 TrailerBody = -2;                          // film: force the next spawn's body (-1 default .. Variants), -2 random
     FString TrailerCue;
 public:
     class UPhysicsAsset* RagdollFor(class USkeletalMeshComponent* Mesh);

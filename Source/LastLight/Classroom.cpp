@@ -1,4 +1,5 @@
 #include "HeroScene.h"
+#include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
@@ -339,15 +340,51 @@ void Classroom(UWorld* W)
     Floor->SetScalarParameterValue("SnowAmount",0);
     Floor->SetScalarParameterValue("TileSize",85);
     Emit(A,Carpet,Floor,true);
-    Emit(A,Enamel,Paint(A,{.65f,.66f,.63f},0,.56f),false);
-    Emit(A,Green,Paint(A,{.11f,.28f,.085f},0,.74f),false);
-    Emit(A,Metal,Paint(A,{.32f,.335f,.34f},.56f,.39f),false);
-    Emit(A,Black,Paint(A,{.018f,.02f,.024f},.08f,.49f),false);
+    // Real surfaces (M_Interior, world-triplanar since the meshes carry no UVs): scanned paint, wood and
+    // worn steel with grime and a scuffed band above the floor. Without the Megascans sets, flat paint.
+    struct FSurface { FLinearColor Tint; float Tile, Desat, Metal, RoughScale, Grime, Kick; const TCHAR* Set; };
+    auto Surface=[&](const FSurface& S,FLinearColor Flat,float FlatMetal,float FlatRough) -> UMaterialInterface*
+    {
+        UMaterialInterface* Base=Mat(TEXT("M_Interior"));
+        if(!Base) return Paint(A,Flat,FlatMetal,FlatRough);
+        auto* M=UMaterialInstanceDynamic::Create(Base,A);
+        if(S.Set)
+        {
+            const FString Set(S.Set);
+            const bool bMetal=Set==TEXT("Metal");
+            const FString Dir=bMetal ? TEXT("/Game/Megascans/rusty_metal_vmghfhro/T_T_vmghfhro_4K_") : TEXT("/Game/Megascans/Derived/DoorWood/T_DoorWood_");
+            const TCHAR* Names[3]={bMetal ? TEXT("B") : TEXT("Color"),bMetal ? TEXT("N") : TEXT("Normal"),bMetal ? TEXT("ORM") : TEXT("Rough")};
+            const TCHAR* Params[3]={TEXT("BaseColorTex"),TEXT("NormalTex"),TEXT("RoughnessTex")};
+            for(int K=0;K<3;++K)
+            {
+                const FString Path=Dir+Names[K];
+                UTexture* T=LoadObject<UTexture>(nullptr,*(Path+TEXT(".")+FPaths::GetBaseFilename(Path)));
+                if(!T) return Paint(A,Flat,FlatMetal,FlatRough);
+                M->SetTextureParameterValue(Params[K],T);
+            }
+            M->SetScalarParameterValue("PackedORM",bMetal ? 1.f : 0.f);
+        }
+        M->SetVectorParameterValue("Tint",S.Tint);
+        M->SetScalarParameterValue("TileSize",S.Tile);
+        M->SetScalarParameterValue("Desaturate",S.Desat);
+        M->SetScalarParameterValue("Metallic",S.Metal);
+        M->SetScalarParameterValue("RoughnessScale",S.RoughScale);
+        M->SetScalarParameterValue("GrimeStrength",S.Grime);
+        M->SetScalarParameterValue("KickStrength",S.Kick);
+        M->SetScalarParameterValue("FloorZ",Origin.Z);
+        return M;
+    };
+    // Aged institutional cream over plaster; the side wall in the old green; slate boards; painted steel
+    // frames worn to a dirty sheen; dark hardware in scanned rusty steel; oak-stained doors.
+    Emit(A,Enamel,Surface({{2.75f,2.7f,2.45f},180,1,0,1.3f,.45f,.45f,nullptr},{.65f,.66f,.63f},0,.56f),false);
+    Emit(A,Green,Surface({{.6f,1.55f,.47f},180,1,0,1.5f,.3f,.35f,nullptr},{.11f,.28f,.085f},0,.74f),false);
+    Emit(A,Metal,Surface({{2.3f,2.35f,2.45f},160,1,.9f,.75f,.35f,.2f,nullptr},{.32f,.335f,.34f},.56f,.39f),false);
+    Emit(A,Black,Surface({{.45f,.45f,.48f},120,1,.5f,.7f,.1f,0,TEXT("Metal")},{.018f,.02f,.024f},.08f,.49f),false);
     Emit(A,Seats,Paint(A,{.027f,.032f,.038f},0,.38f),false);
-    Emit(A,Laminate,Paint(A,{.54f,.50f,.42f},0,.45f),true);
-    Emit(A,Boards,Paint(A,{.026f,.036f,.032f},0,.84f),false);
+    Emit(A,Laminate,Surface({{3.1f,2.9f,2.45f},140,.6f,0,1.1f,.15f,0,nullptr},{.54f,.50f,.42f},0,.45f),true);
+    Emit(A,Boards,Surface({{.15f,.21f,.19f},150,1,0,2.2f,.5f,0,nullptr},{.026f,.036f,.032f},0,.84f),false);
     Emit(A,Paper,Paint(A,{.72f,.70f,.62f},0,.8f),false);
-    Emit(A,Wood,Paint(A,{.35f,.18f,.075f},0,.6f),false);
+    Emit(A,Wood,Surface({{.54f,.44f,.36f},600,0,0,.55f,.15f,.3f,TEXT("Wood")},{.35f,.18f,.075f},0,.6f),false);
     Emit(A,Lights,Glow({.72f,.86f,1},8),false);
     Emit(A,Red,Glow({1,.058f,.008f},.98f),false);
     // A staggered drip trail stops by the receiver. Keep the wet spots at floor height.
@@ -374,5 +411,23 @@ void Classroom(UWorld* W)
         for(int I=0;I<5;++I)
             UGameplayStatics::SpawnDecalAtLocation(W,Stain,{4,27.+9*I,23.+6*I},
                 Origin+FVector(94+I*26.,-125-I*72.,1),FRotator(-90,0,I*83),0);
+    // The rear exit: a hand dragged down the wall beside the jamb, a print on the frame and the open leaf,
+    // a drag across the floor and muddy prints coming in; a crack and old leaks above.
+    auto Stamp=[&](const TCHAR* Name,FVector Local,FRotator Rot,FVector Size)
+    {
+        if(auto* M=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"),Name,Name,Name)))
+            if(UDecalComponent* D=UGameplayStatics::SpawnDecalAtLocation(W,M,Size,Origin+Local,Rot,0)) D->SetFadeScreenSize(0);
+    };
+    const FRotator Wall(0,-90,0);
+    Stamp(TEXT("blood_stain_shdvfihc"),{-212,-1011,118},Wall+FRotator(0,0,28),{8,46,62});
+    Stamp(TEXT("blood_stain_sheadaac"),{226,-1011,152},Wall,{8,34,34});
+    Stamp(TEXT("blood_stain_sg3bdgoc"),{-142,-1007,128},Wall+FRotator(0,0,-12),{6,18,28});
+    Stamp(TEXT("blood_stain_shdvfihc"),{-121,-1092,104},FRotator(0,180,70),{5,38,46});
+    Stamp(TEXT("wall_crack_selgtvn"),{-112,-1009,335},Wall+FRotator(0,0,15),{8,55,55});
+    Stamp(TEXT("leakage_tcumebvc"),{335,-1011,262},Wall,{8,70,130});
+    Stamp(TEXT("subtle_leakage_tdiledyc"),{-430,-1011,250},Wall,{8,95,150});
+    Stamp(TEXT("blood_stain_shdvfihc"),{-25,-955,1},FRotator(-90,0,8),{10,48,115});
+    for(int I=0;I<4;++I)
+        Stamp(TEXT("mud_footprint_sfdlqwk"),{55.+(I%2)*34,-985.+I*62,1},FRotator(-90,0,4+I*7),{10,24,24});
 }
 }

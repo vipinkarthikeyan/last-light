@@ -30,9 +30,15 @@ The game builds and runs without them, falling back to its own procedural or syn
 
 ## Current state
 
+| First render | Lit campus | Realism pass | The film |
+|---|---|---|---|
+| ![](Docs/Progress/01_first_render.jpg) | ![](Docs/Progress/03_lit_campus_infected.jpg) | ![](Docs/Progress/10_court_realism.jpg) | ![](Docs/Progress/15_film_horde.jpg) |
+
+How it got here, in sixteen pictures: [Docs/Progress](Docs/Progress/README.md).
+
 Rendering: DX12 SM6, Lumen GI and reflections with
 hardware ray tracing, virtual shadow maps, TSR, Nanite for scanned props. The game is
-verified through headless in-game captures (`Docs/*.png`); hands-on playtesting is still needed.
+verified through headless in-game captures; hands-on playtesting is still needed.
 See [the environment brief](Docs/Environment.md) for the original scope and source data.
 
 ## Build and play
@@ -121,7 +127,7 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
 
 ## Your dogs
 
-The [German Shepherd and Husky](Docs/Cinematics/Story/Dogs.png) travel with you in story,
+The German Shepherd and Husky ([portrait](Docs/Progress/08_shepherd.jpg)) travel with you in story,
 wave defense and free roam. They match your pace and regroup if separated. In assist mode the
 Shepherd goes for the legs of approaching infected. The Husky protects your flanks, knocks back
 close attackers and can break a grab. Call them to heel to stop attacks. They ignore dormant
@@ -135,8 +141,7 @@ The mission supplies on the dock still require holding E. Use `-NoDogs` to play 
 
 Run `-VerifyDogs -NoCinematics -benchmark -nullrhi` for companion checks. For video frames
 of the opening shot with both dogs, add `-DogReel` to the offscreen expedition check.
-For individual [Shepherd](Docs/Cinematics/Story/Shepherd.png) and
-[Husky](Docs/Cinematics/Story/Husky.png) portraits, use
+For individual Shepherd and Husky portraits, use
 `-DogPortraits -ResX=1200 -ResY=1200` in a separate run. The PNGs go into `Saved`.
 
 The companion meshes and 4K texture maps come from Grab3D's CC0
@@ -153,11 +158,10 @@ These steps are only needed when changing the rigs or source models.
 ## Story cinematics
 
 Four skippable sequences follow the campaign across nine shots. The opening moves from the
-[river](Docs/Cinematics/Story/Charles.png) to the sailing pavilion and the
-[dock supplies](Docs/Cinematics/Story/Supplies.png) before both dogs take their positions.
+river to the sailing pavilion and the dock supplies before both dogs take their positions.
 Restoring power switches on the
-[bridge lights](Docs/Cinematics/Story/Power.png) and pavilion lamps. Calling rescue reveals
-the [inbound helicopter](Docs/Cinematics/Story/Rescue.png). After boarding, the camera follows
+bridge lights and pavilion lamps. Calling rescue reveals
+the inbound helicopter. After boarding, the camera follows
 the flight out over the Charles and shows the outcome of the Field School decision.
 
 Story encounters and the rescue countdown wait while the camera is away. Skipping still
@@ -258,7 +262,7 @@ Weather includes a 15-minute day cycle, wind, rain, wet roads, moving water, thu
 - Add `-VerifyExpedition -benchmark -nullrhi` to the game launch to sample ground and clearance
   along 12 routes and simulate objective interactions. The test teleports between sites.
   Search the log for `Expedition check PASS`. A full manual playthrough is still needed.
-- See [the sailing pavilion](Docs/Charles.png) and [the bridge in a storm](Docs/Storm.png).
+- See [the sailing pavilion](Docs/Progress/06_charles_mit_sailing.jpg).
 
 Jaw motion uses weighted material displacement. Obstacle avoidance uses local sweeps
 and separation, so complex blockages may still trap enemies. The Megascans full trees
@@ -383,21 +387,37 @@ python Tools/field_audio.py
 & "$UE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/LastLight.uproject" -run=pythonscript -script="$PWD/Tools/field_audio.py" -AllowCommandletRendering -RenderOffscreen -unattended -nosound -nop4
 ```
 
-## The narrated film (Last Light, about 75 s)
+## The narrated film (Last Light, about two minutes)
 
-A survivor's voice over Day 41, told at night: the B2 lab by torchlight, the Dome at dawn, the evacuation
-jam burning on Memorial Drive, a brute in the Room Four doorway, the dogs by firelight, the infected coming
-up the float behind a flare, the fight, silence, and the Dome's floods coming on one by one.
+Day 41: a man whispering into a radio in the dark. Day 1: a sunny morning at MIT, cut with flashes of what
+is coming; the wind lifts the leaves off blood, something crawls in the distance, the lights die to screaming
+and the infected break out of Lobby 10. The buses, the last helicopter, the dogs. Day 41 again: a flickering
+lamp, the B2 lab, the classroom doorway, a horde crossing MIT Sailing, the fight in speed ramps and bullet
+time, silence, the Dome's floods, the title, and an answer on the radio. Stills: `Docs/Trailer/film_stills.jpg`.
 
 1. Takes, 2.39:1 at 4K: `UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode -game -Trailer -Film -TrailerOut=Trailer/Film -RenderOffscreen -windowed -ResX=3840 -ResY=1608 -benchmark -fps=30 -unattended -nosound`
-   (use `-TrailerOut=Trailer/FilmTest -ResX=1280 -ResY=536` and `python Tools/film_sheet.py Saved/Trailer/FilmTest` to review a pass).
-2. Narration: `Tools/narrator_models.py` (Chatterbox, MIT; packages in `Saved/TTSTools`, weights in `Saved/TTSModels`,
-   output `Saved/Trailer/Narration2`), with the Kokoro set from `Tools/narrator.py` as the fallback.
-3. `python Tools/film.py` writes `Docs/Trailer/LastLight_Film.mp4` and `Docs/Trailer/LastLight_Film.srt`
-   (`--test` for a quick 720p cut of the review takes).
+   (`-TrailerOut=Trailer/FilmTest -ResX=1280 -ResY=536` and `python Tools/film_sheet.py Saved/Trailer/FilmTest` to review a pass).
+   The cut reads the selected frames from `Saved/Trailer/FinalFrames` (`film/` and the original trailer's `original/`).
+   To redo one shot, render it alone with `-TrailerFrom=N -TrailerCount=1 -TrailerFrameBase=<its first frame in
+   FinalFrames/film/shots.txt> -TrailerOut=Trailer/<folder>`, then `python Tools/film_merge.py Saved/Trailer/<folder> <Shot>`
+   (copies the frames and their sounds, and rebuilds `FinalFrames/InOrder`, every frame in playing order).
+2. Narration: `Tools/narrator_dia.py` (Dia 1.6B by Nari Labs, Apache 2.0, cloned from one cast take; every line
+   checked word by word with Whisper small.en, MIT) writes `Saved/Trailer/Narration3`; `Tools/narration_trim.py`
+   removes run-on words. Dia goes in `Saved/TTSTools`, weights in `Saved/TTSModels` (`HF_HOME`). Earlier voices:
+   `Tools/narrator_models.py` (Chatterbox) and `Tools/narrator.py` (Kokoro).
+3. Extra recordings: `python Tools/fetch_film_sounds.py <folder with the Sonniss GDC 2026 bundle zips>`.
+4. `python Tools/film.py` writes `Docs/Trailer/LastLight_Film.mp4` with a soft subtitle track (`LastLight_Film.srt`).
+   `--burn` writes `LastLight_Film_Subtitled.mp4` with the subtitles in the lower letterbox bar; `--remux` rebuilds
+   only the sound into the existing cut; `--audio` writes the mix; `--stems` also writes the piano alone;
+   `--test` cuts a quick 720p version. The picture is graded on the GPU (PyTorch with CUDA) when available.
 
-Sound: Sonniss GDC 2026 recordings (licensed, not redistributed), the game's own sounds on their frames,
-a sparse synthesized piano. Fonts: Cinzel (SIL OFL). Car scans: see Assets and licences.
+Score and sound, all in `film.py`: a modelled grand piano (rolled sus4, 7th and 9th chords on the cuts, D major
+turning minor at the blood), synthesized trailer drums with reversed swells and sub drops, Sonniss GDC 2026
+recordings (licensed, not redistributed) and the game's own sounds on their frames. Subtitles follow film SDH
+style: speaker labels where needed, italics for voices off screen, sounds in brackets. The classroom's surfaces
+come from `Tools/interior_material.py` (`M_Interior`) and `Tools/door_wood_prep.py` (door wood made from the
+Megascans plank scan, kept out of git); blood pools from `Tools/blood_pool_material.py`. Fonts: Cinzel (SIL OFL);
+subtitles in the system Arial (DejaVu Sans elsewhere). Car scans: see Assets and licences.
 
 ## Room Four trailer
 
