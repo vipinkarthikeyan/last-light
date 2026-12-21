@@ -1,7 +1,44 @@
 # Last Light: Killian Court
 
-An Unreal Engine 5.9 C++ zombie-survival game set at a post-apocalyptic MIT: late fall,
-sunrise, 41 days after the outbreak.
+An Unreal Engine 5.9 C++ zombie-survival game set on a fictional, post-apocalyptic version of the MIT campus
+in Cambridge, Massachusetts: late fall, 41 days after the outbreak. You hold Killian Court with two dogs,
+a German Shepherd and a Husky, and keep the last light on.
+
+![The Great Dome at dawn](Docs/Screenshots/dome_dawn.jpg)
+
+> **Independent fan project.** Last Light is not affiliated with, sponsored by or endorsed by the
+> Massachusetts Institute of Technology (MIT) or any other organisation named here. Real place names are used
+> only to describe the setting; the story is fiction. Code is [Apache 2.0](LICENSE), original content is
+> [CC BY-NC 4.0](LICENSE-CONTENT.md), and third-party material keeps its own licence: see
+> [Licence and legal](#licence-and-legal).
+
+**Contents:**
+- Getting started: [Screenshots](#screenshots), [Requirements](#requirements), [Build and play](#build-and-play),
+  [Gameplay](#gameplay), [Wave defense](#wave-defense), [Your dogs](#your-dogs),
+  [Story cinematics](#story-cinematics), [World](#world).
+- Assets and code: [Assets and licences](#assets-and-licences), [Code](#code), [Field audio](#field-audio).
+- Films: [The narrated film](#the-narrated-film-last-light-about-two-minutes),
+  [Room Four trailer](#room-four-trailer), [Original trailer](#original-trailer).
+- [Licence and legal](#licence-and-legal).
+
+## Screenshots
+
+In-engine frames from the narrated film (Lumen, hardware ray tracing, 4K, 2.39:1):
+
+| | |
+|---|---|
+| ![Aerial over the campus](Docs/Screenshots/aerial.jpg) | ![One steps out from behind a tree](Docs/Screenshots/treepeek.jpg) |
+| *Day 1: the campus from the air* | *Something behind the trees* |
+| ![The breakout from Lobby 10](Docs/Screenshots/breakout.jpg) | ![A burning wreck on Memorial Drive](Docs/Screenshots/burning.jpg) |
+| *The breakout from Lobby 10* | *Memorial Drive, burning* |
+| ![The dogs](Docs/Progress/14_film_dogs.jpg) | ![The horde crossing MIT Sailing](Docs/Progress/15_film_horde.jpg) |
+| *The Shepherd and the Husky* | *At night they come up out of the river* |
+| ![The B2 lab by torchlight](Docs/Screenshots/basement.jpg) | ![Bullet time](Docs/Screenshots/blast.jpg) |
+| *B2, by torchlight* | *Bullet time* |
+| ![The fight on the bridge](Docs/Screenshots/bridge.jpg) | ![The Dome's floodlights at night](Docs/Screenshots/lights_on.jpg) |
+| *The bridge* | *The last light* |
+
+How it got here, from the first greybox render: [Docs/Progress](Docs/Progress/README.md).
 
 ## Requirements
 
@@ -33,8 +70,6 @@ The game builds and runs without them, falling back to its own procedural or syn
 | First render | Lit campus | Realism pass | The film |
 |---|---|---|---|
 | ![](Docs/Progress/01_first_render.jpg) | ![](Docs/Progress/03_lit_campus_infected.jpg) | ![](Docs/Progress/10_court_realism.jpg) | ![](Docs/Progress/15_film_horde.jpg) |
-
-How it got here, in sixteen pictures: [Docs/Progress](Docs/Progress/README.md).
 
 Rendering: DX12 SM6, Lumen GI and reflections with
 hardware ray tracing, virtual shadow maps, TSR, Nanite for scanned props. The game is
@@ -202,6 +237,10 @@ The test moves between objectives automatically and takes the rescue branch.
   - Grime streaks run down from the sills of upper windows around the court.
 
 ## Assets and licences
+
+Every third-party asset, its author, its licence and whether it is in this repository is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the attributions that must travel with the work are in
+[NOTICE](NOTICE). In short:
 
 - Poly Haven (CC0): `SourceAssets/PolyHaven/CREDITS.txt`.
 - Quixel Megascans via Fab (free, Fab Standard License):
@@ -406,7 +445,7 @@ time, silence, the Dome's floods, the title, and an answer on the radio. Stills:
    removes run-on words. Dia goes in `Saved/TTSTools`, weights in `Saved/TTSModels` (`HF_HOME`). Earlier voices:
    `Tools/narrator_models.py` (Chatterbox) and `Tools/narrator.py` (Kokoro).
 3. Extra recordings: `python Tools/fetch_film_sounds.py <folder with the Sonniss GDC 2026 bundle zips>`.
-4. `python Tools/film.py` writes `Docs/Trailer/LastLight_Film.mp4` with a soft subtitle track (`LastLight_Film.srt`).
+4. `python Tools/film.py` writes `Docs/Trailer/LastLight_Film.mp4` (local, not committed) with a soft subtitle track (`LastLight_Film.srt`).
    `--burn` writes `LastLight_Film_Subtitled.mp4` with the subtitles in the lower letterbox bar; `--remux` rebuilds
    only the sound into the existing cut; `--audio` writes the mix; `--stems` also writes the piano alone;
    `--test` cuts a quick 720p version. The picture is graded on the GPU (PyTorch with CUDA) when available.
@@ -421,9 +460,8 @@ subtitles in the system Arial (DejaVu Sans elsewhere). Car scans: see Assets and
 
 ## Room Four trailer
 
-[Play the 33.3-second cut](Docs/Trailer/LastLight_RoomFour.mp4) ·
-[Music only](Docs/Trailer/RoomFour_Score.wav) ·
-[English captions](Docs/Trailer/LastLight_RoomFour.srt)
+Rendered locally (not in the repository): `Docs/Trailer/LastLight_RoomFour.mp4`, its score
+`Docs/Trailer/RoomFour_Score.wav` and captions `Docs/Trailer/LastLight_RoomFour.srt`.
 
 Jo's radio call leads from the classroom to the dogs and back. The 1920 × 804,
 30 fps cut combines six new Unreal takes with selections from the original 4K shoot.
@@ -449,7 +487,7 @@ The standalone stereo WAV starts at frame zero and runs the full length of the c
 
 ## Original trailer
 
-`Docs/Trailer/LastLight_Trailer.mp4` is a 59 s, 4K (2.39:1) trailer. It uses sound effects only, with no music.
+`Docs/Trailer/LastLight_Trailer.mp4` (rendered locally, not in the repository) is a 59 s, 4K (2.39:1) trailer. It uses sound effects only, with no music.
 
 1. Render the shots (Trailer.cpp directs them):
    `UnrealEditor-Cmd LastLight.uproject "/Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode" -game -Trailer -RenderOffscreen -windowed -ResX=3840 -ResY=2160 -benchmark -fps=30 -unattended -nosound`
@@ -554,3 +592,32 @@ A shepherd's bite takes an infected down.
   - map `InfectedAnim`'s bones to the MetaHuman names;
   - adapt the infected skin materials.
 - **Licence:** generated MetaHuman content stays in `Content/MetaHumans` (git-ignored; Unreal Engine use only).
+
+## Licence and legal
+
+- **Code** (`Source/`, `Tools/`, `Config/`, build scripts and project files): [Apache License 2.0](LICENSE).
+- **Original content** (docs, screenshots, the game's synthesized sounds, materials and other assets made for
+  this project): [CC BY-NC 4.0](LICENSE-CONTENT.md). Credit "Last Light by Vipin Karthikeyan"; no commercial use.
+- **Third-party material** keeps its own licence:
+  - Epic Games' template content: Unreal Engine EULA;
+  - CC0 assets from Poly Haven, Grab3D and RRR PRO MEX;
+  - the CC BY car scans and music, which need credit;
+  - the OFL fonts;
+  - OpenStreetMap ODbL data;
+  - City of Cambridge PDDL data.
+
+  Megascans, Sonniss recordings, MetaHumans and the narration models are **not** in this repository; you
+  download them yourself under their own terms. Details: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+  Attributions: [NOTICE](NOTICE).
+- **Not affiliated with MIT.**
+  - Last Light is an independent, unofficial, non-commercial project. It is not affiliated with, sponsored
+    by or endorsed by the Massachusetts Institute of Technology, MIT OpenCourseWare, the MIT Sailing Pavilion,
+    the City of Cambridge, Epic Games or anyone else named here.
+  - "MIT" and related names are trademarks of MIT. Place and building names only describe the fictional
+    story's setting.
+  - No MIT logos, seals or official artwork are used.
+  - The "MIT License" used by some third-party tools is a generic software licence, unrelated to the institute.
+- **Fiction:** the outbreak, characters and events are invented; any resemblance to real people or events is
+  coincidental. All narration voices are synthetic; no real person's voice was cloned.
+- **Not legal advice:** the summaries in this repository are a good-faith guide. The linked licences govern.
+  Rights holders with a concern: please open an issue.

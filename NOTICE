@@ -1,0 +1,39 @@
+Last Light
+Copyright 2026 Vipin Karthikeyan
+
+Code: Apache License 2.0 (LICENSE). Original content: CC BY-NC 4.0 (LICENSE-CONTENT.md).
+Third-party material keeps its own licence: see THIRD_PARTY_NOTICES.md.
+
+Last Light is an independent, unofficial, non-commercial project. It is not affiliated with, sponsored by
+or endorsed by the Massachusetts Institute of Technology (MIT), the City of Cambridge, Epic Games or any other
+organisation named in this repository. Real place and building names are used only to describe the setting.
+
+Required attributions
+---------------------
+
+Wrecked car photoscans, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modified for this project:
+cropped, levelled, scaled to real size, decimated and given a new material.
+  "Destroyed Car 1 (raw scan)" by Renafox
+    https://sketchfab.com/3d-models/destroyed-car-1-raw-scan-31b37f29fa824bff9f49a8691b962042
+  "Destroyed Car 03 (raw scan)" by Renafox
+    https://sketchfab.com/3d-models/destroyed-car-03-raw-scan-483fe7f26336463fba66638ca4200c5a
+  "Gutted Car (free raw scan)" by Renafox
+    https://sketchfab.com/3d-models/gutted-car-free-raw-scan-b64174d7bea644a7b86f8d1aa980dc51
+  "Wrecked 2003 BMW M5" by Sircher
+    https://sketchfab.com/3d-models/wrecked-2003-bmw-m5-3d7710b71a0f4bf6b9fa49477411680a
+
+Music: "Dangerous" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+
+Street data: (c) OpenStreetMap contributors, Open Database License 1.0
+(https://www.openstreetmap.org/copyright). SourceAssets/OSM/roads.json and the derived
+SourceAssets/CampusWorld/roads.bin are made available under the ODbL 1.0.
+
+Building and terrain models: City of Cambridge, Massachusetts, GIS (Open Data Commons Public Domain
+Dedication and License, PDDL 1.0). Provided by the City without warranty.
+
+Fonts: Cinzel, Copyright 2020 The Cinzel Project Authors; Bebas Neue, Copyright (c) 2010 by Dharma Type.
+SIL Open Font License 1.1 (SourceAssets/Fonts/OFL-*.txt).
+
+Unreal Engine template content (mannequins, first-person weapons and animations) is Copyright Epic Games, Inc.,
+used under the Unreal Engine End User License Agreement.
