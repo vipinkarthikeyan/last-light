@@ -298,8 +298,8 @@ AActor* Person(UWorld* W, const FPersonSpec& Who)
     for (auto* C : Parts) if (C->GetName() == TEXT("Body")) Body = C;
     if (Wear && Body)
     {
-        const float Reach[] = {1.f, .42f, .19f, .085f};
-        for (int32 K = 0; K < Wear->GetLODNum() && K < 4; ++K) Wear->GetLODInfo(K)->ScreenSize = Reach[K];
+        const float Near[] = {1.f, .42f, .19f, .085f};
+        for (int32 K = 0; K < Wear->GetLODNum() && K < 4; ++K) Wear->GetLODInfo(K)->ScreenSize = Near[K];
         auto* Worn = NewObject<USkeletalMeshComponent>(A);
         Worn->SetupAttachment(Body);
         Worn->SetSkeletalMeshAsset(Wear);

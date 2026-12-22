@@ -26,7 +26,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/HUD.h"
 #include "Components/BoxComponent.h"
-#include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/SpotLight.h"
@@ -841,7 +841,7 @@ void ACampusGameMode::TickTrailer(float RealDt)
                 for(auto* D:Dogs) if(IsValid(D)) D->Confront({-850,900.-680*FMath::SmoothStep(.65f,1.35f,T),115});
                 FVector H(-1493,700,56);
                 if (auto* Dog=Shepherd())
-                    if(auto* Body=Dog->FindComponentByClass<UPoseableMeshComponent>())
+                    if(auto* Body=Dog->FindComponentByClass<USkeletalMeshComponent>())
                         H=Body->GetBoneLocation(TEXT("Skull"));
                 Cam(H+FVector(95,-132,5),H+FVector(88,-85,-3),H+FVector(7,0,2),H+FVector(5,-4,1),A,33,3.2f);
             }});
@@ -977,7 +977,7 @@ void ACampusGameMode::TickTrailer(float RealDt)
                 for (auto* D : Dogs) if (IsValid(D)) D->Confront({-850, 900. - 680 * FMath::SmoothStep(.65f, 1.35f, T), 115});
                 FVector H(-1493, 700, 56);
                 if (auto* Dog = Shepherd())
-                    if (auto* Body = Dog->FindComponentByClass<UPoseableMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
+                    if (auto* Body = Dog->FindComponentByClass<USkeletalMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
                 Cam(H + FVector(95, -132, 5), H + FVector(88, -85, -3), H + FVector(7, 0, 2), H + FVector(5, -4, 1), A, 33, 2.4f);
                 Hand(T, .2f);
                 Blackout();
@@ -997,7 +997,7 @@ void ACampusGameMode::TickTrailer(float RealDt)
                 FVector H(-1493, 880, 56);
                 for (auto* D : Dogs)
                     if (IsValid(D) && D->IsHusky())
-                        if (auto* Body = D->FindComponentByClass<UPoseableMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
+                        if (auto* Body = D->FindComponentByClass<USkeletalMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
                 Cam(H + FVector(70, 115, 0), H + FVector(62, 92, -4), H + FVector(6, 0, 0), H + FVector(6, 0, 0), A, 30, 2.f);
                 Hand(T, .25f);
                 Blackout();
@@ -1249,7 +1249,7 @@ void ACampusGameMode::TickTrailer(float RealDt)
                 for (auto* D : Dogs) if (IsValid(D)) D->Confront({-850, 900. - 680 * FMath::SmoothStep(.4f, 1.4f, T), 115});
                 FVector H(-1493, 700, 56);
                 if (auto* Dog = Shepherd())
-                    if (auto* Body = Dog->FindComponentByClass<UPoseableMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
+                    if (auto* Body = Dog->FindComponentByClass<USkeletalMeshComponent>()) H = Body->GetBoneLocation(TEXT("Skull"));
                 Cam(H + FVector(120, -150, 4), H + FVector(80, -95, 0), H + FVector(8, 0, 2), H + FVector(5, -4, 1), A, 30, 2.f);
                 Hand(T, .12f);
             }});

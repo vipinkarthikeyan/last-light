@@ -1,4 +1,5 @@
 #include "FieldDog.h"
+#include "UnrealClient.h"
 #include "Camera/CameraComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "CampusGame.h"
@@ -189,6 +190,20 @@ void AFieldDog::Tick(float Dt)
     auto* Player=Cast<AStudentCharacter>(GetOwner());
     auto* Rules=GetWorld()->GetAuthGameMode<ACampusGameMode>();
     if (!Player || !Rules || !Body) return;
+    if (StageSpeed>=0)
+    {
+        Animate(Dt,GetActorLocation()+GetActorForwardVector()*500,StageSpeed);
+        // -DogStrip: every second frame of the stage, to judge the motion rather than a pose.
+        static const bool bStrip=FParse::Param(FCommandLine::Get(),TEXT("DogStrip"));
+        static uint64 Shot=0;
+        if (bStrip && GetWorld()->GetTimeSeconds()>2 && GFrameCounter>=Shot+2)
+        {
+            Shot=GFrameCounter;
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("DogStrip/%u_%06llu.png"),
+                FPlatformProcess::GetCurrentProcessId(),GFrameCounter),false,false);
+        }
+        return;
+    }
     auto* Move=GetCharacterMovement();
     const bool Hide=Rules->InCinematic() && !Rules->ShowingDogs();
     if (IsHidden()!=Hide) SetActorHiddenInGame(Hide);

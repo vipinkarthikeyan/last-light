@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
 #include "GameFramework/Character.h"
 #include "FieldDog.generated.h"
 
@@ -8,6 +9,17 @@ class ACampusZombie;
 class ACampusGameMode;
 class ACampusPickup;
 enum class EPickup : uint8;
+
+// Shows the pose AFieldDog::Animate worked out, bone by bone, so the mesh can also carry fur.
+UCLASS(Transient)
+class UDogAnim : public UAnimInstance
+{
+    GENERATED_BODY()
+public:
+    TArray<FTransform> Local;
+    virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+    virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
+};
 
 UCLASS()
 class LASTLIGHT_API AFieldDog : public ACharacter
@@ -28,9 +40,12 @@ public:
     // Hold ground facing a threat in a fighting stance, growling (used by the trailer).
     void Confront(const FVector& At) { bConfront = true; ConfrontAt = At; }
     void StandDown() { bConfront = false; }
+    // -DogStage: a row of dogs on the spot, each at its own speed and moment of the stride, to look at.
+    static void Lineup(AStudentCharacter* Player);
+    float StageSpeed = -1;
 private:
     void BuildModel();
-    void Animate(float Dt, const FVector& Look, float StageSpeed = -1.f);
+    void Animate(float Dt, const FVector& Look, float Staged = -1.f);
     void Regroup(AStudentCharacter* Player);
     bool Clear(const FVector& From, const FVector& To, const AActor* Ignore) const;
     ACampusZombie* ChooseTarget(ACampusGameMode* Rules, AStudentCharacter* Player) const;
@@ -40,12 +55,13 @@ private:
     UPROPERTY() class UStaticMeshComponent* Cargo;
     float FetchTime = 0;
     bool bReturning = false;
-    UPROPERTY() class UPoseableMeshComponent* Body;
+    UPROPERTY() class USkeletalMeshComponent* Body = nullptr;
     UPROPERTY() USceneComponent* MouthAnchor;
     TArray<FTransform> Rest, Pose;
-    struct FLeg { int32 Upper, Knee, Hock, Paw; };
+    struct FLeg { int32 Upper, Knee, Hock, Paw, Toe; };
     FLeg Legs[4]{};
-    int32 Torso, Neck, Skull, Mouth, Tail[3], Ears[2], Jaw = INDEX_NONE;
+    int32 Spine[5], Neck, Neck1, Skull, Mouth, Tail[3], Blade[2], Ears[2], Jaw = INDEX_NONE;
+    float Pace = 0;                             // speed the strides are blended for, a little behind the real one
     float Gait = 0, MotionTime = 0, Attention = 0;
     // Behaviour that drives the posture (Mood, FieldDog.cpp): sit then lie at rest, sniff, alert at
     // infected, growl on the attack, pant after running, shake off after a swim.

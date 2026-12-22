@@ -126,7 +126,11 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
     {
         if (FVector::Dist2D(P, Last) < 120 && FVector::Dist2D(P, Goal) > 150)
         {
-            UE_LOG(LogTemp, Warning, TEXT("Walk STUCK %d in chapter %d at %s going to %s"), ++Stuck, Stage, *P.ToCompactString(), *Goal.ToCompactString());
+            FHitResult Block;
+            FCollisionQueryParams Own(SCENE_QUERY_STAT(ReelBlock), false, this);
+            GetWorld()->SweepSingleByChannel(Block, P, P + Way * 80, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(34, 80), Own);
+            UE_LOG(LogTemp, Warning, TEXT("Walk STUCK %d in chapter %d at %s going to %s, behind %s %s"), ++Stuck, Stage,
+                *P.ToCompactString(), *Goal.ToCompactString(), *GetNameSafe(Block.GetActor()), *GetNameSafe(Block.GetComponent()));
             Side = -Side;
             Dodge = .6f + .3f * (Stuck % 4);
             JumpOn();

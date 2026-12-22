@@ -2577,6 +2577,7 @@ void ACampusGameMode::ResetRound()
                     Dogs.Add(Dog);
                 }
         }
+        if (FParse::Param(FCommandLine::Get(), TEXT("DogStage"))) AFieldDog::Lineup(Player);
     }
     PlacePickups();
     BuildStorySet();

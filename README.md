@@ -200,8 +200,12 @@ rigged assets in `Content/Characters/Dogs`. It drives the legs, neck, head, tail
 and carried items from `Source/LastLight/DogModel.cpp`.
 
 To rebuild the assets, place the original `german-shepherd.glb` and `husky-dog.glb`
-in `Saved`. Run `Tools/rig_dogs.py` with Python 3.13, bpy 5.3.1 and NumPy.
-Then run `Tools/import_dogs.py` with Unreal's PythonScript commandlet.
+in `Saved`. Run `Tools/rig_dogs.py` once (Python 3.13, bpy 5.3.1) for the texture maps, then `Tools/dog_rig.py`
+with Python, NumPy, SciPy and OpenCV.
+Then run `Tools/import_dog_rig.py` with Unreal's PythonScript commandlet.
+For the strides, extract `raw_bvh_data.zip` from the
+[recorded dog](https://doi.org/10.6084/m9.figshare.24968946) (Lei Han et al., CC BY 4.0) into
+`Saved/DogMocap/raw`. Run `Tools/dog_mocap.py cache`, then `Tools/dog_motion.py`.
 These steps are only needed when changing the rigs or source models.
 
 ## Story cinematics
@@ -411,10 +415,14 @@ player and checks that it does not move.
 
 ## How the dogs move and behave
 
-The dogs' motion is procedural (`DogModel.cpp`):
-- every leg is two-bone IK with fixed bone lengths;
-- the torso pitches with the gallop, rolls with the trot, banks into turns and dips under braking;
-- the head nods with the walk.
+The dogs walk, trot and gallop with the strides of a recorded dog (`DogModel.cpp`,
+`Content/Data/DogStrides.bin`):
+- thirteen clips, from standing to 6 m/s, are blended by speed;
+- the spine, shoulder blades, hocks and toes follow the recording, and the spine curves into turns;
+- each paw is then set on the ground under it with fixed bone lengths;
+- looking, sniffing, sitting, lying, biting and shaking are layered on top in code.
+`-DayOne -Explore -DogStage` lines both dogs up at nine speeds; `-DogStrip` also saves every second
+frame to `Saved/DogStrip`.
 
 Behaviour (`FieldDog.cpp`, Mood):
 - beside a stationary handler they sit after 2.5 seconds and lie down after 12 to 16;

@@ -11,6 +11,10 @@ organisation named in this repository. Real place and building names are used on
 Required attributions
 ---------------------
 
+Dog motion capture, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modified for this project
+(strides selected, averaged, rescaled and retargeted to the two dogs in Content/Data/DogStrides.bin):
+  Lei Han et al., https://doi.org/10.6084/m9.figshare.24968946
+
 Wrecked car photoscans, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modified for this project:
 cropped, levelled, scaled to real size, decimated and given a new material.
   "Destroyed Car 1 (raw scan)" by Renafox
