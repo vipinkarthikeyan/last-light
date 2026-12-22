@@ -55,6 +55,7 @@ namespace Hero
     void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size);
     void Stations(UWorld* W);
     void Classroom(UWorld* W);
+    void Lab(UWorld* W);            // B2: the voice's recorder, his cot and what he wrote on the wall (Lab.cpp)
     void Waterfront(UWorld* World);
     void River(UWorld* World);      // Memorial Drive, the Charles and the Harvard Bridge
     void Grounds(UWorld* World);    // lawns, walks, trees and planting along Memorial Drive

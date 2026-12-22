@@ -57,6 +57,7 @@ void Stations(UWorld* W)
     }
     Shell.Box({-14200,12000,388},{872,1090,18});
     Classroom(W);
+    Hero::Lab(W);
     // Underground utility laboratory below the verge. Both end ramps are accessible.
     for (int S : {-1,1})
     {
@@ -74,13 +75,6 @@ void Stations(UWorld* W)
         }
         Benches.Box({-14200.+S*307,-5400,-410},{67,683,49});
         Trim.Box({-14200.+S*307,-5400,-357},{72,688,5});
-        for (int I=-4;I<=4;++I)
-        {
-            const FVector P(-14200+S*318,-5400+I*120,-351);
-            Trim.Box(P+FVector(0,0,21),{16,37,20});
-            Fixtures.Box(P+FVector(-S*17,0,24),{2,24,7});
-            Pipe.Tube(P+FVector(-S*37,3,0),P+FVector(-S*37,3,34),6,6,10,true);
-        }
         Trim.Box({-14200,-5400.+S*1500,-52},{328,12,47});
         Sign(A,{-14200,-5400.+S*1515,-53},90*S,TEXT("B 2    /    RESEARCH"),40);
         for (int J : {-1,1})
@@ -167,7 +161,7 @@ void Stations(UWorld* W)
     Emit(A,PaintLines,Paint(A,{.83f,.69f,.35f},0,.46f),false);
     Emit(A,Fixtures,Glow,false);
     for (auto P : {FVector(-21460,26085,-135),FVector(-14680,12790,-6),FVector(-13800,11260,-6),FVector(-18120,16520,-8),
-                  FVector(-14230,-5890,-460),FVector(-13920,-4150,-460),FVector(-14550,-15400,-6)})
+                  FVector(-14408,-6240,-460),FVector(-13920,-4150,-460),FVector(-14550,-15400,-6)})
         Place(W,Prop(TEXT("vintage_suitcase")),P,FRotator(0,34,0),false);
 }
 }
