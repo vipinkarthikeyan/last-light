@@ -244,7 +244,8 @@ FVector ACampusGameMode::Guide(const FVector& P) const
     if (Stage==4)
     {
         if (P.Y>-8100 && P.Z<30) return {-14200,-8230,90};
-        if (P.Y>-10700 && P.X>-15900) return {-16400,-11000,90};
+        // Through the gap in the parked lane and into the clear one, before turning for the bridge.
+        if (P.Y>-11900 && P.X>-16300) return {-16420,-11360,90};
         // Between the last of the jam and the bridge, round to the foot of the stair, and up to the deck.
         if (FMath::Abs(P.X+14200)<235 && P.Y<-16080 && P.Y>-17250) return {-14200,-17340,530};
         if (P.Z<300)

@@ -355,7 +355,9 @@ void ACampusGameMode::PlaceWrecks()
                 const EWreck K = Kind(R.FRand());
                 const float Yaw = Dir + (K == EWreck::Crashed ? R.FRandRange(-30.f, 30.f) * (Lane > 0 ? 1.f : -1.f) * (R.FRand() < .5f ? 1.f : .4f) : R.FRandRange(-9.f, 9.f));
                 const int32 Style = R.FRand() < .12f ? 1 : R.FRand() < .08f ? 2 : R.FRand() < .05f ? 3 : 0;
-                Car(W, R, FVector(Road + Lane + R.FRandRange(-40.f, 40.f), Y, Z), Yaw, K, Style);
+                const FVector At(Road + Lane + R.FRandRange(-40.f, 40.f), Y, Z);
+                // A gap where the way from the tunnel to the bridge crosses the jam.
+                if (Lane != 255 || FMath::Abs(Y + 11360) > 420) Car(W, R, At, Yaw, K, Style);
             }
             Y += FMath::Lerp(1900.0, 560.0, Near) * R.FRandRange(.8f, 1.25f);
         }
