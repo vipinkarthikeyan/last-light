@@ -1,17 +1,21 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
+#include "Components/ActorComponent.h"
 #include "People.generated.h"
 
 // The living. MetaHumans assembled by Tools/metahuman_infected.py (MHI_DEST=People) carry their own faces, hair and
 // clothes; this poses their bodies. Poses are written as directions the limbs point, so one pose fits every height.
-enum class EPose : uint8 { Stand, Lounge, CrossLegged };
+enum class EPose : uint8 { Stand, Walk, Lounge, CrossLegged, Bench };
 
 struct FPersonMotion
 {
     EPose Pose = EPose::Stand;
     float Time = 0, Phase = 0;
     FRotator Look = FRotator::ZeroRotator;      // where the head turns, relative to the chest
+    float Talk = 0;                             // how much the right hand joins in
+    float Rate = 1;                             // stride against the walk loop
+    UAnimSequence* Loop = nullptr;              // idle or walk, under the pose
 };
 
 UCLASS(Transient)
@@ -20,6 +24,7 @@ class UPersonAnim : public UAnimInstance
     GENERATED_BODY()
 public:
     FPersonMotion Motion;
+    UPROPERTY() TObjectPtr<UAnimSequence> Loop;
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
     virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
 };
@@ -43,9 +48,43 @@ public:
     virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
 };
 
+// Walks its owner round a loop of corners at a steady pace, on the ground.
+UCLASS()
+class UStroll : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    UStroll() { PrimaryComponentTick.bCanEverTick = true; }
+    TArray<FVector> Corners;
+    float Speed = 140;
+    int32 Next = 0;
+    virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Function) override;
+};
+
+// What somebody has on. The cut comes from Tools/people_wear.py; this is the cloth and the colour.
+enum class ECloth : uint8 { Denim, Knit, Woven };
+struct FWear
+{
+    FLinearColor Top = FLinearColor::White, Legs = FLinearColor::Black, Shoes = FLinearColor::Black;
+    ECloth TopCloth = ECloth::Knit, LegCloth = ECloth::Denim;
+};
+
+struct FPersonSpec
+{
+    const TCHAR* Name;                          // a MetaHuman under /Game/MetaHumans/People/Build
+    FVector Ground;
+    float Yaw = 0;
+    EPose Pose = EPose::Stand;
+    FRotator Look = FRotator::ZeroRotator;
+    FVector2f Gaze = FVector2f::ZeroVector;
+    float Smile = .4f, Height = 1, Talk = 0;
+    FWear Wear;
+    TArray<FVector> Way;                        // corners of a walk; empty for those who stay put
+};
+
 namespace Hero
 {
-    // Name is a MetaHuman under /Game/MetaHumans/People/Build. Returns null when it is not installed.
-    AActor* Person(UWorld* World, const TCHAR* Name, const FVector& Ground, float Yaw, EPose Pose, const FRotator& Look, FVector2f Gaze, float Smile, float Height, FLinearColor Shirt, FLinearColor Legs, FLinearColor Shoes);
+    // Returns null when that MetaHuman is not installed.
+    AActor* Person(UWorld* World, const FPersonSpec& Who);
     void Students(UWorld* World);
 }

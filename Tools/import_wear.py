@@ -63,7 +63,17 @@ float2 s0=float2(lerp(P.x,Q.x,side),P.y); float slub=1;
 if(Kind<2.5) for(int o=0;o<3;++o){ float2 c=s0*float2(5.,.7)*(Kind<.5?1:.8)*pow(2.1,o); float2 i=floor(c),f=c-i; f=f*f*(3-2*f);
  float4 r=frac(sin(float4(dot(i,float2(12.99,78.2)),dot(i+float2(1,0),float2(12.99,78.2)),dot(i+float2(0,1),float2(12.99,78.2)),dot(i+1,float2(12.99,78.2))))*43758.5);
  slub+=(lerp(lerp(r.x,r.y,f.x),lerp(r.z,r.w,f.x),f.y)-.5)*(Kind<.5?.34:.16)*saturate(1.5-w*4*pow(2.1,o)); }
-return float2(h*fade,lerp(1,tone,fade)*slub);
+// Jeans are sewn: a felled seam down each side with two rows of thread, and patch pockets on the seat.
+float sew=0;
+if(Kind<.5){ float aa=max(w*.6,.03);
+ float s1=UV1.y, on=smoothstep(.35,.6,V.z); float dash=step(.3,frac(P.y*3.2));
+ float rows=max(1-smoothstep(.05,.05+aa,abs(abs(s1)-.3)),0)*on*dash;
+ h+=.10*on*(1-smoothstep(.42,.52,abs(s1)));
+ float2 e=abs(UV2-float2(0,0))-float2(5.6,6.4); e.y+=UV2.y<0?.9*(1-abs(UV2.x)/5.6)*-1:0; float box=max(e.x,e.y);
+ float pk=UV2.x>50?0:1; rows=max(rows,pk*step(.3,frac((e.x>e.y?P.y:P.x)*3.2))*(1-smoothstep(.05,.05+aa,abs(abs(box+.45)-.16))));
+ h+=.09*pk*(1-smoothstep(-.06,.06,box));
+ sew=rows*saturate(1.3-w*2.2); tone=tone; }
+return float3(h*fade+(Kind<.5?0:0),lerp(1,tone,fade)*slub,sew);
 """
 BUMP = """
 float3 dx=ddx(Pw), dy=ddy(Pw); float3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1);
@@ -104,13 +114,15 @@ def material():
     T = u.CustomMaterialOutputType
     uv0, uv1 = E(u.MaterialExpressionTextureCoordinate), E(u.MaterialExpressionTextureCoordinate)
     uv1.set_editor_property("coordinate_index", 1)
+    uv2 = E(u.MaterialExpressionTextureCoordinate)
+    uv2.set_editor_property("coordinate_index", 2)
     vc = E(u.MaterialExpressionVertexColor)
     kind, tint, pale = scalar("Kind", 0), vector("Tint", (.05, .08, .15, 1)), vector("Pale", (.2, .26, .36, 1))
-    fab = custom(FABRIC, {"UV0": (uv0, ""), "UV1": (uv1, ""), "V": (vc, ""), "Kind": (kind, "")}, T.CMOT_FLOAT2)
+    fab = custom(FABRIC, {"UV0": (uv0, ""), "UV1": (uv1, ""), "UV2": (uv2, ""), "V": (vc, ""), "Kind": (kind, "")}, T.CMOT_FLOAT3)
     pick = lambda pin: custom(f"return F.{pin};", {"F": (fab, "")}, T.CMOT_FLOAT1)
-    h, tone = pick("x"), pick("y")
-    col = custom("float3 c=lerp(Tint,Pale,Kind<.5?V.y*.75:0); return c*Tone*lerp(.22,1.12,V.x);",
-                 {"Tint": (tint, ""), "Pale": (pale, ""), "Kind": (kind, ""), "V": (vc, ""), "Tone": (tone, "")}, T.CMOT_FLOAT3)
+    h, tone, sew = pick("x"), pick("y"), pick("z")
+    col = custom("float3 c=lerp(Tint,Pale,Kind<.5?V.y*.75:0); return lerp(c*Tone*lerp(.22,1.12,V.x),Thread,Sew*.8);",
+                 {"Tint": (tint, ""), "Pale": (pale, ""), "Kind": (kind, ""), "V": (vc, ""), "Tone": (tone, ""), "Sew": (sew, ""), "Thread": (vector("Thread", (.42, .22, .07, 1)), "")}, T.CMOT_FLOAT3)
     pw, vn = E(u.MaterialExpressionWorldPosition), E(u.MaterialExpressionVertexNormalWS)
     bump = custom(BUMP, {"Pw": (pw, ""), "N": (vn, ""), "H": (h, ""), "Gain": (scalar("Gain", .8), "")}, T.CMOT_FLOAT3)
     P = u.MaterialProperty
@@ -145,7 +157,8 @@ def material():
 
 
 def build():
-    mats = material()
+    # WEAR_KEEP=1 reads the finished materials, so several of these can run side by side on different people.
+    mats = [u.load_asset(f"{ROOT}/Wear/MI_{n}") for n in SLOTS] if os.environ.get("WEAR_KEEP") else material()
     read = lambda who, tag, ty: (lambda a, p: (a.fromfile(open(p, "rb"), os.path.getsize(p) // a.itemsize), a)[1])(array.array(ty), OUT + f"{who}_wear_{tag}.bin")
     for who in WHO:
         base = f"{ROOT}/Build/{who}/{who}/"
@@ -168,8 +181,9 @@ def build():
             b.set_editor_property("vertices", [u.Vector(*v[3 * j:3 * j + 3]) for j in order])
             b.set_editor_property("normals", [u.Vector(*n[3 * j:3 * j + 3]) for j in order])
             b.set_editor_property("uv0", [u.Vector2D(v[3 * j], v[3 * j + 2]) for j in order])
-            b.set_editor_property("uv1", [u.Vector2D(v[3 * j + 1], 0) for j in order])
-            b.set_editor_property("vertex_colors", [u.LinearColor(c[2 * j], c[2 * j + 1], abs(n[3 * j]), 1) for j in order])
+            b.set_editor_property("uv1", [u.Vector2D(v[3 * j + 1], c[5 * j + 2]) for j in order])
+            b.set_editor_property("uv2", [u.Vector2D(c[5 * j + 3], c[5 * j + 4]) for j in order])
+            b.set_editor_property("vertex_colors", [u.LinearColor(c[5 * j], c[5 * j + 1], abs(n[3 * j]), 1) for j in order])
             b.set_editor_property("triangles", tri)
             u.GeometryScript_MeshEdits.append_buffers_to_mesh(d, b, slot)
         # Weights come from the nearest skin or shirt: legs and feet from the body, hips and chest from the outfit.
@@ -194,8 +208,19 @@ def build():
         s.set_editor_property("use_full_precision_u_vs", True)
         s.set_editor_property("recompute_normals", False)
         S.set_lod_build_settings(sk, 0, s)
+        # Fewer triangles with distance. The engine's own reducer ties them to the wrong bones, so each is cut here.
+        far = u.GeometryScriptCopyMeshToAssetOptions()
+        far.set_editor_property("enable_recompute_normals", False)
+        far.set_editor_property("enable_recompute_tangents", True)
+        thin = u.GeometryScriptSimplifyMeshOptions()
+        full = d.get_triangle_count()
+        for k, keep in enumerate((.32, .13, .05), 1):
+            u.GeometryScript_MeshSimplification.apply_simplify_to_triangle_count(d, int(full * keep), thin)
+            at = u.GeometryScriptMeshWriteLOD()
+            at.set_editor_property("lod_index", k)
+            u.GeometryScript_AssetUtils.copy_mesh_to_skeletal_mesh(d, sk, far, at)
         u.EditorAssetLibrary.save_loaded_asset(sk)
-        u.log(f"WEAR built {path}: {len(t) // 3} triangles, slots {[str(x.material_slot_name) for x in sk.materials]}")
+        u.log(f"WEAR built {path}: {len(t) // 3} triangles, {S.get_lod_count(sk)} LODs {[S.get_num_verts(sk, k) for k in range(S.get_lod_count(sk))]}, slots {[str(x.material_slot_name) for x in sk.materials]}")
 
 
 (dump if os.environ.get("WEAR") == "dump" else build)()
