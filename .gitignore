@@ -46,3 +46,5 @@ CLAUDE.md
 SHARED_HANDOFF.md
 # Reference fetch (Tools/fetch_osm_near.py), not read by the game
 SourceAssets/OSM/near.json
+# Written by Tools/bake.ps1 for packaged builds
+SourceAssets/CampusWorld/baked.txt

@@ -25,6 +25,8 @@
 namespace Bake
 {
 static TSet<FString> Used;
+static TArray<FString> List;
+int32 Hits = 0, Misses = 0;
 
 FString Key(const Hero::FMeshData& D, bool bCollision)
 {
@@ -49,10 +51,68 @@ FString Key(const Hero::FMeshData& D, bool bCollision)
     return BytesToHex(Digest, 10);
 }
 
-UStaticMesh* Find(const FString& K)
+// The key hashes positions, and another build of the game (packaged, not editor) rounds a few of them the other
+// way. So the bake also leaves a list of what each mesh looks like, to be matched by triangles and place.
+struct FSeen { FString Key; FVector Mid, Size; double Shade = 0; };
+
+static FString Topology(const Hero::FMeshData& D, bool bCollision)
 {
+    return FString::Printf(TEXT("%d_%d_%08x_%d"), D.V.Num(), D.I.Num(), FCrc::MemCrc32(D.I.GetData(), D.I.Num() * sizeof(int32)), int(bCollision));
+}
+
+static FSeen Look(const Hero::FMeshData& D)
+{
+    FSeen S;
+    const FBox B(D.V);
+    for (const FVector& V : D.V) S.Mid += V / D.V.Num();
+    for (const FLinearColor& C : D.C) S.Shade += (C.R + 2 * C.G + 4 * C.B + 8 * C.A) / D.C.Num();
+    S.Size = B.GetSize();
+    return S;
+}
+
+static FString ListPath() { return FPaths::ProjectDir() / TEXT("SourceAssets/CampusWorld/baked.txt"); }
+
+static FString Lookalike(const Hero::FMeshData& D, bool bCollision)
+{
+    static const TMap<FString, TArray<FSeen>> Known = []
+    {
+        TMap<FString, TArray<FSeen>> Out;
+        TArray<FString> Lines;
+        FFileHelper::LoadFileToStringArray(Lines, *ListPath());
+        for (const FString& L : Lines)
+        {
+            TArray<FString> F;
+            if (L.ParseIntoArrayWS(F) != 9) continue;
+            FSeen S;
+            S.Key = F[1];
+            for (int32 A = 0; A < 3; ++A) { S.Mid[A] = FCString::Atod(*F[2 + A]); S.Size[A] = FCString::Atod(*F[5 + A]); }
+            S.Shade = FCString::Atod(*F[8]);
+            Out.FindOrAdd(F[0]).Add(S);
+        }
+        return Out;
+    }();
+    const auto* Same = Known.Find(Topology(D, bCollision));
+    static const bool bTell = FParse::Param(FCommandLine::Get(), TEXT("BakeMisses"));
+    const FSeen Mine = Look(D);
+    if (bTell) UE_LOG(LogTemp, Display, TEXT("BakeMiss %s %s mid %.4f %.4f %.4f size %.4f %.4f %.4f shade %.5f"), *Topology(D, bCollision),
+        Same ? TEXT("known") : TEXT("new"), Mine.Mid.X, Mine.Mid.Y, Mine.Mid.Z, Mine.Size.X, Mine.Size.Y, Mine.Size.Z, Mine.Shade);
+    if (!Same) return {};
+    for (const FSeen& S : *Same)
+        if (S.Mid.Equals(Mine.Mid, 3) && S.Size.Equals(Mine.Size, .1) && FMath::Abs(S.Shade - Mine.Shade) < .02) return S.Key;
+    return {};
+}
+
+UStaticMesh* Find(const FString& Exact, const Hero::FMeshData& D, bool bCollision)
+{
+    FString K = Exact;
+#if !WITH_EDITOR
+    if (!FPackageName::DoesPackageExist(TEXT("/Game/Baked/SM_") + K)) K = Lookalike(D, bCollision);
+    if (K.IsEmpty()) { ++Misses; return nullptr; }
+#endif
     const FString Package = TEXT("/Game/Baked/SM_") + K;
-    return FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr, *(Package + TEXT(".SM_") + K)) : nullptr;
+    UStaticMesh* M = FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr, *(Package + TEXT(".SM_") + K)) : nullptr;
+    ++(M ? Hits : Misses);
+    return M;
 }
 
 bool Dumping()
@@ -63,6 +123,12 @@ bool Dumping()
 
 void Dump(const FString& K, Hero::FMeshData& D, bool bCollision)
 {
+    if (!Used.Contains(K))
+    {
+        const FSeen S = Look(D);
+        List.Add(FString::Printf(TEXT("%s %s %.4f %.4f %.4f %.4f %.4f %.4f %.5f"), *Topology(D, bCollision), *K,
+            S.Mid.X, S.Mid.Y, S.Mid.Z, S.Size.X, S.Size.Y, S.Size.Z, S.Shade));
+    }
     Used.Add(K);
     if (FPackageName::DoesPackageExist(TEXT("/Game/Baked/SM_") + K)) return;
     FBufferArchive Ar;
@@ -73,6 +139,7 @@ void Dump(const FString& K, Hero::FMeshData& D, bool bCollision)
 void Finish()
 {
     FFileHelper::SaveStringArrayToFile(Used.Array(), *(FPaths::ProjectSavedDir() / TEXT("Bake/used.txt")));
+    FFileHelper::SaveStringArrayToFile(List, *ListPath());
     UE_LOG(LogTemp, Display, TEXT("World dumped: %d meshes in use"), Used.Num());
 }
 }

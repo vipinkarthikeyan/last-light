@@ -318,7 +318,13 @@ void ACampusGameMode::BuildStorySet()
             StorySet.Add(Man);
         }
     }
-    // The floods round the Dome, dark until the generator turns over.
+    BuildFloods();
+}
+
+// The floods round the Dome, dark until the generator turns over, or until the court is won.
+void ACampusGameMode::BuildFloods()
+{
+    UWorld* W = GetWorld();
     auto Flood = [&](const FVector& From, const FVector& Target, float Power, float Radius, float Cone)
     {
         auto* Spot = W->SpawnActor<ASpotLight>(From, (Target - From).Rotation());

@@ -349,6 +349,7 @@ public:
     void TickVoices(float RealDt);
     void SetMood();
     void BuildStorySet();
+    void BuildFloods();
     void StoryBeats(const FVector& P);
     void SpringDock();
     void SpringLab();

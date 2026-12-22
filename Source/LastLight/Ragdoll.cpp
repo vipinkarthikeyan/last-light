@@ -156,7 +156,9 @@ UPhysicsAsset* ACampusGameMode::RagdollFor(USkeletalMeshComponent* Mesh)
         C.SetAngularSwing2Limit(ACM_Limited, P.Swing2);
         C.SetAngularTwistLimit(ACM_Limited, P.Twist);
         C.SetDisableCollision(true);
-        T->SetDefaultProfile(C);
+        // What SetDefaultProfile does, which a packaged game does not have.
+        static const FStructProperty* Profile = FindFProperty<FStructProperty>(UPhysicsConstraintTemplate::StaticClass(), TEXT("DefaultProfile"));
+        if (Profile) *Profile->ContainerPtrToValuePtr<FConstraintProfileProperties>(T) = C.ProfileInstance;
         PA->ConstraintSetup.Add(T);
     }
     // The torso, head and the upper limbs overlap near the joints: keep them from fighting.

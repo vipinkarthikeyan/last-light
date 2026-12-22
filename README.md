@@ -123,6 +123,8 @@ The game starts on Day 44 at the MIT sailing pavilion. Switching modes resets yo
   markers, fighting as it goes. It saves a frame a second to `Saved/Reel` and logs where it got stuck or died.
   `-ReelDie` also kills it once in every chapter to exercise the checkpoints. `-FightReel` plays two waves instead, and
   `-WaveReel` fights all six and seals the Dome (`-ReelDoor` skips to the sealing).
+- `Tools/package.ps1` cooks and stages a standalone Win64 build into `Saved/Packaged` (run `Tools/bake.ps1` first).
+  Anything handed to others must follow [the third-party notices](THIRD_PARTY_NOTICES.md).
 - `Tools/look.ps1 [-Shots dock,court,...]` captures the player's view of each chapter into `Saved/Look`.
 - `Tools/story_audio.py` mixes and imports the campaign's voices and score cues (`Content/Audio/Story`).
 

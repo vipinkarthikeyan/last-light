@@ -226,7 +226,7 @@ UMeshComponent* Emit(AActor* Owner, FMeshData& D, UMaterialInterface* M, bool bC
     {
         const FString Key = Bake::Key(D, bCollision);
         if (Bake::Dumping()) Bake::Dump(Key, D, bCollision);
-        else if (UStaticMesh* Baked = Bake::Find(Key))
+        else if (UStaticMesh* Baked = Bake::Find(Key, D, bCollision))
         {
             auto* S = NewObject<UStaticMeshComponent>(Owner);
             S->SetMobility(EComponentMobility::Movable);
@@ -1501,6 +1501,7 @@ void Sharpen()
         ++Kept;
     }
     UE_LOG(LogTemp, Display, TEXT("Sharpen: %d world-space scans held at full resolution"), Kept);
+    UE_LOG(LogTemp, Display, TEXT("Bake: %d scenery meshes from Nanite, %d built on the spot"), Bake::Hits, Bake::Misses);
 }
 
 // The two buildings of the campaign that are not MIT's: the Field School annex and the evacuation deck. Built plain by

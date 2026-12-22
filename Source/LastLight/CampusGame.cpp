@@ -3306,6 +3306,10 @@ void ACampusGameMode::Tick(float Dt)
                 bWon = true;
                 Phase = EPhase::Won;
                 Player->GetCharacterMovement()->StopMovementImmediately();
+                // Whoever is inside turns the Dome on: it is seen for miles.
+                if (!Floods.Num()) BuildFloods();
+                PowerDome(1);
+                for (auto* L : Floods) if (L) L->SetIntensity(L->Intensity * .22f);      // the waves' wider exposure
                 PlayCinematic(ECine::Victory);
                 // Boards nailed across the middle doors, wherever their face is: scanned planks if they are here.
                 FHitResult Face;
