@@ -87,7 +87,9 @@ float mouth = (1-smoothstep(3,6,length(float2(P.x*.85,P.z-154.4))))*face;
 float eye = socket * smoothstep(.08,.25,lum) * (1-smoothstep(.94,1.51,length(orbit*float2(.9,1.32))));
 float bruise = socket*(1-eye);
 float skin = face * (1-eye) * (1-smoothstep(172,177,P.z));
-float jacket = smoothstep(91,101,P.z)*(1-smoothstep(137,150,P.z)) * smoothstep(6,12,abs(P.x));
+// The dye runs over the shoulders to the collar seam and stops short of the neck.
+float seam = lerp(137,152,smoothstep(8,13,abs(P.x)));
+float jacket = smoothstep(91,101,P.z)*(1-smoothstep(seam,seam+9,P.z)) * max(smoothstep(6,12,abs(P.x)), smoothstep(1,5,-P.y));  // open at the front only
 float hair = smoothstep(163,169,P.z) * saturate((.3-lum)*5);
 float pants = smoothstep(24,31,P.z) * (1-smoothstep(88,95,P.z));
 float skinTone = (1-jacket) * (1-pants) * (1-hair) * smoothstep(.05,.2,C.r-C.b*.8) * smoothstep(30,36,P.z);

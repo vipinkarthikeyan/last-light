@@ -2,6 +2,7 @@
 // eye, and a heartbeat when there is not much left.
 #include "CampusGame.h"
 #include "CharlesWeather.h"
+#include "FieldDog.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -29,7 +30,39 @@ void AStudentCharacter::TickFeel(float Dt)
     const float Tired = 1 - Energy / 100.f;
     const float Fall = (FMath::Abs(FMath::Sin(BobTime)) - 1) * 2.1f * Pace * Steady;
     const float Breath = FMath::Sin(Now * (1.3f + 1.9f * Tired)) * (.35f + 1.5f * Tired) * Steady;
-    if (!bSwimming && Climb <= 0)
+    if (Health <= 0)
+    {
+        // Knees, then shoulder, then the side of the head. The view stays there, looking at what comes next.
+        const float Was = DeathAge;
+        DeathAge += Dt;
+        const float T = FMath::Clamp(DeathAge / .95f, 0.f, 1.f);
+        const float Drop = T < .4f ? .42f * FMath::SmoothStep(0.f, .4f, T) : .42f + .58f * FMath::Square((T - .4f) / .6f);
+        const float Knock = DeathAge > .95f ? FMath::Exp(-(DeathAge - .95f) * 7) * FMath::Abs(FMath::Sin((DeathAge - .95f) * 13)) * 7 : 0;
+        Camera->SetRelativeLocation(FVector(0, 18 * Drop, FMath::Lerp(64.f, -74.f, Drop) + Knock));
+        FRotator View = PC->GetControlRotation();
+        if (Was <= 0)
+        {
+            DeathView = View;
+            DeathTurn = 0;
+            float Best = 700;       // the last thing seen is whoever did it
+            for (const auto* Z : GM->Zombies)
+                if (IsValid(Z) && Z->IsAlive() && Z->bAware)
+                    if (const float D = FVector::Dist2D(Z->GetActorLocation(), GetActorLocation()); D < Best)
+                    {
+                        Best = D;
+                        DeathTurn = FMath::FindDeltaAngleDegrees(float(View.Yaw), float((Z->GetActorLocation() - GetActorLocation()).Rotation().Yaw));
+                    }
+        }
+        View.Yaw = DeathView.Yaw + DeathTurn * FMath::SmoothStep(0.f, 1.3f, DeathAge);
+        View.Pitch = FMath::Lerp(FRotator::NormalizeAxis(DeathView.Pitch), 7.f, Drop);
+        View.Roll = 76 * Drop + Knock * .6f;
+        // The lamp rolls back beside the head, so what leans over you is lit.
+        Flashlight->SetRelativeLocation(FMath::Lerp(FVector(62, 16, -12), FVector(-46, 24, 10), Drop));
+        PC->SetControlRotation(View);
+        if (Was < .95f && DeathAge >= .95f) GM->Sound(TEXT("Impact"), GetActorLocation() - FVector(0, 0, 80), .9f, .6f);
+    }
+    else if (Flashlight->GetRelativeLocation().X < 60) Flashlight->SetRelativeLocation(FVector(62, 16, -12));
+    if (Health > 0 && !bSwimming && Climb <= 0)
         Camera->SetRelativeLocation(FVector(0, FMath::Sin(BobTime) * .9f * Pace * Steady, 64 + Fall + Breath * .5f - Dip));
     // Lean into a strafe, and get knocked sideways by a hit.
     const float Side = float(FVector::DotProduct(GetVelocity(), GetActorRightVector())) / 470.f;
@@ -47,14 +80,40 @@ void AStudentCharacter::TickFeel(float Dt)
     TorchAim = FMath::RInterpTo(TorchAim, Eye, Dt, 10.f);
     if (FMath::Abs(FMath::FindDeltaAngleDegrees(TorchAim.Yaw, Eye.Yaw)) > 40) TorchAim = Eye;
     const float Shake = .35f + 1.1f * Pace + .8f * Tired;
-    Flashlight->SetWorldRotation(TorchAim + FRotator(FMath::PerlinNoise1D(Now * 1.7f) * Shake, FMath::PerlinNoise1D(Now * 1.3f + 40) * Shake, 0));
+    // Held at the shoulder, turned in to meet the eye line where the eye is looking; the pupil closes on
+    // whatever is near, so an arm's-length face is lit, not bleached.
+    {
+        FHitResult Lit;
+        FCollisionQueryParams Q(SCENE_QUERY_STAT(TorchReach), false, this);
+        const FVector From = Camera->GetComponentLocation(), Way = TorchAim.Vector();
+        float D = GetWorld()->LineTraceSingleByChannel(Lit, From, From + Way * 2600, ECC_Visibility, Q) ? Lit.Distance : 2600;
+        auto Near = [&](const AActor* Body)
+        {
+            const FVector To = Body->GetActorLocation() - From;
+            const float Range = To.Size();
+            if (Range < D && FVector::DotProduct(To / FMath::Max(Range, 1.f), Way) > .82f) D = FMath::Max(Range - 30, 60.f);
+        };
+        for (const auto* Z : GM->Zombies) if (IsValid(Z) && !Z->bSinking) Near(Z);
+        for (const auto* Dog : GM->Dogs) if (IsValid(Dog)) Near(Dog);
+        TorchReach = FMath::FInterpTo(TorchReach, D, Dt, D < TorchReach ? 18.f : 4.f);
+    }
+    Flashlight->SetOuterConeAngle(FMath::GetMappedRangeValueClamped(FVector2f(120.f, 900.f), FVector2f(38.f, 26.f), TorchReach));
+    const FVector Lamp = Flashlight->GetComponentLocation();
+    const FRotator Beam = (Camera->GetComponentLocation() + TorchAim.Vector() * FMath::Max(TorchReach, 150.f) - Lamp).Rotation();
+    Flashlight->SetWorldRotation(Beam + FRotator(FMath::PerlinNoise1D(Now * 1.7f) * Shake, FMath::PerlinNoise1D(Now * 1.3f + 40) * Shake, 0));
     const float Day = GM->Weather ? GM->Weather->Daylight : 1.f;
-    const float Torch = []{ float V = 950; FParse::Value(FCommandLine::Get(), TEXT("Torch="), V); return V; }();
-    Flashlight->SetIntensity(Torch * TorchPower);
+    const float Torch = []{ float V = 1500; FParse::Value(FCommandLine::Get(), TEXT("Torch="), V); return V; }();
+    Flashlight->SetIntensity(Torch * TorchPower * (Health > 0 ? 1.f : .11f) * FMath::Clamp(FMath::Pow(TorchReach / 900.f, 1.25f), .10f, 2.2f));
+    // Dark falls mid-fight: a hand goes to the torch without being told, once.
+    if (GM->Run == ERun::Waves && Day < .3f && !bTorchOffered && !GM->bCapture && CanAct())
+    {
+        bTorchOffered = true;
+        if (!Flashlight->IsVisible()) { Flashlight->SetVisibility(true); GM->Notify(TEXT("F   TORCH")); }
+    }
     // The fill lights stand in for the sky on the infected, so they leave with it.
     const float Sky = FMath::Square(FMath::Clamp(Day, 0.f, 1.f));
-    Fill->SetIntensity(FMath::Lerp(2.f, 46.f, Sky));
-    Bounce->SetIntensity(FMath::Lerp(18.f, 1500.f, Sky));
+    Fill->SetIntensity(FMath::Lerp(11.f, 30.f, Sky));
+    Bounce->SetIntensity(FMath::Lerp(120.f, 1100.f, Sky));
     // Your own heart, when it is nearly over.
     if (Health > 0 && Health < 40 && (HeartTimer -= Dt) <= 0)
     {

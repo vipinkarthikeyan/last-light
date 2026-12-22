@@ -1,4 +1,5 @@
 #include "FieldDog.h"
+#include "Camera/CameraComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "CampusGame.h"
 #include "CharlesWaves.h"
@@ -172,6 +173,16 @@ ACampusZombie* AFieldDog::ChooseTarget(ACampusGameMode* Rules, AStudentCharacter
     return Best;
 }
 
+FString AFieldDog::Report(ACampusGameMode* Rules, AStudentCharacter* Player) const
+{
+    auto* T=ChooseTarget(Rules,Player);
+    float Near=1e9f;
+    int32 Hunting=0;
+    for (auto* Z : Rules->Zombies) if (IsValid(Z) && Z->IsAlive() && Z->bAware) { ++Hunting; Near=FMath::Min(Near,float(FVector::Dist2D(Z->GetActorLocation(),Player->GetActorLocation()))); }
+    return FString::Printf(TEXT("%s target=%d recovery=%.1f sit=%.1f heel=%d fetch=%d hunting=%d nearest=%.0f range=%.0f"),bHusky?TEXT("husky"):TEXT("shepherd"),
+        T!=nullptr,Recovery,Sit,Rules->bHeel,Fetching(),Hunting,Near,FVector::Dist2D(GetActorLocation(),Player->GetActorLocation()));
+}
+
 void AFieldDog::Tick(float Dt)
 {
     Super::Tick(Dt);
@@ -183,6 +194,8 @@ void AFieldDog::Tick(float Dt)
     if (IsHidden()!=Hide) SetActorHiddenInGame(Hide);
     if (!Player->CanAct() || Rules->Frozen())
     {
+        // The handler is down with an eye at dog height: nobody wants to watch from inside a coat.
+        if (Player->Health<=0) SetActorHiddenInGame(FVector::Dist(Player->Camera->GetComponentLocation(),GetActorLocation())<105);
         Move->StopMovementImmediately();
         return;
     }
@@ -274,10 +287,18 @@ void AFieldDog::Tick(float Dt)
     }
     Crouch=FMath::FInterpTo(Crouch,0.f,Dt,5.f);
     const bool Travel=!Resting && Shake<=0 && Dist>(Target ? 79 : 44);
-    const FVector Look=Travel || Target ? Goal : P;
+    // Between bites the dog keeps its eyes on whatever is coming, not on its handler.
+    FVector Danger=P;
+    float Closest=900;
+    if (!Target && !Fetching() && !AtHeel)
+        for (auto* Z : Rules->Zombies)
+            if (IsValid(Z) && Z->IsAlive() && Z->bAware)
+                if (const float D=FVector::Dist2D(Z->GetActorLocation(),Here); D<Closest) { Closest=D; Danger=Z->GetActorLocation(); }
+    const bool Guarding=Closest<900 && !Travel;
+    const FVector Look=Travel || Target ? Goal : Danger;
     const float Yaw=(Look-Here).Rotation().Yaw;
     const float Turn=FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,double(Yaw));
-    if (Travel || Target)
+    if (Travel || Target || Guarding)
         SetActorRotation(FRotator(0,GetActorRotation().Yaw+FMath::Clamp(Turn,-480*Dt,480*Dt),0));
     if (Travel)
     {
@@ -305,7 +326,7 @@ void AFieldDog::Tick(float Dt)
     if (Target && Dist<=104 && FMath::Abs(Delta.Z)<100 && FMath::Abs(Turn)<42)
     {
         Lunge=.38f;
-        Recovery=bHusky ? 5.f : 4.f;
+        Recovery=(bHusky ? 3.8f : 3.1f)*(Player->Health<45 ? .6f : 1.f);     // they fight harder when you are failing
         if (bHusky)
         {
             if (Player->Held>0 && FVector::Dist2D(P,Goal)<200) Player->Held=0;
@@ -315,7 +336,7 @@ void AFieldDog::Tick(float Dt)
         else
         {
             const FVector Shin=Goal-FVector(0,0,Target->Kind==EZombieKind::Crawler ? 0 : 46);
-            Target->TakeHit(1.4f,Here,Shin,false,false,false);
+            Target->TakeHit(1.8f,Here,Shin,false,false,false);
             if (Target->IsAlive() && Target->Strain!=EStrain::Brute && !Target->bDowned && Target->Kind!=EZombieKind::Crawler)
                 Target->GoDown((Goal-Here).GetSafeNormal2D());
         }

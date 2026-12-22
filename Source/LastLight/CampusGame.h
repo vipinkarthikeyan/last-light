@@ -89,6 +89,11 @@ public:
     int32 Kits=0, Scrap=0;
     float ShoveCooldown = 0;
     float ShoveTime = 0;
+    float DeathAge = 0;                         // seconds since the last breath; drives the fall to the ground
+    bool bTorchOffered = false;
+    float KickSide = 0, DeathTurn = 0;
+    float TorchReach = 900;                     // smoothed distance to what the torch is on
+    FRotator DeathView = FRotator::ZeroRotator;
     int32 Flares = 2;
 
     float Health = 100.f;
@@ -105,6 +110,8 @@ public:
     int32 Clips[int32(EWeapon::Count)] = {};
     float Reloading = 0.f;
     float TracerTime = 0.f;
+    static constexpr float TracerLife = .08f;
+    FVector TracerFrom = FVector::ZeroVector, TracerTo = FVector::ZeroVector;
     int32 Kills = 0;
     EWeapon Current = EWeapon::Crowbar;
     bool Owned[int32(EWeapon::Count)] = {};
@@ -172,6 +179,7 @@ private:
     void PoseArms(const FVector& Move, const FQuat& Turn);
     void ReachArm(const TCHAR* Side, const FTransform& Goal, const FVector* Shoulder);
     void PoseGunArms();
+    void TickReel(float Dt);                    // -FightReel (PlayReel.cpp)
 };
 
 UCLASS()
@@ -195,6 +203,8 @@ public:
     void MakeCorpse(FRandomStream& Rand);         // a victim lying in the snow
     FVector HeadLocation() const;
     void BeginSink();
+    bool TickFeast(float Dt, AStudentCharacter* Player);     // the player is down
+    void StopMoving();
     bool IsEmerging() const { return State == EState::Emerging; }                             // corpse sinks out of sight, then is removed
     // Physics-driven hit reactions (HitReact.cpp): the upper body takes the impulse at the
     // impact point while motors pull it back to the animated pose.

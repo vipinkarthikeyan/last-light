@@ -19,6 +19,7 @@ public:
     void TakePosition(float Seconds,float Dt);
     virtual void Tick(float Dt) override;
     bool IsHusky() const { return bHusky; }
+    FString Report(ACampusGameMode* Rules, AStudentCharacter* Player) const;     // for -FightReel
     bool Fetch(ACampusGameMode* Rules, EPickup Kind);
     void CancelFetch();
     bool Fetching() const { return Supply.IsValid(); }

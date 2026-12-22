@@ -225,7 +225,7 @@ void ACampusGameMode::BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P,
     switch (Wave)
     {
     case 1:   // Embers rising from a burning drum.
-        Card = &Move({-5050, 1420, 140}, {-5010, 1470, 126}, {-4900, 1530, 110}, {-4900, 1530, 118}, 30, 27, 3.6f);
+        Card = &Move({1290, -960, 96}, {1345, -915, 90}, {1700, -560, 112}, {1700, -560, 122}, 34, 30, 3.6f);
         Card->FStop = 1.8f;
         break;
     case 2:   // A low sweep across the dead in the leaves.

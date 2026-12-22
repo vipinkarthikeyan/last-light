@@ -39,6 +39,7 @@ void ACampusZombie::Dress(FRandomStream& R)
     if (auto* Node = Cast<UInfectedAnim>(GetMesh()->GetAnimInstance()))
     {
         Node->Motion.Rate *= Cadence;
+        Node->Motion.BlendSeconds = 0;      // appears already in its first pose: a crawler never stands for a frame
         if (!Node->Motion.Loop && Node->Sequence) Node->Motion.Time = R.FRandRange(0.f, Node->Sequence->GetPlayLength() * .45f);
     }
 

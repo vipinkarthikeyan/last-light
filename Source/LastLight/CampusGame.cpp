@@ -177,7 +177,7 @@ AStudentCharacter::AStudentCharacter()
     Fill->SetIntensityUnits(ELightUnits::Candelas);
     Fill->SetIntensity(105.f);
     Fill->SetAttenuationRadius(3500.f);
-    Fill->SetLightColor(FLinearColor(.75f, .82f, 1.f));
+    Fill->SetLightColor(FLinearColor(.93f, .95f, 1.f));
     Fill->SetCastShadows(false);
     Fill->SetLightingChannels(false, true, false);
     // A broad, cool bounce only on characters. Keep the backlit silhouettes
@@ -363,6 +363,8 @@ void AStudentCharacter::ResetLoadout()
     Clip = 0;
     Reloading = 0;
     Kills = 0;
+    DeathAge = 0;
+    bTorchOffered = false;
     ShoveTime = ShoveCooldown = 0;
     Flares = 2;
     bTrigger = bAiming = false;
@@ -486,7 +488,7 @@ void AStudentCharacter::Tick(float Dt)
     Recoil = FMath::Max(0.f, Recoil - Dt * 7.f);
     TracerTime = FMath::Max(0.f, TracerTime - Dt);
     const auto* GM = Mode(GetWorld());
-    const bool HideHands=bCleanView || (GM && (GM->InCinematic() || GM->bWon)) || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
+    const bool HideHands=bCleanView || (GM && (GM->InCinematic() || GM->bWon)) || DeathAge > .25f || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
     if (Arms->bHiddenInGame!=HideHands)
     {
         Arms->SetHiddenInGame(HideHands);
@@ -495,6 +497,19 @@ void AStudentCharacter::Tick(float Dt)
         Weapon->SetHiddenInGame(HideHands);
     }
     Tracer->SetVisibility(TracerTime > 0);
+    if (TracerTime > 0)
+    {
+        // A streak that travels, not a line that hangs: a few metres long, gone in two or three frames.
+        const FVector Span = TracerTo - TracerFrom;
+        const double Length = Span.Size(), Head = FMath::Min(Length, 420 + (1 - TracerTime / TracerLife) * Length), Tail = FMath::Max(120., Head - 380);
+        if (Head - Tail > 10)
+        {
+            const FVector Way = Span / Length;
+            Tracer->SetWorldLocationAndRotation(TracerFrom + Way * (Head + Tail) * .5, FRotationMatrix::MakeFromZ(Way).Rotator());
+            Tracer->SetWorldScale3D(FVector(.007f, .007f, (Head - Tail) / 100));
+        }
+        else Tracer->SetVisibility(false);
+    }
     Muzzle->SetIntensity(Recoil > .75f ? 9000.f * Recoil : 0.f);
     Flash->SetVisibility(Recoil > .8f);
     Flash->SetRelativeRotation(FRotator(0, 0, FMath::FRandRange(0.f, 360.f)));
@@ -556,7 +571,7 @@ void AStudentCharacter::Tick(float Dt)
     {
         // The back of the sights goes where it is wanted; the arms follow, turned about it.
         const FVector At = FMath::Lerp(Hip, Eye, FMath::SmoothStep(0.f, 1.f, AimAlpha)) + Bob + ArmsNudge;
-        const FQuat Turn = FQuat(FRotator(Recoil * 2.5f + Thrust * 8, Sway.X * .8f * Calm - 2.f * (1.f - AimAlpha),
+        const FQuat Turn = FQuat(FRotator(Recoil * Recoil * (Long ? 1.6f : 5.5f) + Thrust * 8, Sway.X * .8f * Calm - 2.f * (1.f - AimAlpha) + KickSide * Recoil * (Long ? .5f : 1.1f),
                                           -Thrust * 14 - 3.f * (1.f - AimAlpha))) * SightTurn;
         Arms->SetRelativeLocationAndRotation(At - Turn.RotateVector(SightRear), Turn);
     }
@@ -569,6 +584,7 @@ void AStudentCharacter::Tick(float Dt)
     Posed->SetVisibility(S.bRanged || bArmsPlaced);
     if (S.bRanged) PoseGunArms();
     else if (bArmsPlaced) { GripWeapon(); TickSwing(Dt); }
+    TickReel(Dt);
     TickFeel(Dt);
     TickWater(Dt);
     if (GetActorLocation().Z < -900 && Health>0 && !bGodMode)
@@ -665,7 +681,7 @@ void AStudentCharacter::Attack()
         Clip = Rounds;
         AttackCooldown = S.Cooldown;
         Recoil = 1.f;
-        PlayArms(Current == EWeapon::Rifle ? RifleFire : PistolFire, false, Current == EWeapon::Rifle ? 1.6f : 1.f);
+        KickSide = FMath::FRandRange(-1.f, 1.f);     // the arms kick by hand in Tick; the template clip fires from another stance
         AddControllerPitchInput(Current == EWeapon::Rifle ? -.22f : -.5f);
         AddControllerYawInput(FMath::FRandRange(-.12f, .12f));
         const float Spread = FMath::Lerp(Current == EWeapon::Rifle ? .022f : .016f, .003f, AimAlpha);
@@ -702,11 +718,9 @@ void AStudentCharacter::Attack()
         if (FParse::Param(FCommandLine::Get(), TEXT("VerifyInfected")))
             UE_LOG(LogTemp, Display, TEXT("Shot from %s to %s hit %s on %s"),
                    *Start.ToString(), *End.ToString(), *GetNameSafe(Hit.GetComponent()), *GetNameSafe(Hit.GetActor()));
-        const FVector MuzzlePoint = Flash->GetComponentLocation();
-        const FVector Span = End - MuzzlePoint;
-        Tracer->SetWorldLocationAndRotation(MuzzlePoint + Span * .5f, FRotationMatrix::MakeFromZ(Span.GetSafeNormal()).Rotator());
-        Tracer->SetWorldScale3D(FVector(.012f, .012f, Span.Size() / 100.f));
-        TracerTime = .045f;
+        TracerFrom = Flash->GetComponentLocation();
+        TracerTo = End;
+        TracerTime = TracerLife;
         return;
     }
     // Melee: the blow lands when the weapon gets there (TickSwing).
@@ -901,8 +915,8 @@ void ACampusZombie::Setup(EZombieKind InKind, int32 Wave, FRandomStream& R)
     {
         const FLinearColor Tones[] = {{1.f, 1.f, 1.f}, {.86f, .92f, .84f}, {.95f, .86f, .82f}, {.78f, .8f, .86f}};
         const FLinearColor Jackets[] = {{.53f,.71f,1.f}, {1.35f,.61f,.44f}, {.63f,.87f,.48f}, {1.15f,1.f,.86f}};
-        Skin->SetVectorParameterValue(TEXT("Jacket"), Strain==EStrain::Screamer ? FLinearColor(1.65f,.39f,.2f) :
-            Strain==EStrain::Brute ? FLinearColor(.34f,.4f,.54f) : Jackets[R.RandRange(0,3)]);
+        Skin->SetVectorParameterValue(TEXT("Jacket"), Strain==EStrain::Screamer ? FLinearColor(.36f,.055f,.04f) :
+            Strain==EStrain::Brute ? FLinearColor(.11f,.125f,.16f) : Jackets[R.RandRange(0,3)]);
         Skin->SetScalarParameterValue(TEXT("Seed"), PhaseOffset);
         Skin->SetVectorParameterValue(TEXT("Tint"), Tones[R.RandRange(0, 3)]);
         Skin->SetScalarParameterValue(TEXT("Pallor"), R.FRandRange(.2f, .55f));
@@ -1175,13 +1189,38 @@ void ACampusZombie::Die(const FVector& Fling, bool bSever)
 }
 
 // Bodies stay for half a minute, then sink into the ground (or vanish at once when out of view).
+// The player is down: the nearest walk in and kneel. Returns true while this one is taking part.
+bool ACampusZombie::TickFeast(float Dt, AStudentCharacter* Player)
+{
+    if (bFeeder) return true;
+    if (!bAware || bWatcher || Kind == EZombieKind::Crawler || React > 0) return false;
+    FVector Delta = Player->GetActorLocation() - GetActorLocation();
+    if (FMath::Abs(Delta.Z) > 160) return false;
+    Delta.Z = 0;
+    if (Delta.Size() > 1500) return false;
+    if (Delta.Size() < 146) { StopMoving(); MakeFeeder(Player->GetActorLocation()); return true; }
+    if (Playing != Walk) Play(Walk, true, 1.f);
+    State = EState::Chasing;
+    GetCharacterMovement()->MaxWalkSpeed = 62.f;
+    SetRate(FMath::Clamp(float(GetVelocity().Size2D()) / 32.f, .3f, 1.55f));
+    SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Delta.Rotation(), Dt, 120.f));
+    AddMovementInput(Delta.GetSafeNormal());
+    return true;
+}
+
+void ACampusZombie::StopMoving()
+{
+    ConsumeMovementInputVector();
+    GetCharacterMovement()->StopMovementImmediately();
+}
+
 void ACampusZombie::BeginSink()
 {
     if (bSinking || bCorpse) return;
     bSinking = true;
     DeadTime = FMath::Max(DeadTime, 30.f);
     if (!GetMesh()->WasRecentlyRendered(1.f)) { Destroy(); return; }
-    GetMesh()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);   // stop resting on the ground
+    GetMesh()->SetCollisionResponseToAllChannels(ECR_Ignore);       // stop resting on the ground
     GetMesh()->SetEnableGravity(false);
     GetMesh()->WakeAllRigidBodies();
     SetLifeSpan(4.f);
@@ -1227,6 +1266,7 @@ void ACampusZombie::Tick(float Dt)
     auto* GM = Mode(GetWorld());
     if (!Player || !GM || GM->Frozen() || GM->HoldsForCinematic(this) || Player->Health <= 0 || GM->bWon)
     {
+        if (Player && GM && Player->Health <= 0 && !GM->Frozen() && TickFeast(Dt, Player)) return;
         ConsumeMovementInputVector();
         GetCharacterMovement()->StopMovementImmediately();
         if (bAware && State != EState::Emerging && Playing != Idle && Kind != EZombieKind::Crawler) Play(Idle, true);
@@ -2073,11 +2113,14 @@ void ACampusGameMode::BuildCampus()
                 for (int32 I = 0; I < 5; ++I)
                 {
                     const FVector C(Gx, Y - 120 + 60 * I, FMath::Min(Z + 37.5, Z1 - 1));
+                    // Damage gathers where something was thrown; lamps die by the bank, not by the pane.
+                    const float Hit = FMath::PerlinNoise2D(FVector2D(C.Y * .0062 + 3.1, C.Z * .0071 + 8.4));
+                    const float Bank = FMath::SmoothStep(-.25f, .3f, FMath::PerlinNoise2D(FVector2D(C.Y * .0021 + 5.7, C.Z * .0017 + 1.3)));
                     const float Roll = Damage.FRand();
-                    if (Roll < .13f) { Void.Box(C + FVector(1, 0, 0), FVector(1, 29, 36)); continue; }   // smashed out
+                    if (Hit > .3f ? Roll < .7f : Roll < .012f) { Void.Box(C + FVector(1, 0, 0), FVector(1, 29, 36)); continue; }   // smashed out
                     Lobby.Box(C, FVector(1, 29, 36));
                     for (int32 K = Lobby.C.Num() - 24; K < Lobby.C.Num(); ++K)
-                        Lobby.C[K] = FLinearColor(Lit * (Roll < .3f ? .35f : 1.f), 0, 0, 1);   // some lamps dead
+                        Lobby.C[K] = FLinearColor(Lit * FMath::Lerp(.4f, 1.f, Bank) * (.93f + .07f * Roll), 0, 0, 1);
                 }
             if (Z0 < 100)
                 for (int32 K = 0; K < 3; ++K)
@@ -2496,7 +2539,7 @@ void ACampusGameMode::ResetRound()
         }
         Player->SetActorLocationAndRotation(Start, FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
         if (Player->GetController()) Player->GetController()->SetControlRotation(FRotator(Pitch, Yaw, 0));
-        Player->Flashlight->SetVisibility(false);
+        Player->Flashlight->SetVisibility(FParse::Param(FCommandLine::Get(), TEXT("ShotTorch")));
         Player->ResetLoadout();
         const bool Review = FParse::Param(FCommandLine::Get(), TEXT("ShotDogs"));
         if ((!bCapture || Review) && !FParse::Param(FCommandLine::Get(), TEXT("NoDogs"))
@@ -3206,6 +3249,8 @@ void ACampusGameMode::Tick(float Dt)
             }
             SpawnTimer = FMath::Max(1.2f, 3.4f - .35f * Wave);
         }
+        if (ToSpawn == 0 && Alive() <= 2)        // a wave never ends in a hunt for one that is looking the other way
+            for (auto* Z : Zombies) if (IsValid(Z) && Z->IsAlive() && !Z->bAware && !Z->bWatcher) Z->Alert(false);
         if (ToSpawn == 0 && Alive() == 0)
         {
             if (Wave >= FinalWave)
@@ -3559,6 +3604,20 @@ void ACampusHUD::DrawHUD()
     }
     Speech();
 
+    if (Player->Health <= 0 || GM->bWon)
+    {
+        // Dying is seen before it is read: the words wait for the head to settle on the ground.
+        const float Fade = GM->bWon ? 1.f : FMath::SmoothStep(2.6f, 4.6f, Player->DeathAge);
+        DrawRect(FLinearColor(0, 0, 0, .65f * Fade), 0, 0, W, H);
+        if (Fade <= .02f) return;
+        const FLinearColor Big(Warm.R, Warm.G, Warm.B, Fade), Small(Soft.R, Soft.G, Soft.B, Fade);
+        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("FOR WHOEVER COMES NEXT") : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? TEXT("THE CHANNEL GOES QUIET") : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Big, 3.6f * S, true);
+        Label(FString::Printf(TEXT("%s     %d KILLS     R  PLAY AGAIN"),
+            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : TEXT("DAY 44")) :
+                GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills),
+            W / 2, H * .5f, Small, 1.3f * S, true);
+        return;
+    }
     if (GM->bCapture && FParse::Param(FCommandLine::Get(),TEXT("Scenic"))) return;
     if (Player->bCleanView && !GM->bWon && Player->Health>0) return;
     if (GM->Run==ERun::Explore)
@@ -3742,7 +3801,7 @@ void ACampusHUD::DrawHUD()
         Label(TEXT("LMB attack   RMB aim   R reload   1-6 weapons   SHIFT sprint   F torch   E interact"),
             W / 2, H - M - 4 * S, Dim, .75f * S, true);
 
-    const float Wound = FMath::Clamp(Player->DamageFeedback * 1.5f + FMath::Max(0.f, .45f - Frac) * (1.1f + .35f * FMath::Sin(GM->Elapsed * 5.f)), 0.f, .8f);
+    const float Wound = Player->Health <= 0 ? FMath::Max(0.f, .7f - Player->DeathAge) : FMath::Clamp(Player->DamageFeedback * 1.5f + FMath::Max(0.f, .45f - Frac) * (1.1f + .35f * FMath::Sin(GM->Elapsed * 5.f)), 0.f, .8f);
     if (Wound > .01f)
         for (int32 I = 0; I < 22; ++I)
         {
@@ -3755,14 +3814,5 @@ void ACampusHUD::DrawHUD()
     {
         DrawRect(FLinearColor(0, 0, 0, .5f), W / 2 - 151 * S, H * .66f, 302 * S, 6 * S);
         DrawRect(Warm, W / 2 - 150 * S, H * .66f + S, 300 * S * GM->Barricade / 3, 4 * S);
-    }
-    if (Player->Health <= 0 || GM->bWon)
-    {
-        DrawRect(FLinearColor(0, 0, 0, .65f), 0, 0, W, H);
-        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("FOR WHOEVER COMES NEXT") : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? TEXT("THE CHANNEL GOES QUIET") : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Warm, 3.6f * S, true);
-        Label(FString::Printf(TEXT("%s     %d KILLS     R  PLAY AGAIN"),
-            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : TEXT("DAY 44")) :
-                GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills),
-            W / 2, H * .5f, Soft, 1.3f * S, true);
     }
 }

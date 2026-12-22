@@ -113,9 +113,12 @@ void ACharlesWeather::Tick(float Dt)
     {
         // Night is exposed for the torch, not lifted into day.
         static float NightEV=[]{ float V=1.5f; FParse::Value(FCommandLine::Get(),TEXT("GameEV="),V); return V; }();
-        const float Night=(1-FMath::SmoothStep(.02f,.3f,Day))*(Preset==0 && DayTarget>=0 ? 1.f : 0.f);
-        Post->Settings.AutoExposureMinBrightness=FMath::Lerp(4.f,NightEV,Night);
-        Post->Settings.AutoExposureMaxBrightness=FMath::Lerp(13.f,NightEV+.9f,Night);
+        static const bool Reel=FParse::Param(FCommandLine::Get(),TEXT("Trailer"));    // its takes carry their own exposure
+        const bool Told=Preset==0 && DayTarget>=0;
+        const float Night=(1-FMath::SmoothStep(.02f,.3f,Day))*(Reel && !Told ? 0.f : 1.f);
+        const float Floor=Told ? NightEV : NightEV+.5f;       // open waves fight wider than the story's torch-lit rooms
+        Post->Settings.AutoExposureMinBrightness=FMath::Lerp(4.f,Floor,Night);
+        Post->Settings.AutoExposureMaxBrightness=FMath::Lerp(13.f,Floor+.9f,Night);
         Post->Settings.FilmGrainIntensity=FMath::Lerp(.06f,.16f,Night);
         Post->Settings.VignetteIntensity=FMath::Lerp(.22f,.42f,Night);
         Post->Settings.LocalExposureShadowContrastScale=FMath::Lerp(.72f,1.f,Night);
