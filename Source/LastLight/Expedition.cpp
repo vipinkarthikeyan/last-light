@@ -259,7 +259,7 @@ FVector ACampusGameMode::Guide(const FVector& P) const
         if (P.Z>300 && P.Y<-12000) return {-14200,P.Y>-15000 ? -15100. : -16200.,P.Y>-15000 ? 500. : 90.};
         // Off the pad, round the bridge stair, and across where the jam leaves a gap.
         if (P.Y<-15200 && P.X>-14780 && P.Y>-16500) return {-14850,-16180,85};
-        if (P.Y<-15200 && P.X>-15900) return P.X>-15100 && P.Y>-16700 ? FVector(-14980,-16900,85) : FVector(-16400,-16900,85);
+        if (P.Y<-15200 && P.X>-16330) return P.X>-15100 && P.Y>-16700 ? FVector(-14980,-16900,85) : FVector(-16400,-16900,85);
         if (FMath::Abs(P.Y)>900 && P.X<-13200) return {-16400,0,85};
         if (P.X<-12800) return {-12300,0,85};
     }
