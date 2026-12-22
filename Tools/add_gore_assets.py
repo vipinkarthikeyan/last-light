@@ -47,11 +47,12 @@ def blood_decal(g, m):
     fade = g.scalar("Fade", 1.0)
     wet = g.scalar("Wet", 1.0)
     mask = g.custom("Splat", SPLAT, F1, UV=uv, Seed=seed, Fade=fade)
-    col = g.custom("BloodColor", "float r = length(UV * 2 - 1); return lerp(float3(0.075, 0.001, 0.001), float3(0.025, 0.0, 0.0), saturate(r * 1.2));",
+    col = g.custom("BloodColor", "float r = length(UV * 2 - 1); return lerp(float3(0.036, 0.0016, 0.0012), float3(0.016, 0.0009, 0.0007), saturate(r * 1.2));",
                    F3, UV=uv)
-    rough = g.custom("BloodRough", "return lerp(0.55, 0.08, W);", F1, W=wet)
+    rough = g.custom("BloodRough", "return lerp(0.75, 0.38, W);", F1, W=wet)
     lib.connect_material_property(col, "", u.MaterialProperty.MP_BASE_COLOR)
     lib.connect_material_property(rough, "", u.MaterialProperty.MP_ROUGHNESS)
+    lib.connect_material_property(g.scalar("Specular", 0.3), "", u.MaterialProperty.MP_SPECULAR)
     lib.connect_material_property(mask, "", u.MaterialProperty.MP_OPACITY)
 
 

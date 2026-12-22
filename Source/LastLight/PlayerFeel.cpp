@@ -52,9 +52,9 @@ void AStudentCharacter::TickFeel(float Dt)
     const float Torch = []{ float V = 950; FParse::Value(FCommandLine::Get(), TEXT("Torch="), V); return V; }();
     Flashlight->SetIntensity(Torch * TorchPower);
     // The fill lights stand in for the sky on the infected, so they leave with it.
-    const float Sky = FMath::SmoothStep(.05f, .6f, Day);
-    Fill->SetIntensity(105.f * FMath::Lerp(.03f, 1.f, Sky));
-    Bounce->SetIntensity(1680.f * FMath::Lerp(.012f, 1.f, Sky));
+    const float Sky = FMath::Square(FMath::Clamp(Day, 0.f, 1.f));
+    Fill->SetIntensity(FMath::Lerp(2.f, 46.f, Sky));
+    Bounce->SetIntensity(FMath::Lerp(18.f, 1500.f, Sky));
     // Your own heart, when it is nearly over.
     if (Health > 0 && Health < 40 && (HeartTimer -= Dt) <= 0)
     {

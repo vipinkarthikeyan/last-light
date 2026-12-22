@@ -125,15 +125,33 @@ float gash = face * Wound * (1-smoothstep(.15,.55+.25*Ns.N(P*1.9),across)) * (1-
 c *= 1 - Grime * saturate(.56-lum);
 c *= lerp(float3(1,1,1),float3(.71,.46,.6),bruise);
 float wound = saturate((C.r-max(C.g,C.b)*1.24)*9);
-float spatter = smoothstep(.62,.83,.5+.23*sin(P.x*2.3+P.z*.4+Seed)+.23*cos(P.y*3.2+P.z+Seed)+.32*N.x);
+// Old blood: flecks and smears at two scales, thickest down the chin and front.
+float fine = Ns.N(P*1.15+Seed*4)*.6 + Ns.N(P*2.9+Seed*6)*.4;
+float spatter = smoothstep(.60,.68,fine + .12*Ns.N(P*float3(.32,.32,.12)+Seed) - .06);
+// Fresh wounds, where they landed on the body (rest pose, cm; w = size). Torn dark centre, soaked ring, runs below.
+float4 Hits[4] = {H0,H1,H2,H3};
+float fresh = 0, torn = 0;
+[loop] for (int i=0;i<4;i++) {
+    float4 W = Hits[i];
+    if (W.z <= 0) continue;     // unset
+    float3 d = P - W.xyz;
+    float ragged = Ns.N(P*.85+W.x)*.55 + Ns.N(P*2.4+W.z)*.3;
+    float r0 = length(d*float3(1,1,d.z<0?.62:1.15))/W.w + ragged - .42;
+    fresh = max(fresh, 1-smoothstep(.62,.98,r0));
+    torn = max(torn, 1-smoothstep(.16,.3,r0));
+    float runs = smoothstep(.56,.66,Ns.N(float3(P.x*.9,P.y*.9,W.x+P.z*.025)));
+    fresh = max(fresh, runs * (1-smoothstep(W.w*.5,W.w*.95,length(d.xy))) * step(d.z,0) * (1-smoothstep(W.w*2.4,W.w*4.2,-d.z)));
+}
 // Irregular streaks below one eye and patches of lividity along the cheek.
 float side = sign(sin(Seed+.01));
 float drip = abs(P.x*side - 4.98 - .18*sin(P.z*1.3) + .28*N.x);
 float trail = face*(1-smoothstep(.06,.31,drip))*smoothstep(156,163,P.z)*(1-smoothstep(162,164,P.z));
-float stain = saturate(wound*.61 + mouth*(.29+spatter) + Blood*spatter*(.65+mouth)+trail*.85+gash);
+float front = smoothstep(-2,9,abs(P.y)) * smoothstep(95,135,P.z);
+float stain = saturate(wound*.61 + mouth*(.29+spatter) + Blood*spatter*(.25+.6*front+mouth)+trail*.85+gash+fresh);
 float wet = stain * (1-eye);
 c *= 1-face*float3(.13,.33,.24)*spatter*(1-eye);
-c = lerp(c, float3(.14,.005,.003)*(.33+lum*2), wet*.79);
+c = lerp(c, lerp(float3(.052,.0045,.003),float3(.085,.004,.003),fresh)*(.45+lum*1.1), wet*.9);
+c = lerp(c, float3(.016,.0015,.0015), torn);
 // Reuse the scan's high-frequency normal detail at a smaller scale. The
 // coordinates stay fixed on the surface as the face turns and the jaw opens.
 float grain = Detail.x + .48*Detail.y;
@@ -153,16 +171,17 @@ float lid = 1-.61*smoothstep(.1,.85,abs(q.y+.08));
 float3 cornea = lerp(sclera,cloudy,iris)*lid;
 float glint = 1-smoothstep(.018,.108,length(q-float2(sign(P.x)*.23,.28)));
 c = lerp(c,cornea + glint*.56,eye);
-float rough = lerp(lerp(.76,.52,face),.23,wet);
+float rough = lerp(lerp(.8,.55,face),lerp(.46,.2,fresh),wet);
 // Muted, desaturated look: drain colour from everything but blood.
 float gl = dot(c, float3(.3,.59,.11));
-c = lerp(float3(gl,gl,gl), c, .55 + .45 * wet);
-return float4(saturate(c*1.12),lerp(rough,.115,eye));
+c = lerp(float3(gl,gl,gl), c, .72 + .28 * wet);
+return float4(saturate(c*lerp(lerp(1.05,.85,wet),1,eye)),lerp(rough,.115,eye));
 """, hero.F4, P=interp, C=albedo, N=normal, Detail=detail, TintIn=g.vector("Tint", (1,1,1)),
                    Jacket=g.vector("Jacket", (1,1,1)), Pallor=g.scalar("Pallor", .25),
                    Grime=g.scalar("Grime", .22), Blood=g.scalar("Blood", .15), Seed=g.scalar("Seed", 0),
                    Hair=g.vector("Hair", (1,1,1)), Pants=g.vector("Pants", (1,1,1)), Stubble=g.scalar("Stubble", 0),
-                   Veins=g.scalar("Veins", .3), Wound=g.scalar("Wound", 0), Age=g.scalar("Age", 0))
+                   Veins=g.scalar("Veins", .3), Wound=g.scalar("Wound", 0), Age=g.scalar("Age", 0),
+                   **{f"H{i}": (g.vector(f"Hit{i}", (0,0,0)), "RGBA") for i in range(4)})
 rough = g.node(u.MaterialExpressionComponentMask, r=False, g=False, b=False, a=True)
 assert lib.connect_material_expressions(surface, "", rough, "")
 # Weight drops off toward the hinge below the ears, preserving the maxilla.

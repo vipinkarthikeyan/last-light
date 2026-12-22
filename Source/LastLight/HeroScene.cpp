@@ -511,16 +511,16 @@ void Trees(UWorld* W)
 {
     UMaterialInterface* Bark = Mat(TEXT("MI_Bark"));
     FRandomStream Rand(1142);
-    TArray<FVector> Sites;
+    TArray<FVector> Planted;
     for (int32 Side : {-1, 1})
         for (int32 Row = 0; Row < 9; ++Row)
         {
             const double X = -10800 + Row * 1450;
-            Sites.Add(FVector(X + Rand.FRandRange(-90, 90), Side * (2050 + Rand.FRandRange(-90, 90)), -10));
+            Planted.Add(FVector(X + Rand.FRandRange(-90, 90), Side * (2050 + Rand.FRandRange(-90, 90)), -10));
             if (X + 725 < 1100)
-                Sites.Add(FVector(X + 725 + Rand.FRandRange(-90, 90), Side * (1250 + Rand.FRandRange(-60, 60)), -10));
+                Planted.Add(FVector(X + 725 + Rand.FRandRange(-90, 90), Side * (1250 + Rand.FRandRange(-60, 60)), -10));
         }
-    for (const FVector& Site : Sites)
+    for (const FVector& Site : Planted)
         GrowTree(W, Site, Rand, 7, 1.3f, Bark);   // ~20 m canopies, taller than the wings, as in the references
 }
 

@@ -185,6 +185,8 @@ public:
     void Alert(bool bShriek = true);
     void MakeFeeder(const FVector& Victim);       // crouched over a body, unaware until disturbed
     void MakeLurker();                            // stands swaying, unaware until it sees the player
+    void MarkWound(const FVector& Point, float Size);   // torn skin where a blow landed
+    int32 Wounds = 0;
     void MakeCorpse(FRandomStream& Rand);         // a victim lying in the snow
     FVector HeadLocation() const;
     void BeginSink();

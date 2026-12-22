@@ -727,6 +727,7 @@ ACampusZombie::ACampusZombie()
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     GetMesh()->LightingChannels.bChannel1 = true;   // character fill light
+    GetMesh()->bReceivesDecals = false;             // splatter meant for the ground must not paint the body
     GetCharacterMovement()->MaxWalkSpeed = 180.f;
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0, 240, 0);
@@ -915,6 +916,23 @@ void ACampusZombie::MakeFeeder(const FVector& Victim)
     Play(Chomp ? Chomp : Idle, true, FMath::FRandRange(.6f, .85f));
 }
 
+// Records a hit where it landed on the rest-pose body, so the wound rides the skin (M_Infected Hit0..3).
+void ACampusZombie::MarkWound(const FVector& Point, float Size)
+{
+    USkeletalMeshComponent* M = GetMesh();
+    const USkeletalMesh* Asset = M ? M->GetSkeletalMeshAsset() : nullptr;
+    if (!Skin || !Asset) return;
+    const FName Bone = M->FindClosestBone(Point);
+    const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+    int32 Index = Ref.FindBoneIndex(Bone);
+    if (Index == INDEX_NONE) return;
+    const FVector Local = M->GetBoneTransform(Index).InverseTransformPosition(Point);
+    FTransform Rest = Ref.GetRefBonePose()[Index];
+    while ((Index = Ref.GetParentIndex(Index)) != INDEX_NONE) Rest *= Ref.GetRefBonePose()[Index];
+    const FVector At = Rest.TransformPosition(Local) * M->GetRelativeScale3D().Z;
+    Skin->SetVectorParameterValue(FName(*FString::Printf(TEXT("Hit%d"), Wounds++ % 4)), FLinearColor(At.X, At.Y, At.Z, Size));
+}
+
 void ACampusZombie::MakeCorpse(FRandomStream& R)
 {
     bCorpse = true;
@@ -980,8 +998,9 @@ void ACampusZombie::TakeHit(float Damage, const FVector& From, const FVector& Po
         bLimp=true;
     }
     Health -= Damage;
-    Blood = FMath::Min(1.f, Blood + .22f + Damage * .08f);
+    Blood = FMath::Min(1.f, Blood + .1f + Damage * .05f);
     if (Skin) Skin->SetScalarParameterValue(TEXT("Blood"), Blood);
+    MarkWound(Point, bBlade ? 11.f : bHeavy ? 9.f : Damage < 1.f ? 6.f : 7.5f);
     if (!bAware) Alert(false);
     if (Health <= 0)
     {
@@ -2107,7 +2126,7 @@ void ACampusGameMode::BuildCampus()
                     FVector(2945, (K - 1.5) * 260.0, 140 + 40 * (K % 2)), FRotator(0, 0, K * 70.f), 0.f);
     }
     // Weeds rooted in the cornices: nobody has cleared the ledges since the outbreak.
-    if (UStaticMesh* Tuft = Hero::Mega(TEXT("grass_clumps_qmbr2")))
+    if (UStaticMesh* Tuft = Hero::Mega(TEXT("grass_clumps_qmbr2"), TEXT("VarA")))
     {
         auto* Weeds = NewObject<UInstancedStaticMeshComponent>(Architecture);
         Weeds->SetMobility(EComponentMobility::Movable);
