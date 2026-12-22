@@ -44,8 +44,8 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
     // -ReelDie: killed once in every chapter past the first, and once at the generator, to prove the checkpoints.
     static const bool bDie = FParse::Param(FCommandLine::Get(), TEXT("ReelDie"));
     static uint32 Died = 0;
-    const int32 Act = GM->Spool > 0 ? 7 : GM->Stage;
-    if (bDie && Act && !(Died & (1u << Act)) && Health > 0 && (Act == 7 ? GM->Spool < 50 : Clock - StageAt > 5)) { Died |= 1u << Act; Hurt(1000); }
+    const int32 Act = GM->Spool > 0 ? ChCount : GM->Stage;      // the last stand counts as one more
+    if (bDie && Act && !(Died & (1u << Act)) && Health > 0 && (Act == ChCount ? GM->Spool < 50 : Clock - StageAt > 5)) { Died |= 1u << Act; Hurt(1000); }
     static float Dead = 0;
     if (Health <= 0)
     {
@@ -60,7 +60,7 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
 
     const FVector P = GetActorLocation(), Eye = P + FVector(0, 0, 64);
     ACampusZombie* Target = nullptr;
-    float Best = bWaves || GM->Stage == 5 || GM->Spool > 0 ? 2200 : 950;
+    float Best = bWaves || GM->Stage == ChPad || GM->Spool > 0 ? 2200 : 950;
     for (auto* Z : GM->Zombies)
         if (IsValid(Z) && Z->IsAlive() && !Z->bWatcher)
             if (const float D = FVector::Dist(Z->GetActorLocation(), P); D < Best)
@@ -117,7 +117,7 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
     else TriggerOff();
     if (bTask) { SprintOff(); if (!bInteracting) InteractOn(); return; }
     InteractOff();
-    const bool bHolding = (GM->Spool > 0 && GM->Stall < 0) || (!bWaves && GM->Stage == 5 && GM->AtTask(P));
+    const bool bHolding = (GM->Spool > 0 && GM->Stall < 0) || (!bWaves && GM->Stage == ChPad && GM->AtTask(P));
     if (bHolding) { Sample = 0; Last = P; return; }
     if (!Target) SprintOn();
     if ((Dodge -= Dt) > 0) AddMovementInput(FVector::CrossProduct(FVector::UpVector, Way) * Side + Way * .3f, 1);

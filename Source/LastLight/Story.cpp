@@ -62,12 +62,12 @@ namespace
     // Something he says when the player first gets there.
     struct FBeat { int32 Stage; FVector At; float Radius; const TCHAR* Clip; };
     const FBeat StoryScript[] = {
-        {0, {-20600, 26000, 0}, 500, TEXT("k09")},
-        {1, {-19300, 22500, 0}, 2600, TEXT("k05")},
-        {2, {-14200, 13300, 0}, 700, TEXT("eli01")},
-        {3, {-14200, -3300, -200}, 700, TEXT("k10")},
-        {4, {-16400, -12500, 0}, 2600, TEXT("k07")},
-        {6, {-9500, 0, 0}, 2600, TEXT("k08")},
+        {ChDock, {-20600, 26000, 0}, 500, TEXT("k09")},
+        {ChPower, {-19300, 22500, 0}, 2600, TEXT("k05")},
+        {ChRoomFour, {-14200, 13300, 0}, 700, TEXT("eli01")},
+        {ChLab, {-14200, -3300, -200}, 700, TEXT("k10")},
+        {ChBridge, {-16400, -12500, 0}, 2600, TEXT("k07")},
+        {ChDome, {-9500, 0, 0}, 2600, TEXT("k08")},
     };
 }
 
@@ -153,12 +153,11 @@ void ACampusGameMode::SetMood()
     else
     {
         // Sundown at the dock; dark by the time the students are reached; storm on the bridge; clear for the light.
-        const float Day[] = {.26f, .15f, .05f, 0, 0, 0, 0}, Storm[] = {.05f, .12f, .2f, .5f, 1, .62f, .12f};
-        Weather->DayTarget = Day[FMath::Clamp(Stage, 0, 6)];
-        Weather->StormTarget = Storm[FMath::Clamp(Stage, 0, 6)];
+        const FChapterInfo& C = Chapter(Stage);
+        Weather->DayTarget = C.Day;
+        Weather->StormTarget = C.Storm;
         // The grid is down: a few windows at dusk, and by nightfall next to nothing. The Dome must be the only light.
-        const float Lit[] = {.5f, .3f, .16f, .08f, .06f, .05f, .03f};
-        TrailerWindowScale = Lit[FMath::Clamp(Stage, 0, 6)];
+        TrailerWindowScale = C.Windows;
     }
     FParse::Value(FCommandLine::Get(), TEXT("Day="), Weather->DayTarget);
 }
@@ -562,7 +561,7 @@ void ACampusGameMode::TickDread(float Dt, AStudentCharacter* Player)
         }
         return;
     }
-    if (Calm < 9 || Stage == 0 || Spool > 0 || LabTrap > 0 || !VoiceNow.IsNone() || (DreadTimer -= Dt) > 0) return;
+    if (Calm < 9 || Stage == ChDock || Spool > 0 || LabTrap > 0 || !VoiceNow.IsNone() || (DreadTimer -= Dt) > 0) return;
     DreadTimer = Rand.FRandRange(17, 31);
     const FVector Back = Player->GetActorLocation() - Look.GetSafeNormal2D() * 420;
     switch (DreadStep++ % 4)
@@ -608,7 +607,7 @@ void ACampusGameMode::TickDread(float Dt, AStudentCharacter* Player)
         if (Player->Flashlight->IsVisible())
         {
             TorchFail = 1.9f;
-            bTorchFace = Stage >= 3 && Player->Health > 45 && Rand.FRand() < .5f;
+            bTorchFace = Stage >= ChLab && Player->Health > 45 && Rand.FRand() < .5f;
             Sound(TEXT("Rasp"), Back, .4f, .7f);
         }
     }

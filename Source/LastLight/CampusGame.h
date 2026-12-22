@@ -39,6 +39,16 @@ const FWeaponSpec& WeaponSpec(EWeapon Weapon);
 
 DECLARE_DELEGATE_OneParam(FWeaponSlotDelegate, int32);
 
+// The campaign in playing order. Chapters are compared by position, so keep them in sequence.
+enum EChapter : int32 { ChDock, ChPower, ChRoomFour, ChLab, ChBridge, ChPad, ChDome, ChCount };
+struct FChapterInfo
+{
+    FVector At;
+    float Reach, Day, Storm, Windows;      // task radius; daylight, storm and lit windows, 0 to 1
+    const TCHAR* Order;
+    const TCHAR* Prompt;
+};
+
 UCLASS()
 class LASTLIGHT_API AStudentCharacter : public ACharacter
 {
@@ -331,6 +341,7 @@ public:
     float Hold=0, Rescue=0, EscapeTime=0, Flyout=0;
     FVector Guide(const FVector& P) const;
     const TCHAR* Task() const;
+    static const FChapterInfo& Chapter(int32 Index);
     bool AtTask(const FVector& P) const;
     void Advance(AStudentCharacter* Player, bool Skip=false);
     void ChangeMode(ERun Next);

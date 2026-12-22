@@ -101,6 +101,7 @@ The game starts on Day 44 at the MIT sailing pavilion. Switching modes resets yo
   Follow the voice on channel four to the sailing dock, restore the drive's power, decide what to do about
   the two students behind a closet door, search his lab in B2, call for help from Harvard Bridge, hold the
   rooftop pad, and finish at the Dome (`Source/LastLight/Story.cpp`).
+  An extended campaign of eleven chapters is being written; the script is in [Docs/Story.md](Docs/Story.md) (full spoilers).
 - **Pacing:** infected arrive in packs of one to four with quiet between them. When pressure peaks they are held
   back for 20 seconds. The quiet has its own events: footsteps, a figure that is gone when you look again, the
   dogs growling at nothing, a torch that cuts out.

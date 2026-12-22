@@ -330,7 +330,7 @@ void AStudentCharacter::Restart()
     auto* GM = Mode(GetWorld());
     if (GM && (Health <= 0 || GM->bWon))
     {
-        GM->bResume = GM->Run == ERun::Story && !GM->bWon && GM->Saved.Stage > 0;
+        GM->bResume = GM->Run == ERun::Story && !GM->bWon && GM->Saved.Stage > ChDock;
         if (!GM->bResume) GM->Saved = ACampusGameMode::FChapter();
         GM->ResetRound();
     }
@@ -2654,7 +2654,7 @@ int32 ACampusGameMode::Alive(bool bIncludeFeeders) const
 bool ACampusGameMode::CanSpawnInfected() const
 {
     if (bWon || InCinematic()) return false;
-    if (Run == ERun::Story) return Stage > 0 && Alive() < (Spool > 0 ? 11 : Stage == 5 ? 9 : 6);
+    if (Run == ERun::Story) return Stage > ChDock && Alive() < (Spool > 0 ? 11 : Stage == ChPad ? 9 : 6);
     if (Run != ERun::Waves) return false;
     // Reserve room for the feeder to wake without making it a required kill.
     if (Phase == EPhase::Barricade) return Alive(true) < 5;
@@ -2722,7 +2722,7 @@ void ACampusGameMode::ZombieKilled(ACampusZombie* Zombie)
     LastKilled = Zombie;
     // A full encounter may have an overdue spawn. Don't replace a kill immediately.
     // In the campaign a kill only earns quiet once its pack is spent, and nothing does during the last stand.
-    SpawnTimer = FMath::Max(SpawnTimer, Run != ERun::Story ? FMath::Max(.5f, 2.2f - .3f * Wave) : Spool > 0 ? .5f : Stage == 5 ? 2.f : PackLeft > 0 ? 1.f : 6.f);
+    SpawnTimer = FMath::Max(SpawnTimer, Run != ERun::Story ? FMath::Max(.5f, 2.2f - .3f * Wave) : Spool > 0 ? .5f : Stage == ChPad ? 2.f : PackLeft > 0 ? 1.f : 6.f);
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (Player) { ++Player->Kills; if (Player->Kills%2==0) ++Player->Scrap; }
     const float Roll = Rand.FRand();
@@ -2915,14 +2915,14 @@ void ACampusGameMode::VerifyInfected(AStudentCharacter* Player)
         CallPack({-4400, 0, 100});
         Check(Alive() == 0, TEXT("no extra hunter after final spawn"));
         Run = ERun::Story;
-        Stage = 1;
+        Stage = ChPower;
         for (int32 J = 0; J < 10; ++J) CallPack({-4400., -1500. + J * 330., 100.});
         Check(Alive() == 6, TEXT("story limit"));
-        Stage = 5;
+        Stage = ChPad;
         for (int32 J = 0; J < 6; ++J) CallPack({-4000., -1500. + J * 600., 100.});
         Check(Alive() == 9, TEXT("extraction limit"));
         Run = ERun::Waves;
-        Stage = 0;
+        Stage = ChDock;
         UE_LOG(LogTemp, Display, TEXT("Infected checks %s"), bCheckPassed ? TEXT("PASSED") : TEXT("FAILED"));
         ++CheckStep;
         FPlatformMisc::RequestExit(false);
@@ -3126,7 +3126,7 @@ void ACampusGameMode::Tick(float Dt)
     if (LobbyGlow)
     {
         // A failing generator: the lobby glows amber at night and stutters; restored power holds steady.
-        const float Night = Stage>=2 ? .8f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? .12f : .55f;
+        const float Night = Stage>=ChRoomFour ? .8f : FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 1.7f) > .35f ? .12f : .55f;
         LobbyGlow->SetScalarParameterValue(TEXT("Interior"), Night * FMath::SmoothStep(.35f, .9f, Dark) * TrailerWindowScale);
         for (auto* L : LobbyLights) if (L) L->SetIntensity(420.f * Night / .55f * FMath::SmoothStep(.5f, .95f, Dark) * TrailerWindowScale);
     }
@@ -3204,8 +3204,8 @@ void ACampusGameMode::Tick(float Dt)
             if (IsValid(Z) && Z->IsAlive() && Z->bAware)
                 Tension=FMath::Max(Tension,1.f-float(FVector::Distance(Z->GetActorLocation(),Player->GetActorLocation()))/2250.f);
         Weather->Danger=bWon ? 0 : FMath::Clamp(Tension+(Player->Health<35 ? .4f : 0.f),0.f,1.f);
-        Weather->Evacuation=Stage==6 ? 0.f : Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
-            : Stage==5 ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0.f;
+        Weather->Evacuation=Stage==ChDome ? 0.f : Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
+            : Stage==ChPad ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0.f;
     }
     if (InCinematic()) return;
     if (bWon && Run==ERun::Story)
@@ -3665,7 +3665,7 @@ void ACampusHUD::DrawHUD()
         Label(FString::Printf(TEXT("%s     %d KILLS     R  %s"),
             GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : TEXT("DAY 44")) :
                 GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills,
-            GM->Run==ERun::Story && !GM->bWon && GM->Saved.Stage>0 ? TEXT("TRY AGAIN FROM THIS CHAPTER") : TEXT("PLAY AGAIN")),
+            GM->Run==ERun::Story && !GM->bWon && GM->Saved.Stage>ChDock ? TEXT("TRY AGAIN FROM THIS CHAPTER") : TEXT("PLAY AGAIN")),
             W / 2, H * .5f, Small, 1.3f * S, true);
         return;
     }
@@ -3709,8 +3709,7 @@ void ACampusHUD::DrawHUD()
             Label(FString::Printf(TEXT("HELICOPTER INBOUND    %02d"),FMath::CeilToInt(GM->Rescue)),W/2,M,Warm,1.4f*S,true);
         else if (GM->Spool<=0 && GM->AtTask(P))
         {
-            const TCHAR* Prompt=GM->Stage==6 ? TEXT("HOLD E    START THE GENERATOR") : GM->Stage==3 ? TEXT("HOLD E    PLAY HIS RECORDER") :
-                GM->Stage!=2 ? TEXT("HOLD E") : Player->Kits>0 ? TEXT("HOLD E    PASS THEM YOUR KIT        G    WALK AWAY") :
+            const TCHAR* Prompt=GM->Stage!=ChRoomFour ? GM->Chapter(GM->Stage).Prompt : Player->Kits>0 ? TEXT("HOLD E    PASS THEM YOUR KIT        G    WALK AWAY") :
                 TEXT("HOLD E    TEAR UP YOUR OWN BANDAGES  (15 HEALTH)        G    WALK AWAY");
             Label(Prompt,W/2,H*.61f,Warm,1.14f*S,true);
             DrawRect({0,0,0,.55f},W/2-120*S,H*.66f,240*S,4*S);

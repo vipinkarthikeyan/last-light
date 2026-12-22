@@ -16,8 +16,18 @@
 namespace
 {
 ACampusGameMode* RulesFor(AActor* A) { return A->GetWorld()->GetAuthGameMode<ACampusGameMode>(); }
-const FVector Sites[]={{-21370,26000,-45},{-17990,16700,85},{-14625,12760,86},
-                      {-14200,-5400,-369},{-23180,-19060,549},{-14200,-13700,546},{300,-190,90}};
+// One row per chapter, in the order of EChapter. A new chapter is a name there and a row here.
+const FChapterInfo Chapters[]={
+    // where, reach, daylight, storm, lit windows, objective, prompt
+    {{-21370,26000,-45},238,.26f,.05f,.5f,TEXT("Follow the voice to the dock"),TEXT("HOLD E")},
+    {{-17990,16700,85},238,.15f,.12f,.3f,TEXT("Restart the power on Memorial Drive"),TEXT("HOLD E")},
+    {{-14625,12760,86},238,.05f,.2f,.16f,TEXT("Find Jo and Eli in Room Four"),TEXT("HOLD E")},
+    {{-14200,-5400,-369},238,0,.5f,.08f,TEXT("Search his lab under Memorial Drive"),TEXT("HOLD E    PLAY HIS RECORDER")},
+    {{-23180,-19060,549},238,0,1,.06f,TEXT("Call for help from Harvard Bridge"),TEXT("HOLD E")},
+    {{-14200,-13700,546},480,0,.62f,.05f,TEXT("Hold the rooftop pad"),TEXT("HOLD E")},
+    {{300,-190,90},238,0,.12f,.03f,TEXT("Turn the Dome back on"),TEXT("HOLD E    START THE GENERATOR")},
+};
+static_assert(UE_ARRAY_COUNT(Chapters)==ChCount);
 struct FVisit { const TCHAR* Name; FVector Position; float Yaw; };
 const FVisit Visits[]={
     {TEXT("MIT SAILING"),{-19550,25050,100},143},
@@ -98,7 +108,7 @@ void AStudentCharacter::BuildCover()
 void AStudentCharacter::Leave()
 {
     auto* GM=RulesFor(this);
-    if (CanAct() && GM->Run==ERun::Story && GM->Stage==2 && GM->AtTask(GetActorLocation()))
+    if (CanAct() && GM->Run==ERun::Story && GM->Stage==ChRoomFour && GM->AtTask(GetActorLocation()))
         GM->Advance(this,true);
 }
 void ACampusGameMode::SwitchGrid(bool Powered)
@@ -161,15 +171,15 @@ void ACampusGameMode::ResumeChapter(AStudentCharacter* Player)
     Player->Equip(Saved.Weapon);
     Player->Flashlight->SetVisibility(true);
     SetMood();
-    SwitchGrid(Stage>=2);
+    SwitchGrid(Stage>=ChRoomFour);
     SpawnTimer=9;
-    if (Stage==5)
+    if (Stage==ChPad)
     {
         Rescue=38;
         SpawnHelicopter();
         PoseAircraft(Rescue);
     }
-    if (Stage==6) Flyout=15;      // she has already turned away
+    if (Stage==ChDome) Flyout=15;      // she has already turned away
 }
 void ACampusGameMode::ChangeMode(ERun Next)
 {
@@ -195,9 +205,9 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
     int32 Skip=0;
     if (FParse::Value(FCommandLine::Get(),TEXT("StoryStage="),Skip))
     {
-        Stage=FMath::Clamp(Skip,0,6);
+        Stage=FMath::Clamp(Skip,0,ChCount-1);
         SetMood();
-        SwitchGrid(Stage>=2);
+        SwitchGrid(Stage>=ChRoomFour);
         float Lit=0;
         if (FParse::Value(FCommandLine::Get(),TEXT("DomeLit="),Lit)) PowerDome(Lit);
     }
@@ -220,28 +230,28 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
     if (!bCapture) PlayCinematic(ECine::Prologue);
 }
 
+const FChapterInfo& ACampusGameMode::Chapter(int32 Index)
+{
+    return Chapters[FMath::Clamp(Index,0,ChCount-1)];
+}
 bool ACampusGameMode::AtTask(const FVector& P) const
 {
-    return FVector::Dist2D(P,Sites[Stage])<(Stage==5 ? 480 : 238) && FMath::Abs(P.Z-Sites[Stage].Z)<128;
+    return FVector::Dist2D(P,Chapter(Stage).At)<Chapter(Stage).Reach && FMath::Abs(P.Z-Chapter(Stage).At.Z)<128;
 }
 const TCHAR* ACampusGameMode::Task() const
 {
-    const TCHAR* Orders[]={TEXT("Follow the voice to the dock"),TEXT("Restart the power on Memorial Drive"),
-        TEXT("Find Jo and Eli in Room Four"),TEXT("Search his lab under Memorial Drive"),
-        TEXT("Call for help from Harvard Bridge"),TEXT("Hold the rooftop pad"),
-        TEXT("Turn the Dome back on")};
-    return Spool>0 && Stall>=0 ? TEXT("Restart the generator") : Spool>0 ? TEXT("Stay with the generator") : Orders[Stage];
+    return Spool>0 && Stall>=0 ? TEXT("Restart the generator") : Spool>0 ? TEXT("Stay with the generator") : Chapter(Stage).Order;
 }
 FVector ACampusGameMode::Guide(const FVector& P) const
 {
-    if (Stage==0 && P.X>-20000 && FMath::Abs(P.Y-26000)>150) return {-19830,26000,85};      // the gap in the railing
-    if (Stage<=1 && ((Stage==0 && P.X>-19720) || (Stage==1 && P.X<-19950))) return {-19830,26000,85};
-    if (Stage==2 && P.Y>13200) return {-14200,13060,85};
-    if (Stage==2 && P.Y>12840 && P.X<-14300 && P.X>-15100) return {-14200,13060,85};   // round the closet, not through it
-    if (Stage==2 && P.Y>12840) return {-14200,12740,85};
-    if (Stage==3 && P.Y>11050) return {-14200,10800,82};
-    if (Stage==3 && P.Y>-2540) return {-14200,-2680,55};
-    if (Stage==4)
+    if (Stage==ChDock && P.X>-20000 && FMath::Abs(P.Y-26000)>150) return {-19830,26000,85};      // the gap in the railing
+    if (Stage<=ChPower && ((Stage==ChDock && P.X>-19720) || (Stage==ChPower && P.X<-19950))) return {-19830,26000,85};
+    if (Stage==ChRoomFour && P.Y>13200) return {-14200,13060,85};
+    if (Stage==ChRoomFour && P.Y>12840 && P.X<-14300 && P.X>-15100) return {-14200,13060,85};   // round the closet, not through it
+    if (Stage==ChRoomFour && P.Y>12840) return {-14200,12740,85};
+    if (Stage==ChLab && P.Y>11050) return {-14200,10800,82};
+    if (Stage==ChLab && P.Y>-2540) return {-14200,-2680,55};
+    if (Stage==ChBridge)
     {
         if (P.Y>-8100 && P.Z<30) return {-14200,-8230,90};
         // Through the gap in the parked lane and into the clear one, before turning for the bridge.
@@ -255,22 +265,24 @@ FVector ACampusGameMode::Guide(const FVector& P) const
             return {-14200,-16170,85};
         }
     }
-    if (Stage==6)
+    if (Stage==ChDome)
     {
         if (P.Z>300 && P.Y<-12000) return {-14200,P.Y>-15000 ? -15100. : -16200.,P.Y>-15000 ? 500. : 90.};
+        // On the bridge stair: down to its foot before turning, not sideways through the railing.
+        if (FMath::Abs(P.X+14200)<235 && P.Y<-16215 && P.Y>-17250 && P.Z>110) return {-14200,-16170,90};
         // Off the pad, round the bridge stair, and across where the jam leaves a gap.
         if (P.Y<-15200 && P.X>-14780 && P.Y>-16500) return {-14850,-16180,85};
         if (P.Y<-15200 && P.X>-16330) return P.X>-15100 && P.Y>-16700 ? FVector(-14980,-16900,85) : FVector(-16400,-16900,85);
         if (FMath::Abs(P.Y)>900 && P.X<-13200) return {-16400,0,85};
         if (P.X<-12800) return {-12300,0,85};
     }
-    if (Stage==5)
+    if (Stage==ChPad)
     {
         if (P.Y<-17150 && P.Z>300) return FMath::Abs(P.X+14200)>200 ? FVector(-14200,-17340,530) : FVector(-14200,-16120,90);
         if (P.Z<300 && P.Y<-16250 && P.X<-14480) return {-14800,-16150,85};
         if (P.Z<478 && P.Y<-16040) return {-14200,-15965,100};
     }
-    return Sites[Stage];
+    return Chapter(Stage).At;
 }
 
 // The cabin has flat door rails, a rounded belly and compound curves around the windscreen.
@@ -415,7 +427,7 @@ void ACampusGameMode::PoseAircraft(float Approach, float Departure)
     const float Out = FMath::Max(0.f, T-2.6f);
     const float Travel = 186*Out*Out;
     const float Sink = Approach*FMath::SmoothStep(0.f, 4.f, Approach);
-    const FVector Flight=Sites[5]+FVector(260-550*Sink-Travel,-35*Sink+Travel*.21f,
+    const FVector Flight=Chapter(ChPad).At+FVector(260-550*Sink-Travel,-35*Sink+Travel*.21f,
         104+85*Sink+8*FMath::Sin(Elapsed*3)+1130*FMath::SmoothStep(0.f,4.4f,T)+Out*108);
     const FRotator Attitude(-7*Turn+4*FMath::Sin(PI*FMath::SmoothStep(0.f,6.f,Approach)),
         10+158*Turn,FMath::Min(Approach,5.f)-12*FMath::Sin(PI*Turn));
@@ -436,7 +448,7 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
     SpawnTimer=5.f;
     switch (Stage)
     {
-    case 0:
+    case ChDock:
         for (auto* A : DockSupplies) if (IsValid(A)) A->Destroy();
         DockSupplies.Reset();
         ++Player->Kits;
@@ -444,14 +456,14 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         Notify(TEXT("Service pistol and a field kit"));
         SpringDock();
         break;
-    case 1:
+    case ChPower:
         PlayCinematic(ECine::Power);
         if (!InCinematic()) SwitchGrid(true);
         Player->Ammo+=24;
-        AlertNear(Sites[1],4800);
+        AlertNear(Chapter(ChPower).At,4800);
         Say(TEXT("jo01"),2.f);
         break;
-    case 2:
+    case ChRoomFour:
         bSaved=!Skip;
         EscapeTime=5;
         if (bSaved)
@@ -462,11 +474,11 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         if (bSaved) { Say(TEXT("jo02")); Say(TEXT("jo03"),.8f); Say(TEXT("jo04"),1.f); }
         else { Say(TEXT("jo_left"),1.f); Score(TEXT("CueLoss"),.8f); }
         break;
-    case 3:
+    case ChLab:
         Player->Give(EWeapon::Rifle);
         SpringLab();
         break;
-    case 4:
+    case ChBridge:
         Rescue=38;
         Player->Ammo+=42;
         Player->Flares+=2;
@@ -475,7 +487,7 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         PlayCinematic(ECine::Inbound);
         Say(TEXT("pi01"));
         break;
-    case 5:
+    case ChPad:
         // She never sees the pad. The helicopter turns away, and the last chapter begins.
         Rescue=0;
         Flyout=0;
@@ -521,13 +533,13 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
     TickLabTrap(Dt);
     TickPressure(Dt,Player);
     TickDread(Dt,Player);
-    if (Stage==5)
+    if (Stage==ChPad)
     {
         Rescue=FMath::Max(0.f,Rescue-Dt);
         PoseAircraft(Rescue);
         if (Rescue<=5) { Advance(Player); return; }
     }
-    if (Stage==6 && Flyout<14 && IsValid(Aircraft))
+    if (Stage==ChDome && Flyout<14 && IsValid(Aircraft))
     {
         Flyout+=Dt;
         PoseAircraft(5,Flyout);
@@ -546,14 +558,14 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
         Z->Destroy();
         return true;
     });
-    const bool Stand=Stage==5 || Spool>0;
-    if (Stage==0 || LabTrap>0 || (!Stand && Relief>0) || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
+    const bool Stand=Stage==ChPad || Spool>0;
+    if (Stage==ChDock || LabTrap>0 || (!Stand && Relief>0) || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
     // Packs, then quiet: two to four arrive within seconds, and nothing follows for a while.
     if (PackLeft<=0) PackLeft=Rand.RandRange(1,FMath::Min(2+Stage/2,4));
     // The last stand tightens as the light grows; while the engine is dead they simply keep coming.
     const float Late=1-Spool/SpoolTime;
-    SpawnTimer=Spool>0 ? (Stall>=0 ? 1.6f : FMath::Lerp(2.7f,1.4f,Late)) : Stage==5 ? 3.f : --PackLeft>0 ? 1.3f : Rand.FRandRange(13,21);
-    const bool Roof=Stage==5 && P.Y>-16200 && P.Z>170;
+    SpawnTimer=Spool>0 ? (Stall>=0 ? 1.6f : FMath::Lerp(2.7f,1.4f,Late)) : Stage==ChPad ? 3.f : --PackLeft>0 ? 1.3f : Rand.FRandRange(13,21);
+    const bool Roof=Stage==ChPad && P.Y>-16200 && P.Z>170;
     const bool Lab=P.Z<-80 && P.X>-15000;
     for (int I=0;I<8;++I)
     {
@@ -589,7 +601,7 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
     {
         auto* PC = Cast<APlayerController>(Player->GetController());
         bCheckPassed &= bSaved && !bGridPending && DockSupplies.IsEmpty() && PC
-            && !PC->IsMoveInputIgnored() && !PC->IsLookInputIgnored() && Stage==6 && Floods.Num()>0 && Floods.Last()->Intensity>0;
+            && !PC->IsMoveInputIgnored() && !PC->IsLookInputIgnored() && Stage==ChDome && Floods.Num()>0 && Floods.Last()->Intensity>0;
         UE_LOG(LogTemp,Display,TEXT("Expedition check %s"),bCheckPassed ? TEXT("PASS") : TEXT("FAIL"));
         FPlatformMisc::RequestExit(false);
         return;
@@ -666,8 +678,8 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
     if (CheckStep%14!=0) return;
     const auto* Controller=Cast<APlayerController>(Player->GetController());
     bCheckPassed &= Controller && Controller->GetViewTarget()==Player && Player->CanAct();
-    if (Stage==0) bCheckPassed &= DockSupplies.Num()==2;
-    if (Stage==2)
+    if (Stage==ChDock) bCheckPassed &= DockSupplies.Num()==2;
+    if (Stage==ChRoomFour)
     {
         int32 Powered=0;
         for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -679,11 +691,11 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
         bCheckPassed &= Powered>0 && !bGridPending;
         UE_LOG(LogTemp,Display,TEXT("Memorial Drive circuit: %d live lights"),Powered);
     }
-    Player->SetActorLocation(Sites[Stage],false,nullptr,ETeleportType::TeleportPhysics);
+    Player->SetActorLocation(Chapter(Stage).At,false,nullptr,ETeleportType::TeleportPhysics);
     FHitResult Hit;
     FCollisionQueryParams Q;
     Q.AddIgnoredActor(Player);
-    const bool Floor=GetWorld()->LineTraceSingleByChannel(Hit,Sites[Stage],Sites[Stage]-FVector(0,0,130),ECC_Pawn,Q);
+    const bool Floor=GetWorld()->LineTraceSingleByChannel(Hit,Chapter(Stage).At,Chapter(Stage).At-FVector(0,0,130),ECC_Pawn,Q);
     bCheckPassed&=Floor && AtTask(Player->GetActorLocation()) && Variants.Num()==3 && !Variants.Contains(nullptr);
     UE_LOG(LogTemp,Display,TEXT("Mission %d floor %d Z=%.1f"),Stage,int(Floor),Hit.ImpactPoint.Z);
     Rescue=0;
