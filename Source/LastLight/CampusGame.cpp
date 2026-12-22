@@ -402,6 +402,22 @@ void AStudentCharacter::PlayArms(UAnimSequence* Anim, bool bLoop, float Rate)
     ArmsTimeLeft = bLoop ? 0.f : Anim->GetPlayLength() / Rate;
 }
 
+// Where the barrel points in the ready pose, so Tick can lay it along the view and bring the sights to the eye.
+void AStudentCharacter::MeasureSights()
+{
+    if (!Gun->GetSkeletalMeshAsset() || !IdleClip()) return;
+    PlayArms(IdleClip(), true);
+    Arms->TickAnimation(0.f, false);
+    Arms->RefreshBoneTransforms();
+    // Both guns are modelled pointing down +Y: the sight line runs along the top of the mesh.
+    const FBoxSphereBounds Box = Gun->GetSkeletalMeshAsset()->GetBounds();
+    const FTransform ToArms = Gun->GetRelativeTransform() * Arms->GetSocketTransform(Gun->GetAttachSocketName(), RTS_Component);
+    SightRear = ToArms.TransformPosition(FVector(0, Box.Origin.Y - Box.BoxExtent.Y, Box.Origin.Z + Box.BoxExtent.Z));
+    SightTurn = FRotationMatrix::MakeFromXZ(ToArms.TransformVectorNoScale(FVector::YAxisVector),
+                                            ToArms.TransformVectorNoScale(FVector::ZAxisVector)).ToQuat().Inverse();
+    UE_LOG(LogTemp, Display, TEXT("Sights: rear=%s turn=%s"), *SightRear.ToString(), *SightTurn.Rotator().ToString());
+}
+
 void AStudentCharacter::Equip(EWeapon W)
 {
     if (!Owned[int32(W)]) return;
@@ -422,6 +438,9 @@ void AStudentCharacter::Equip(EWeapon W)
         if (MuzzleSocket == NAME_None && Gun->GetSkeletalMeshAsset())
             Flash->SetRelativeLocation(FVector(0, Gun->GetSkeletalMeshAsset()->GetBounds().BoxExtent.Y * 1.8f, 8));
         Muzzle->AttachToComponent(Flash, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+        Gun->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, W == EWeapon::Rifle
+            ? TEXT("/Game/Environment/Hero/MI_Gun_Rifle.MI_Gun_Rifle") : TEXT("/Game/Environment/Hero/MI_Gun_Pistol.MI_Gun_Pistol")));
+        MeasureSights();
         if (bChanged) PlayArms(W == EWeapon::Rifle ? RifleEquip : PistolEquip, false, 1.4f);
         else PlayArms(IdleClip(), true);
     }
@@ -499,6 +518,7 @@ void AStudentCharacter::Tick(float Dt)
     Clip = Clips[int32(Current)];
 
     // Seat the arms so the mannequin's eyes are the camera (once the idle pose has evaluated).
+    if (ArmsTimeLeft > 0) ArmsWarm = 0;      // measured from the ready pose, never part-way through a draw or a shot
     if (!bArmsPlaced && ++ArmsWarm > 2)
     {
         const FVector Head = Camera->GetComponentTransform().InverseTransformPosition(Arms->GetBoneLocation(TEXT("head")));
@@ -516,23 +536,39 @@ void AStudentCharacter::Tick(float Dt)
     BobTime += Dt * (2.f + SpeedFactor * 7.f);
     Sway = FMath::Vector2DInterpTo(Sway, FVector2D::ZeroVector, Dt, 6.f);
     const float Calm = 1.f - .85f * AimAlpha + Infection*.005f;
-    FVector Hip(0.f, 9.f, -7.f);
-    if (!S.bRanged)
+    const bool Long = Current == EWeapon::Rifle;
+    FVector Hip = !S.bRanged ? FVector(14, 0, 1) : Long ? FVector(20, 8, -9) : FVector(38, 9, -5.5f);
+    FVector Eye = Long ? FVector(20, 0, -.4f) : FVector(38, 0, -.4f);
+    if (GM && GM->bCapture)      // -HoldX= -HoldY= -HoldZ= and -ShotAim: find a pose for review stills
     {
-        Hip = FVector(14, 0, 1);
-        FParse::Value(FCommandLine::Get(), TEXT("MeleeX="), Hip.X);
-        FParse::Value(FCommandLine::Get(), TEXT("MeleeY="), Hip.Y);
-        FParse::Value(FCommandLine::Get(), TEXT("MeleeZ="), Hip.Z);
+        FParse::Value(FCommandLine::Get(), TEXT("HoldX="), Hip.X);
+        FParse::Value(FCommandLine::Get(), TEXT("HoldY="), Hip.Y);
+        FParse::Value(FCommandLine::Get(), TEXT("HoldZ="), Hip.Z);
+        FParse::Value(FCommandLine::Get(), TEXT("EyeX="), Eye.X);
+        FParse::Value(FCommandLine::Get(), TEXT("EyeZ="), Eye.Z);
+        if (FParse::Param(FCommandLine::Get(), TEXT("ShotAim"))) bAiming = true;
     }
     const float Thrust = FMath::Sin(PI * ShoveTime / .34f);
     const FVector Bob(Thrust * 27.f - Recoil * (S.bAuto ? 3.f : 6.f),
                       FMath::Sin(BobTime) * 1.2f * (.25f + SpeedFactor) * Calm - Sway.X * Calm,
                       FMath::Abs(FMath::Cos(BobTime)) * -1.4f * (.25f + SpeedFactor) * Calm + Sway.Y * Calm);
-    Arms->SetRelativeLocation(ArmsBase + Hip * (1.f - AimAlpha) + Bob + ArmsNudge);
-    Arms->SetRelativeRotation(FRotator(Recoil * 2.5f + Thrust * 8, -90.f + Sway.X * .8f * Calm, -Thrust * 14));
-    Arms->SetVisibility(S.bRanged);
-    Posed->SetVisibility(!S.bRanged && bArmsPlaced);
-    if (!S.bRanged && bArmsPlaced) { GripWeapon(); TickSwing(Dt); }
+    if (S.bRanged)
+    {
+        // The back of the sights goes where it is wanted; the arms follow, turned about it.
+        const FVector At = FMath::Lerp(Hip, Eye, FMath::SmoothStep(0.f, 1.f, AimAlpha)) + Bob + ArmsNudge;
+        const FQuat Turn = FQuat(FRotator(Recoil * 2.5f + Thrust * 8, Sway.X * .8f * Calm - 2.f * (1.f - AimAlpha),
+                                          -Thrust * 14 - 3.f * (1.f - AimAlpha))) * SightTurn;
+        Arms->SetRelativeLocationAndRotation(At - Turn.RotateVector(SightRear), Turn);
+    }
+    else
+    {
+        Arms->SetRelativeLocation(ArmsBase + Hip + Bob + ArmsNudge);
+        Arms->SetRelativeRotation(FRotator(Recoil * 2.5f + Thrust * 8, -90.f + Sway.X * .8f * Calm, -Thrust * 14));
+    }
+    Arms->SetVisibility(false);      // only drives the pose; Posed is what is seen
+    Posed->SetVisibility(S.bRanged || bArmsPlaced);
+    if (S.bRanged) PoseGunArms();
+    else if (bArmsPlaced) { GripWeapon(); TickSwing(Dt); }
     TickFeel(Dt);
     TickWater(Dt);
     if (GetActorLocation().Z < -900 && Health>0 && !bGodMode)

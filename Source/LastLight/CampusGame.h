@@ -143,6 +143,7 @@ private:
     void Cycle(int32 Step);
     void PlayArms(UAnimSequence* Anim, bool bLoop, float Rate = 1.f);
     UAnimSequence* IdleClip() const;
+    void MeasureSights();
     UPROPERTY() UAnimSequence* PistolIdle;
     UPROPERTY() UAnimSequence* PistolFire;
     UPROPERTY() UAnimSequence* PistolReload;
@@ -157,6 +158,8 @@ private:
     int32 ArmsWarm = 0;
     bool bArmsPlaced = false;
     FVector ArmsBase = FVector::ZeroVector;
+    FQuat SightTurn = FQuat::Identity;       // turns the ready pose so the barrel looks straight down the view
+    FVector SightRear = FVector::ZeroVector; // back end of the sight line, in arms space
     float AimAlpha = 0.f;
     float BobTime = 0.f;
     FVector2D Sway = FVector2D::ZeroVector;
@@ -167,6 +170,8 @@ private:
     void TickSwing(float Dt);
     void MeleeHit();
     void PoseArms(const FVector& Move, const FQuat& Turn);
+    void ReachArm(const TCHAR* Side, const FTransform& Goal, const FVector* Shoulder);
+    void PoseGunArms();
 };
 
 UCLASS()
