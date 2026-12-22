@@ -24,7 +24,7 @@ void Stations(UWorld* W)
 {
     // Fictional field sites. Keep a continuous centre aisle for pursuit and retreat.
     auto* A=NewActor(W);
-    FMeshData Lab, Shell, Deck, Trim, Benches, Fixtures, PaintLines, Pipe, Glass;
+    FMeshData Lab, Shell, Deck, Cabinet, Trim, Benches, Fixtures, PaintLines, Pipe, Glass;
     const FLinearColor Blue(.53f,.81f,1), Amber(1,.44f,.16f);
     auto* Iron=Paint(A,{.045f,.059f,.067f},.47f,.38f);
     auto* Glow=UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")),A);
@@ -124,7 +124,19 @@ void Stations(UWorld* W)
     // Emergency switchgear and radio repeater.
     for (const FVector P : {FVector(-18100,16700,-8),FVector(-23300,-19060,456)})
     {
-        Trim.Box(P+FVector(0,0,89),{52,116,89});
+        // A utility cabinet on a poured plinth: two doors a side, louvres, hinges, a sloped rain cap.
+        Benches.Box(P+FVector(0,0,4),{64,128,9});
+        Cabinet.Box(P+FVector(0,0,93),{50,114,80});
+        Cabinet.Box(P+FVector(0,0,176),{57,121,4});
+        for (int E : {-1,1})
+        {
+            for (int I : {-1,1}) Cabinet.Box(P+FVector(E*51,I*57,92),{2,54,74});
+            for (int K=0;K<9;++K) Cabinet.Box(P+FVector(0,E*115,118+K*5.),{30,1.4,1.4});
+            Cabinet.Box(P+FVector(0,E*115,60),{38,1.2,36});
+            for (int I : {-1,1}) for (int K : {-1,1}) Pipe.Box(P+FVector(E*53.4,I*110,92+K*52),{1.6,3,7});
+            Pipe.Box(P+FVector(E*54.,7,92),{3,2,13});
+            PaintLines.Box(P+FVector(E*53.2,-57,142),{.4,17,12});
+        }
         for (int I : {-1,1})
         {
             Fixtures.Box(P+FVector(54,I*64,135),{3,28,8});
@@ -154,6 +166,7 @@ void Stations(UWorld* W)
         Cast->SetScalarParameterValue(TEXT("KickStrength"),.6f);
     }
     Emit(A,Lab,Cast,true);
+    Emit(A,Cabinet,Surfaced(A,TEXT("beige_wall_002"),{.2f,.33f,.25f},150,.62f),true);
     Emit(A,Trim,Iron,true);
     Emit(A,Glass,Mat(TEXT("M_Glass")),true);
     Emit(A,Pipe,Mat(TEXT("MI_RustyMetal")),true);

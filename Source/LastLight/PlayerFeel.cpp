@@ -277,7 +277,7 @@ void AStudentCharacter::PoseArms(const FVector& Move, const FQuat& Turn)
     else
     {
         // One hand is enough for a machete; the other hangs loose, off to the side.
-        ReachArm(TEXT("l"), FTransform(Left.GetRotation(), Left.GetLocation() + FVector(-16, -16, -26) + Move * .2f), nullptr);
+        ReachArm(TEXT("l"), FTransform(Left.GetRotation(), Left.GetLocation() + FVector(-20, -20, -40) + Move * .2f), nullptr);
         Posed->RefreshBoneTransforms();
         return;
     }

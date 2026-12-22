@@ -1,5 +1,5 @@
 // -FightReel: a scripted player fights the first waves through the real input paths while the screen is saved
-// twice a second to Saved/Reel. -StoryReel walks the whole campaign on foot along the objective markers instead,
+// twice a second to Saved/Reel. -WaveReel fights all six waves and seals the Dome (-ReelDoor skips to the sealing). -StoryReel walks the whole campaign on foot along the objective markers instead,
 // and logs where it got stuck, went down, or waited (add -StoryStage=<chapter> to start later, -ReelDie to die in each). It exists to look at what a player sees: weapons, wounds, HUD, pack, death, restart.
 #include "CampusGame.h"
 #include "FieldDog.h"
@@ -17,11 +17,11 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
     static float Side = 1;
     static FVector Last = FVector::ZeroVector;
     Clock += Dt;
-    if ((Shot += Dt) >= 1.f && Frame < 700)
+    if ((Shot += Dt) >= 1.f && Frame < 950)
     {
         Shot = 0;
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Reel/f_%04d.png"), Frame++), true, false);
-        UE_LOG(LogTemp, Display, TEXT("Walk %d t=%.0f ch=%d at %s health=%.0f inf=%.0f ammo=%d kits=%d near=%d kills=%d %s%s"), Frame - 1, Clock, GM->Stage,
+        UE_LOG(LogTemp, Display, TEXT("Walk %d t=%.0f ch=%d at %s health=%.0f inf=%.0f ammo=%d kits=%d near=%d kills=%d %s%s"), Frame - 1, Clock, GM->Run == ERun::Waves ? GM->Wave : GM->Stage,
             *GetActorLocation().ToCompactString(), Health, Infection, Clip + Ammo, Kits, GM->Zombies.Num(), Kills,
             GM->InCinematic() ? TEXT("CINE ") : TEXT(""), *GM->VoiceNow.ToString());
     }
@@ -31,12 +31,13 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
         PC->ConsoleCommand(TEXT("quit"));
         return;
     }
-    if (Clock > 690) { UE_LOG(LogTemp, Warning, TEXT("Walk gave up in chapter %d"), GM->Stage); PC->ConsoleCommand(TEXT("quit")); return; }
+    if (Clock > 950) { UE_LOG(LogTemp, Warning, TEXT("Walk gave up in chapter %d"), GM->Stage); PC->ConsoleCommand(TEXT("quit")); return; }
     if (GM->bWon || GM->InCinematic()) { TriggerOff(); return; }
-    if (GM->Stage != Stage)
+    const bool bWaves = GM->Run == ERun::Waves;
+    if ((bWaves ? GM->Wave : GM->Stage) != Stage)
     {
-        UE_LOG(LogTemp, Display, TEXT("Walk chapter %d begins at %.0f s, the last took %.0f"), GM->Stage, Clock, Clock - StageAt);
-        Stage = GM->Stage;
+        UE_LOG(LogTemp, Display, TEXT("Walk chapter %d begins at %.0f s, the last took %.0f"), bWaves ? GM->Wave : GM->Stage, Clock, Clock - StageAt);
+        Stage = bWaves ? GM->Wave : GM->Stage;
         StageAt = Clock;
         InteractOff();
     }
@@ -48,7 +49,7 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
     static float Dead = 0;
     if (Health <= 0)
     {
-        if (Dead == 0) UE_LOG(LogTemp, Warning, TEXT("Walk DOWN %d in chapter %d at %s"), ++Downs, GM->Stage, *GetActorLocation().ToCompactString());
+        if (Dead == 0) UE_LOG(LogTemp, Warning, TEXT("Walk DOWN %d in chapter %d at %s"), ++Downs, Stage, *GetActorLocation().ToCompactString());
         if ((Dead += Dt) > 6) { Dead = 0; Restart(); UE_LOG(LogTemp, Display, TEXT("Walk resumed in chapter %d, ammo %d kits %d"), GM->Stage, Ammo, Kits); }
         return;
     }
@@ -59,7 +60,7 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
 
     const FVector P = GetActorLocation(), Eye = P + FVector(0, 0, 64);
     ACampusZombie* Target = nullptr;
-    float Best = GM->Stage == 5 || GM->Spool > 0 ? 2200 : 950;
+    float Best = bWaves || GM->Stage == 5 || GM->Spool > 0 ? 2200 : 950;
     for (auto* Z : GM->Zombies)
         if (IsValid(Z) && Z->IsAlive() && !Z->bWatcher)
             if (const float D = FVector::Dist(Z->GetActorLocation(), P); D < Best)
@@ -71,8 +72,19 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
                 Best = D;
                 Target = Z;
             }
-    const bool bTask = (GM->AtTask(P) && GM->Rescue <= 0 && GM->Spool <= 0) || (GM->Stall >= 0 && FVector::Dist2D(P, FVector(300, 0, 0)) < 330);
-    const FVector Goal = GM->Guide(P);
+    const bool bDoor = bWaves && GM->Phase == ACampusGameMode::EPhase::Barricade;
+    const bool bTask = bWaves ? bDoor && FVector::Dist2D(P, GM->Entrance) < 200 : (GM->AtTask(P) && GM->Rescue <= 0 && GM->Spool <= 0) || (GM->Stall >= 0 && FVector::Dist2D(P, FVector(300, 0, 0)) < 330);
+    FVector Goal = bWaves ? GM->Entrance : GM->Guide(P);
+    if (bWaves && !bDoor)       // between shots: guns and rounds off the ground, then whoever is left
+    {
+        double Near = 1e18;
+        for (auto* K : GM->Pickups)
+            if (IsValid(K) && K->Hidden <= 0 && (K->Kind != EPickup::Health || Health < 80) && (K->Kind != EPickup::Weapon || !Owned[int32(K->WeaponKind)]))
+                if (const double D = FVector::DistSquared2D(K->GetActorLocation(), P); D < Near) { Near = D; Goal = K->GetActorLocation(); }
+        if (GM->Phase == ACampusGameMode::EPhase::Fighting && Clip + Ammo > 20)
+            for (auto* Z : GM->Zombies)
+                if (IsValid(Z) && Z->IsAlive()) { Goal = Z->GetActorLocation(); break; }
+    }
     const FVector Way = (Goal - P).GetSafeNormal2D();
     FVector Gaze = Goal - P;
     Gaze.Z *= .4f;
@@ -105,14 +117,14 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
     else TriggerOff();
     if (bTask) { SprintOff(); if (!bInteracting) InteractOn(); return; }
     InteractOff();
-    const bool bHolding = (GM->Spool > 0 && GM->Stall < 0) || (GM->Stage == 5 && GM->AtTask(P));
+    const bool bHolding = (GM->Spool > 0 && GM->Stall < 0) || (!bWaves && GM->Stage == 5 && GM->AtTask(P));
     if (bHolding) { Sample = 0; Last = P; return; }
     if (!Target) SprintOn();
     if ((Dodge -= Dt) > 0) AddMovementInput(FVector::CrossProduct(FVector::UpVector, Way) * Side + Way * .3f, 1);
     else AddMovementInput(Way, 1);
     if ((Sample += Dt) > 1.5f)
     {
-        if (FVector::Dist2D(P, Last) < 120)
+        if (FVector::Dist2D(P, Last) < 120 && FVector::Dist2D(P, Goal) > 150)
         {
             UE_LOG(LogTemp, Warning, TEXT("Walk STUCK %d in chapter %d at %s going to %s"), ++Stuck, Stage, *P.ToCompactString(), *Goal.ToCompactString());
             Side = -Side;
@@ -127,9 +139,18 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
 void AStudentCharacter::TickReel(float Dt)
 {
     static const bool bStory = FParse::Param(FCommandLine::Get(), TEXT("StoryReel"));
-    if (bStory)
+    static const bool bAllWaves = FParse::Param(FCommandLine::Get(), TEXT("WaveReel"));
+    if (bStory || bAllWaves)
     {
         auto* Rules = GetWorld()->GetAuthGameMode<ACampusGameMode>();
+        static bool bBegun = false;
+        if (Rules && bAllWaves && !bBegun)
+        {
+            bBegun = true;
+            Rules->ChangeMode(ERun::Waves);
+            if (FParse::Param(FCommandLine::Get(), TEXT("ReelDoor"))) Rules->Phase = ACampusGameMode::EPhase::Barricade;     // straight to the end
+            return;
+        }
         if (auto* Pad = Cast<APlayerController>(GetController()); Rules && Pad) WalkStory(Rules, Pad, Dt);
         return;
     }

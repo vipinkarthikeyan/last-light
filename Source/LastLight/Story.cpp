@@ -344,11 +344,11 @@ void ACampusGameMode::SpringDock()
     CutVoice();
     Say(TEXT("k12"), .4f);
     Score(TEXT("CueScare"), .8f);
-    const FVector Out[] = {{-21370, 27050, 0}, {-21290, 27350, 0}, {-21380, 25250, 0}};
+    const FVector Out[] = {{-21250, 26950, 0}, {-21230, 27750, 0}, {-21240, 25250, 0}};
     for (const FVector& At : Out)
     {
         FHitResult Deck;
-        for (int S : {-1, 1}) Splash({At.X + S * 260, At.Y, 0}, 1.5f);
+        for (int S : {-1, 1}) Splash({-21060, At.Y + S * 45, 0}, 1.5f);      // the slot between the bays and the float
         if (!GetWorld()->LineTraceSingleByChannel(Deck, {At.X, At.Y, 200}, {At.X, At.Y, -400}, ECC_Pawn) || Deck.ImpactPoint.Z < -180) continue;
         SpawnZombie(Deck.ImpactPoint + FVector(0, 0, 100), EZombieKind::Crawler, EStrain::Drifter);
     }

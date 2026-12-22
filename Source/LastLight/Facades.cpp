@@ -48,8 +48,12 @@ UMaterialInstanceDynamic* Surfaced(UObject* Outer, const TCHAR* Set, FLinearColo
     if (!M) return nullptr;
     const TCHAR* Maps[][2] = {{TEXT("BaseColorTex"), TEXT("Diffuse")}, {TEXT("NormalTex"), TEXT("nor_dx")}, {TEXT("RoughnessTex"), TEXT("Rough")}, {TEXT("AOTex"), TEXT("AO")}};
     for (auto& T : Maps)
-        if (auto* Tex = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Environment/Hero/Textures/T_%s_%s_2k.T_%s_%s_2k"), Set, T[1], Set, T[1])))
+    {
+        // The beige wall only came with an OpenGL normal map; the plain concrete's grain stands in for it.
+        const TCHAR* From = !FCString::Strcmp(T[1], TEXT("nor_dx")) && !FCString::Strcmp(Set, TEXT("beige_wall_002")) ? TEXT("concrete_wall_008") : Set;
+        if (auto* Tex = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Environment/Hero/Textures/T_%s_%s_2k.T_%s_%s_2k"), From, T[1], From, T[1])))
             M->SetTextureParameterValue(T[0], Tex);
+    }
     M->SetScalarParameterValue(TEXT("PackedORM"), 0);
     M->SetScalarParameterValue(TEXT("SnowAmount"), 0);
     M->SetScalarParameterValue(TEXT("UseVertexColorSnow"), 0);

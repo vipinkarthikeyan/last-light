@@ -2720,7 +2720,7 @@ void ACampusGameMode::ZombieKilled(ACampusZombie* Zombie)
     LastKilled = Zombie;
     // A full encounter may have an overdue spawn. Don't replace a kill immediately.
     // In the campaign a kill only earns quiet once its pack is spent, and nothing does during the last stand.
-    SpawnTimer = FMath::Max(SpawnTimer, Run != ERun::Story ? 2.f : Spool > 0 ? .5f : Stage == 5 ? 2.f : PackLeft > 0 ? 1.f : 6.f);
+    SpawnTimer = FMath::Max(SpawnTimer, Run != ERun::Story ? FMath::Max(.5f, 2.2f - .3f * Wave) : Spool > 0 ? .5f : Stage == 5 ? 2.f : PackLeft > 0 ? 1.f : 6.f);
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (Player) { ++Player->Kills; if (Player->Kills%2==0) ++Player->Scrap; }
     const float Roll = Rand.FRand();
@@ -3255,7 +3255,7 @@ void ACampusGameMode::Tick(float Dt)
                     Zombies.Last()->MakeLurker();
                 --ToSpawn;
             }
-            SpawnTimer = FMath::Max(1.2f, 3.4f - .35f * Wave);
+            SpawnTimer = FMath::Max(.7f, 3.f - .42f * Wave);
         }
         if (ToSpawn == 0 && Alive() <= 2)        // a wave never ends in a hunt for one that is looking the other way
             for (auto* Z : Zombies) if (IsValid(Z) && Z->IsAlive() && !Z->bAware && !Z->bWatcher) Z->Alert(false);
@@ -3307,9 +3307,43 @@ void ACampusGameMode::Tick(float Dt)
                 Phase = EPhase::Won;
                 Player->GetCharacterMovement()->StopMovementImmediately();
                 PlayCinematic(ECine::Victory);
-                for (int32 I = 0; I < 3; ++I)
-                    BarricadeActors.Add(Shape(GetWorld(), TEXT("Cube"), FVector(2490, 0, 70 + I * 90),
-                        FVector(.15f, 4.5f, .28f), FLinearColor(.3f, .15f, .06f), false, FRotator(0, 0, I % 2 ? 12 : -12)));
+                // Boards nailed across the middle doors, wherever their face is: scanned planks if they are here.
+                FHitResult Face;
+                FCollisionQueryParams Skip;
+                Skip.AddIgnoredActor(Player);
+                Skip.bTraceComplex = true;
+                const bool bFace = GetWorld()->LineTraceSingleByChannel(Face, FVector(2300, 30, 150), FVector(3200, 30, 150), ECC_Visibility, Skip);
+                const double X = (bFace ? Face.ImpactPoint.X : 2600) - 26;      // proud of the door frame
+                UStaticMesh* Plank = Hero::Mega(TEXT("wooden_planks_vkbhceaqx"));
+                const float Tilt[] = {-9, 6, -4, 11, -7};
+                for (int32 I = 0; I < 5; ++I)
+                {
+                    const FVector At(X - (I % 2) * 5, 0, 66 + I * 55);
+                    if (!Plank)
+                    {
+                        BarricadeActors.Add(Shape(GetWorld(), TEXT("Cube"), At, FVector(.04f, 2.7f, .2f), FLinearColor(.09f, .06f, .04f), false, FRotator(0, 0, Tilt[I])));
+                        continue;
+                    }
+                    // Long side across the doorway, thin side to the door.
+                    const FBox B = Plank->GetBoundingBox();
+                    const FVector E = B.GetExtent();
+                    const int32 Long = E.X >= E.Y && E.X >= E.Z ? 0 : E.Y >= E.Z ? 1 : 2, Thin = E.X <= E.Y && E.X <= E.Z ? 0 : E.Y <= E.Z ? 1 : 2;
+                    FVector LongV = FVector::ZeroVector, ThinV = FVector::ZeroVector;
+                    LongV[Long] = 1;
+                    ThinV[Thin] = 1;
+                    const FQuat Q = FRotationMatrix::MakeFromYX(FRotator(0, 0, Tilt[I]).RotateVector(FVector(0, I % 2 ? 1 : -1, 0)), FVector(-1, 0, 0)).ToQuat()
+                        * FRotationMatrix::MakeFromYX(LongV, ThinV).ToQuat().Inverse();
+                    const float Size = 135.f / E[Long];
+                    // The scan is a wide panel: narrow it to a board, then centre it where it is nailed.
+                    FVector Scale(Size);
+                    Scale[3 - Long - Thin] = 13.f / E[3 - Long - Thin];
+                    if (auto* A = Hero::Place(GetWorld(), Plank, At, Q.Rotator(), false, Size))
+                    {
+                        A->SetActorScale3D(Scale);
+                        A->SetActorLocation(At - Q.RotateVector(B.GetCenter() * Scale));
+                        BarricadeActors.Add(A);
+                    }
+                }
             }
         }
         else Barricade = FMath::Max(0.f, Barricade - Dt);
@@ -3734,29 +3768,57 @@ void ACampusHUD::DrawHUD()
         Label(Orders,W-M-Measure(Orders,.95f*S).X,M+28*S,Warm,.95f*S);
     }
     if (Player->Held>0) Label(TEXT("V    BREAK FREE"),W/2,H*.41f,Warm,1.4f*S,true);
-    if (Player->bPack)
+    static const bool bShowPack=FParse::Param(FCommandLine::Get(),TEXT("ShowPack"));
+    if (Player->bPack || bShowPack)
     {
-        const float X=W-M-396*S,Y=M+65*S;
-        DrawRect({.012f,.024f,.032f,.9f},X-21*S,Y-16*S,417*S,(GM->Dogs.Num() ? 410 : 236)*S);
-        Label(FString::Printf(TEXT("FIELD PACK      /      %d SCRAP"),Player->Scrap),X,Y,Warm,S);
-        Label(FString::Printf(TEXT("H     Use field kit      x%d"),Player->Kits),X,Y+45*S,Soft,S);
-        Label(TEXT("C     Craft field kit      2 scrap"),X,Y+83*S,Soft,S);
-        Label(TEXT("B     Barricade           3 scrap"),X,Y+121*S,Soft,S);
-        Label(FString::Printf(TEXT("%d kills     /     %d flares     /     %d rounds"),Player->Kills,Player->Flares,Player->Ammo),
-            X,Y+176*S,Dim,.89f*S);
-        if (GM->Dogs.Num())
+        const bool bDogs=GM->Dogs.Num()>0;
+        const float Wide=430*S,X=W-M-Wide,Top=M+62*S,Tall=(bDogs ? 452 : 268)*S,In=22*S;
+        // Smoked glass: a little darker to the edge of the screen, one warm rule along the top.
+        for (int I=0; I<16; ++I) 
         {
-            Label(GM->bHeel ? TEXT("K    Heel   /   Switch to assist") : TEXT("K    Assist   /   Call to heel"),X,Y+220*S,Warm,S);
-            for (int32 I=0; I<GM->Dogs.Num(); ++I)
+            const float A=FMath::RoundToFloat(X+Wide*I/16),B=FMath::RoundToFloat(X+Wide*(I+1)/16);
+            DrawRect({.008f,.0085f,.01f,.62f+.018f*I},A,Top,B-A,Tall);
+        }
+        DrawRect({Warm.R,Warm.G,Warm.B,.9f},X,Top,Wide,2*S);
+        float Y=Top+18*S;
+        auto Value=[&](const FString& Text,FLinearColor Color,float Size){ Label(Text,X+Wide-In-Measure(Text,Size).X,Y,Color,Size); };
+        auto Rule=[&]{ DrawRect({1,1,1,.09f},X+In,Y,Wide-2*In,FMath::Max(1.f,S)); Y+=14*S; };
+        auto Row=[&](const TCHAR* Key,const FString& Name,const FString& Right,bool bReady)
+        {
+            DrawRect({1,1,1,bReady ? .13f : .05f},X+In,Y-3*S,28*S,28*S);
+            Label(Key,X+In+14*S,Y,bReady ? Warm : Dim,1.02f*S,true);
+            Label(Name,X+In+44*S,Y,bReady ? Soft : Dim,1.05f*S);
+            Value(Right,bReady ? Soft : Dim,1.05f*S);
+            Y+=39*S;
+        };
+        Label(TEXT("FIELD PACK"),X+In,Y,Warm,1.35f*S);
+        Value(FString::Printf(TEXT("%d SCRAP"),Player->Scrap),Soft,1.1f*S);
+        Y+=42*S; Rule();
+        Row(TEXT("H"),TEXT("Use a field kit"),FString::Printf(TEXT("x%d"),Player->Kits),Player->Kits>0);
+        Row(TEXT("C"),TEXT("Make a field kit"),TEXT("2 scrap"),Player->Scrap>=2);
+        Row(TEXT("B"),TEXT("Build a barricade"),TEXT("3 scrap"),Player->Scrap>=3);
+        Rule();
+        Label(FString::Printf(TEXT("%d rounds      %d flares"),Player->Ammo,Player->Flares),X+In,Y,Dim,S);
+        Value(FString::Printf(TEXT("%d put down"),Player->Kills),Dim,S);
+        if (bDogs)
+        {
+            Y+=38*S; Rule();
+            Row(TEXT("K"),TEXT("Dogs"),GM->bHeel ? TEXT("At heel") : TEXT("Working"),true);
+            for (const auto* Dog : GM->Dogs)
             {
-                const auto* Dog = GM->Dogs[I];
                 if (!IsValid(Dog)) continue;
-                const FString State = Dog->Fetching() ? Dog->Duty() : GM->bHeel ? TEXT("Heel") : Dog->Recovery > 0 ?
-                    FString::Printf(TEXT("%ds"), FMath::CeilToInt(Dog->Recovery)) : TEXT("Ready");
-                Label(FString::Printf(TEXT("%s     %s"),Dog->IsHusky() ? TEXT("Husky   /   Guard") : TEXT("Shepherd   /   Intercept"),*State),
-                    X,Y+(260+34*I)*S,Soft,.92f*S);
+                const FString State=Dog->Fetching() ? Dog->Duty() : GM->bHeel ? TEXT("Heel") : Dog->Recovery>0 ?
+                    FString::Printf(TEXT("Hurt, %ds"),FMath::CeilToInt(Dog->Recovery)) : TEXT("Ready");
+                Label(Dog->IsHusky() ? TEXT("Husky, on guard") : TEXT("Shepherd, cutting them off"),X+In+44*S,Y,Dim,.98f*S);
+                Value(State,Dim,.98f*S);
+                Y+=30*S;
             }
-            Label(TEXT("J   Fetch kit       L   Fetch ammo"),X,Y+348*S,Warm,.95f*S);
+            Y+=6*S;
+            Row(TEXT("J"),TEXT("Send for a kit"),TEXT(""),true);
+            Y-=39*S;
+            DrawRect({1,1,1,.13f},X+In+212*S,Y-3*S,28*S,28*S);
+            Label(TEXT("L"),X+In+226*S,Y,Warm,1.02f*S,true);
+            Label(TEXT("For ammunition"),X+In+250*S,Y,Soft,1.05f*S);
         }
     }
     // Body and tools, bottom left: shown when they matter.

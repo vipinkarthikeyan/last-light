@@ -7,6 +7,7 @@
 #include "CharlesWeather.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -56,10 +57,10 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
         Dawn.Arc={65,0,42};
         Dawn.Title=TEXT("L A S T   L I G H T");
         Dawn.Subtitle=TEXT("DAY 44     /     THREE NIGHTS BEHIND HIM");
-        auto& Sign = Dolly({-20061,25602,90},{-20170,25620,155},{-20500,26472,94},47,3.1f,2);
+        auto& Sign = Dolly({-20061,25822,90},{-20150,25835,160},{-20525,26226,262},56,3.1f,2);
         Sign.NearFocus={-20121,25812,47};
         Sign.bPullFocus=true;
-        Sign.LookFrom={-20364,26472,30};
+        Sign.LookFrom={-20400,26226,90};
         Sign.Fill=260;
         auto& Kit = Dolly({-21301,25860,-43},{-21357,25877,-67},{-21365,26003,-129},39,2.8f,4);
         Kit.Arc={4,0,-8};
@@ -81,7 +82,7 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
     {
         auto& Bridge = Dolly({-21310,-17860,566},{-22530,-18110,704},{-42000,-18200,895},53,3.4f,5.6f);
         Bridge.Arc={0,-48,32};
-        auto& Station = Dolly({-20150,25110,62},{-20460,25320,99},{-20500,26472,90},45,2.5f,3.5f);
+        auto& Station = Dolly({-20040,25830,150},{-20190,25825,210},{-20540,26226,262},62,2.5f,3.5f);
         Station.Title=TEXT("MEMORIAL DRIVE");
         Station.Subtitle=TEXT("POWER RESTORED");
         break;
@@ -157,10 +158,10 @@ void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
         B.FStop = 5.6f;
         break;
     }
-    case 3:   // Runners: from behind the failed checkpoint, then tracking one at full sprint.
+    case 3:   // Runners: low in their path as they come, then tracking one at full sprint.
     {
-        FCineShot& A = Move({1750, -900, 150}, {1700, -800, 165}, {-6000, -300, 120}, {-6000, -200, 120}, 32, 28, 3.6f);
-        A.Event = EvRunners; A.FStop = 4.f;
+        FCineShot& A = Move({-7350, -330, 58}, {-7250, -260, 74}, {}, {}, 40, 34, 3.6f);
+        A.Event = EvRunners; A.TrackCast = 0; A.FStop = 2.8f; A.Shake = .5f;
         A.Title = TEXT("WAVE 3"); A.Subtitle = TEXT("Runners");
         FCineShot& B = Move({-6200, 1350, 140}, {-5300, 1250, 150}, {}, {}, 48, 38, 3.f);
         B.TrackCast = 1; B.FStop = 2.4f; B.Shake = .7f;
@@ -171,8 +172,8 @@ void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
         FCineShot& A = Move({1650, -420, 35}, {1700, -340, 45}, {}, {}, 38, 34, 4.f);
         A.Event = EvScreamer; A.TrackCast = 0; A.TrackOffset = {0, 0, 10}; A.FStop = 2.2f;
         A.Title = TEXT("WAVE 4"); A.Subtitle = TEXT("Something is calling them");
-        FCineShot& B = Move({-1500, -1900, 900}, {-2600, -1700, 800}, {-5000, 300, 100}, {-5200, 300, 100}, 60, 56, 3.2f);
-        B.FStop = 8.f;
+        FCineShot& B = Move({-2750, -760, 74}, {-2620, -560, 88}, Portico, Portico, 44, 40, 3.4f);
+        B.FStop = 5.6f;
         break;
     }
     case 5:   // Stormfront: the sky closes over the Dome; a brute walks out of the rain.
@@ -180,19 +181,17 @@ void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
         FCineShot& A = Move({-7000, -1300, 180}, {-6400, -1200, 240}, DomeTop, DomeTop + FVector(0, 0, 400), 50, 46, 3.8f);
         A.Event = EvStorm; A.FStop = 8.f;
         A.Title = TEXT("WAVE 5"); A.Subtitle = TEXT("Stormfront");
-        FCineShot& B = Move(Eye + FVector(-200, -150, 0), Eye + FVector(-120, -120, -4), {}, {}, 22, 17, 3.6f);
-        B.Event = EvBrute; B.TrackCast = 0; B.FStop = 2.f;
+        FCineShot& B = Move({-2350, 470, 52}, {-2230, 420, 60}, {}, {}, 34, 27, 3.6f);
+        B.Event = EvBrute; B.TrackCast = 0; B.FStop = 2.8f;     // cut out against the fires, coming on
         break;
     }
     default:  // Last light: everything left in Cambridge comes for the Dome.
     {
-        FCineShot& A = Move(Eye + FVector(-250, 0, 0), Eye + FVector(-480, 0, 620), P + FVector(3000, 0, 0), P + FVector(3000, 0, 0), 70, 66, 4.2f);
+        FCineShot& A = Move({-2900, 180, 60}, {-2700, 260, 84}, Portico, Portico, 50, 44, 4.2f);     // all of them, against the fires
         A.Event = EvHorde; A.FStop = 5.6f;
         A.Title = TEXT("FINAL WAVE"); A.Subtitle = TEXT("Last light");
-        FCineShot& B = Shots.AddDefaulted_GetRef();
-        B.bOrbit = true; B.LookFrom = B.LookTo = FVector(6500, 0, 3000);
-        B.Radius = 9000; B.Height = 3500; B.AngleFrom = 200; B.AngleTo = 232;
-        B.FovFrom = 45; B.FovTo = 42; B.Duration = 4.f; B.FStop = 11.f; B.Shake = .1f;
+        FCineShot& B = Move(Eye + FVector(-250, 0, 0), Eye + FVector(-480, 0, 620), P + FVector(3000, 0, 0), P + FVector(3000, 0, 0), 70, 66, 3.6f);
+        B.FStop = 5.6f;
         break;
     }
     }
@@ -224,16 +223,25 @@ void ACampusGameMode::BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P,
     FCineShot* Card = nullptr;
     switch (Wave)
     {
-    case 1:   // Embers rising from a burning drum.
-        Card = &Move({1290, -960, 96}, {1345, -915, 90}, {1700, -560, 112}, {1700, -560, 122}, 34, 30, 3.6f);
-        Card->FStop = 1.8f;
+    case 1:   // The portico still burning, over ground that has gone quiet.
+        Card = &Move({-1500, -1150, 46}, {-1050, -980, 78}, {1900, -150, 330}, {1900, -100, 360}, 46, 42, 3.8f);
+        Card->FStop = 4.f;
         break;
-    case 2:   // A low sweep across the dead in the leaves.
-        Card = &Move({-2500, -1200, 40}, {-1500, -1000, 52}, {-500, 0, 0}, {-300, 100, 0}, 55, 50, 3.6f);
+    case 2:   // The two who stayed.
+        Card = &Move({-2500, -1200, 40}, {-1500, -1000, 52}, {-500, 0, 60}, {-300, 100, 90}, 55, 50, 3.6f);
         Card->FStop = 2.8f;
+        if (const auto* Pawn = UGameplayStatics::GetPlayerPawn(this, 0); Pawn && Dogs.Num() == 2)
+        {
+            const FVector F = Pawn->GetActorForwardVector(), Side = Pawn->GetActorRightVector(), Base = Pawn->GetActorLocation() - FVector(0, 0, 100);
+            Card->From = Base - F * 133 - Side * 57 + FVector(0, 0, 14);
+            Card->To = Base + F * 12 + FVector(0, 0, 49);
+            Card->LookFrom = Card->LookTo = Base + F * 174 + FVector(0, 0, 54);
+            Card->FovFrom = 63; Card->FovTo = 50;
+            Card->bDogs = true;
+        }
         break;
     case 3:   // The checkpoint after the rush.
-        Card = &Move({1250, -1800, 120}, {1250, 1500, 140}, {1800, -1500, 60}, {1800, 1800, 60}, 45, 45, 4.f);
+        Card = &Move({250, -760, 150}, {60, -420, 235}, {1750, -250, 100}, {1750, 0, 130}, 52, 48, 4.f);
         Card->FStop = 4.f;
         break;
     case 4:   // High over the court as the light breaks through.
@@ -241,7 +249,7 @@ void ACampusGameMode::BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P,
         Card->FStop = 8.f; Card->Shake = .12f;
         break;
     case 5:   // The storm passes; rain on the wet ground.
-        Card = &Move({-4200, -200, 30}, {-4000, -150, 46}, {-1500, 0, 60}, {-1500, 0, 90}, 40, 38, 3.6f);
+        Card = &Move({-4200, -200, 105}, {-4000, -150, 120}, {-1500, 0, 60}, {-1500, 0, 90}, 40, 38, 3.6f);
         Card->Event = EvClearSky; Card->FStop = 2.4f;
         break;
     default:  // The last wave falls: the way into the Dome is open.
@@ -288,7 +296,7 @@ void ACampusGameMode::PlayCinematic(ECine Type)
     case ECine::Victory:
     {
         FCineShot& A = CineShots.AddDefaulted_GetRef();
-        A.From = {2300, -600, 220}; A.To = {1500, -900, 600};
+        A.From = {1500, 0, 150}; A.To = {900, 0, 330};
         A.LookFrom = A.LookTo = Entrance + FVector(0, 0, 250);
         A.FovFrom = 50; A.FovTo = 46; A.Duration = 3.4f; A.FStop = 4.f;
         A.Title = TEXT("KILLIAN COURT SECURED");
@@ -315,6 +323,11 @@ void ACampusGameMode::PlayCinematic(ECine Type)
     bCineFrozen = false;
     BannerTime = 0;
     Player->bTrigger = Player->bAiming = Player->bInteracting = false;
+    // Nothing of the player's hangs in the shot: no frozen muzzle flash, no beam from behind the lens.
+    Player->Flash->SetVisibility(false);
+    Player->Tracer->SetVisibility(false);
+    Player->Muzzle->SetIntensity(0);
+    Player->Flashlight->SetHiddenInGame(true);
     PC->SetIgnoreMoveInput(true);
     PC->SetIgnoreLookInput(true);
     BeginShot(0);
@@ -388,6 +401,9 @@ void ACampusGameMode::StageEvent(uint8 Event, const FVector& P)
             Z->SetActorRotation(FRotator(0, 180, 0));
             Z->Alert(true);
         }
+        // Black shapes on the lawn between the lens and the fires: the ones who heard it.
+        for (const FVector& At : {FVector(-1750, -640, 100), FVector(-1400, 160, 100), FVector(-1050, -1050, 100)})
+            if (ToSpawn > 0) Enlist(At, EZombieKind::Walker, EStrain::Drifter);
         break;
     case EvBrute: Enlist({-1200, 250, 100}, EZombieKind::Walker, EStrain::Brute); break;
     case EvHorde:
@@ -395,6 +411,8 @@ void ACampusGameMode::StageEvent(uint8 Event, const FVector& P)
         Enlist({-1200, 900, 100}, EZombieKind::Runner, EStrain::Hunter);
         Enlist({-400, -300, 100}, EZombieKind::Crawler, EStrain::Drifter);
         Enlist({800, -1100, 100}, EZombieKind::Walker, EStrain::Brute);
+        for (const FVector& At : {FVector(-900, 420, 100), FVector(-1500, -260, 100), FVector(-300, 1250, 100), FVector(100, -640, 100)})
+            Enlist(At, EZombieKind::Walker, EStrain::Drifter);
         break;
     }
     case EvFaithful:
@@ -568,6 +586,7 @@ void ACampusGameMode::SkipCinematic()
 
 void ACampusGameMode::EndCinematic(bool bRestoreView)
 {
+    if (auto* Lead = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Lead->Flashlight->SetHiddenInGame(false);
     if (DogFill) DogFill->SetVisibility(false);
     if (bGridPending) { SwitchGrid(true); bGridPending=false; }
     if (Cine==ECine::Inbound) PoseAircraft(Rescue);

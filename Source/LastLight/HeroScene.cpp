@@ -800,9 +800,9 @@ void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
         auto* Light = W->SpawnActor<APointLight>(P + FVector(0, 0, Top + 40), FRotator::ZeroRotator);
         auto* L = Cast<UPointLightComponent>(Light->GetLightComponent());
         L->SetMobility(EComponentMobility::Movable);
-        L->SetLightColor(FLinearColor(1.f, .45f, .14f));
+        L->SetLightColor(FLinearColor(1.f, .6f, .3f));
         L->SetIntensityUnits(ELightUnits::Candelas);
-        L->SetIntensity(700.f);
+        L->SetIntensity(380.f);
         L->SetAttenuationRadius(1800.f);
         L->SetSourceRadius(25.f);
         L->SetCastShadows(true);
@@ -1024,7 +1024,7 @@ void River(UWorld* W)
         for (int I=-520; I<520; ++I)
         {
             double Y=250.*I;
-            if (FMath::Abs(Y+18200)<1300 || (Side>0 && FMath::Abs(Y-26000)<500)) continue;
+            if (FMath::Abs(Y+18200)<1300 || (Side>0 && Y>24050 && Y<29650)) continue;
             Fence.Box({X,Y,47},{4,4,51});
             for (int Z : {43,97}) Fence.Box({X,Y+125.,double(Z)},{4,126,3});
             if (I%5==0) Granite.Box({X,Y,50},{14,14,54});

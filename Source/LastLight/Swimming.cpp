@@ -224,8 +224,8 @@ void ACampusGameMode::VerifyWater(AStudentCharacter* Player)
             }
         Check(Boats > 0 && Riding == Boats, FString::Printf(TEXT("%d of %d boats ride the waves"), Riding, Boats));
         // Swim to the Cambridge embankment and haul out.
-        const float S2 = float(Charles::Height(-20120, 24600, Now, Storm));
-        Player->SetActorLocation(FVector(-20120, 24600, S2 + 13 - Player->Camera->GetRelativeLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+        const float S2 = float(Charles::Height(-20120, 22600, Now, Storm));
+        Player->SetActorLocation(FVector(-20120, 22600, S2 + 13 - Player->Camera->GetRelativeLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
         Player->GetController()->SetControlRotation(FRotator(0, 0, 0));
         Player->SetActorRotation(FRotator(0, 0, 0));
         ++CheckStep;

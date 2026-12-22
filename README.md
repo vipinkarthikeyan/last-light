@@ -121,7 +121,8 @@ The game starts on Day 44 at the MIT sailing pavilion. Switching modes resets yo
 - `Tools/check.ps1` runs all seven automated gameplay checks headless, three at a time (about a minute).
 - Add `-StoryReel` to the game's command line and a scripted player walks the whole campaign along its own objective
   markers, fighting as it goes. It saves a frame a second to `Saved/Reel` and logs where it got stuck or died.
-  `-ReelDie` also kills it once in every chapter to exercise the checkpoints. `-FightReel` plays two waves instead.
+  `-ReelDie` also kills it once in every chapter to exercise the checkpoints. `-FightReel` plays two waves instead, and
+  `-WaveReel` fights all six and seals the Dome (`-ReelDoor` skips to the sealing).
 - `Tools/look.ps1 [-Shots dock,court,...]` captures the player's view of each chapter into `Saved/Look`.
 - `Tools/story_audio.py` mixes and imports the campaign's voices and score cues (`Content/Audio/Story`).
 

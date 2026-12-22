@@ -84,7 +84,7 @@ void AFireFX::SpawnEmbers(int32 Count, float Speed, float Spread, float LifeTime
         EmberVel.Add(Dir * Speed * R.FRandRange(.45f, 1.f));
         EmberAge.Add(0.f);
         EmberLife.Add(LifeTime * R.FRandRange(.5f, 1.f));
-        Embers->AddInstance(FTransform(EmberPos.Last()), true);
+        Embers->AddInstance(FTransform(FRotator::ZeroRotator, EmberPos.Last(), FVector::ZeroVector), true);     // sized in Tick
     }
 }
 
@@ -165,12 +165,12 @@ void AFireFX::InitFire(float InScale, bool bLight, float LifeSeconds)
         Light->SetupAttachment(RootComponent);
         Light->SetRelativeLocation(FVector(0, 0, 70 * S));
         Light->SetIntensityUnits(ELightUnits::Candelas);
-        Light->SetLightColor(FLinearColor(1.f, .45f, .14f));
+        Light->SetLightColor(FLinearColor(1.f, .6f, .3f));
         Light->SetAttenuationRadius(1700.f * S);
         Light->SetSourceRadius(25.f * S);
         Light->SetCastShadows(true);
         Light->RegisterComponent();
-        LightBase = 900.f * S * S;
+        LightBase = 700.f * S * S;
     }
 }
 
@@ -204,12 +204,12 @@ void AFireFX::InitFlare()
     Light->SetupAttachment(RootComponent);
     Light->SetRelativeLocation(FVector(14, 0, 22));
     Light->SetIntensityUnits(ELightUnits::Candelas);
-    Light->SetLightColor(FLinearColor(1.f, .07f, .035f));
+    Light->SetLightColor(FLinearColor(1.f, .1f, .06f));
     Light->SetAttenuationRadius(1400.f);
     Light->SetSourceRadius(4.f);
     Light->SetCastShadows(true);
     Light->RegisterComponent();
-    LightBase = 1600.f;
+    LightBase = 420.f;
 }
 
 void AFireFX::InitBlast(float InScale)
@@ -359,11 +359,13 @@ void AFireFX::Tick(float Dt)
                 if (EmberAge[I] < EmberLife[I])
                 {
                     EmberPos[Keep] = EmberPos[I]; EmberVel[Keep] = EmberVel[I];
-                    EmberAge[Keep] = EmberAge[I]; EmberLife[Keep] = EmberLife[I]; ++Keep;
+                    EmberAge[Keep] = EmberAge[I]; EmberLife[Keep] = EmberLife[I]; Xf[Keep] = Xf[I]; ++Keep;
                 }
             EmberPos.SetNum(Keep); EmberVel.SetNum(Keep); EmberAge.SetNum(Keep); EmberLife.SetNum(Keep);
             Embers->ClearInstances();
-            for (const FVector& P : EmberPos) Embers->AddInstance(FTransform(P), true);
+            // At the size they already had: re-added at unit scale they were metre-wide balls of light for a frame.
+            Xf.SetNum(Keep);
+            if (Keep) Embers->AddInstances(Xf, false, true);
         }
     }
 

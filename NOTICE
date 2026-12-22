@@ -27,7 +27,8 @@ Licensed under Creative Commons: By Attribution 4.0 License, http://creativecomm
 
 Street data: (c) OpenStreetMap contributors, Open Database License 1.0
 (https://www.openstreetmap.org/copyright). SourceAssets/OSM/roads.json and the derived
-SourceAssets/CampusWorld/roads.bin are made available under the ODbL 1.0.
+SourceAssets/CampusWorld/roads.bin are made available under the ODbL 1.0. The outline of the sailing
+pavilion and its float (Source/LastLight/Waterfront.cpp) follows OpenStreetMap as well.
 
 Building and terrain models: City of Cambridge, Massachusetts, GIS (Open Data Commons Public Domain
 Dedication and License, PDDL 1.0). Provided by the City without warranty.

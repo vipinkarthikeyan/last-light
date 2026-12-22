@@ -44,3 +44,5 @@ Docs/Trailer/*.srt
 AGENTS.md
 CLAUDE.md
 SHARED_HANDOFF.md
+# Reference fetch (Tools/fetch_osm_near.py), not read by the game
+SourceAssets/OSM/near.json
