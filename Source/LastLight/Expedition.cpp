@@ -375,6 +375,7 @@ void ACampusGameMode::PoseAircraft(float Approach, float Departure)
 void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
 {
     Hold=0;
+    if (Stage) Voices.Reset();      // lines still waiting belong to the chapter just finished
     Player->bInteracting=false;
     Sound(TEXT("Supply"),Player->GetActorLocation());
     Player->Scrap+=2;

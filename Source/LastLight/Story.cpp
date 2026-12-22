@@ -407,6 +407,12 @@ void ACampusGameMode::TickDome(float Dt, AStudentCharacter* Player)
     BannerTime = ToastTime = 0;
     for (auto* Z : Zombies)
         if (IsValid(Z) && Z->IsAlive()) Z->SetActorRotation(FRotator(0, (FVector(6500, 0, 0) - Z->GetActorLocation()).Rotation().Yaw, 0));
+    // Nothing left over from the fight talks across the finale; the answer from the air comes last.
+    Voices.Reset();
+    if (VoiceOut) { VoiceOut->FadeOut(.6f, 0); VoiceOut = nullptr; }
+    VoiceNow = NAME_None;
+    SubSpeaker.Reset();
+    SubText.Reset();
     Score(TEXT("CueLight"), .95f);
     Say(TEXT("r01"), 5.5f);
     PlayCinematic(ECine::Light);

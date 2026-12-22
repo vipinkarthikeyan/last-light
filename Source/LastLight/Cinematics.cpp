@@ -17,7 +17,7 @@
 
 namespace
 {
-    enum : uint8 { EvNone, EvDrifter, EvCrawler, EvRunners, EvScreamer, EvStorm, EvBrute, EvHorde, EvClearSky };
+    enum : uint8 { EvNone, EvDrifter, EvCrawler, EvRunners, EvScreamer, EvStorm, EvBrute, EvHorde, EvClearSky, EvFaithful };
 
     const FVector DomeTop(6500, 0, 3900);
     const FVector Portico(2400, 0, 700);
@@ -60,6 +60,7 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
         Sign.NearFocus={-20121,25812,47};
         Sign.bPullFocus=true;
         Sign.LookFrom={-20364,26472,30};
+        Sign.Fill=260;
         auto& Kit = Dolly({-21301,25860,-43},{-21357,25877,-67},{-21365,26003,-129},39,2.8f,4);
         Kit.Arc={4,0,-8};
         if (Dogs.Num()==2)
@@ -95,11 +96,12 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
     }
     case ECine::Light:
     {
-        auto& Rise = Dolly({-9300,-760,240},{-9000,-620,1900},{4200,0,2350},30,6.f,5.6f);
-        Rise.LookTo={5800,0,3450};
+        auto& Rise = Dolly({-7200,60,150},{-5600,0,1250},{6500,0,1500},40,6.f,8);
+        Rise.LookTo={6500,0,3300};
+        Rise.Event=EvFaithful;
         // The dead stand on the lawn with their faces turned up to it.
-        auto& Crowd = Dolly({-3600,-900,60},{-3300,-500,130},{4200,0,1700},46,5.2f,4);
-        Crowd.LookTo={5400,0,2700};
+        auto& Crowd = Dolly({-2900,-260,96},{-2500,-60,112},{6500,0,1250},58,5.4f,8);
+        Crowd.LookTo={6500,0,2350};
         auto& City = Dolly({-2600,-6800,6800},{-700,-5100,5700},{6500,0,3450},44,7.6f,8);
         City.Title=TEXT("L A S T   L I G H T");
         City.Subtitle=bSaved ? TEXT("DAY 44     /     SOMEBODY ANSWERED") : TEXT("DAY 44     /     ONE OF YOU WALKED AWAY");
@@ -116,7 +118,7 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
         Away.TrackOffset={0,0,270};
         Away.Arc={0,260,250};
         Away.Title=bSaved ? TEXT("CONVOY SAVED") : TEXT("CONVOY LOST");
-        Away.Subtitle=TEXT("DAY 41     /     EVACUATION");
+        Away.Subtitle=TEXT("DAY 44     /     EVACUATION");
         break;
     }
     default: break;
@@ -138,7 +140,7 @@ void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
     case 1:   // First light: the river, the lawn, then the first shape between the trees.
     {
         FCineShot& A = Move({-24000, -2600, 3800}, {-18500, -1200, 2600}, DomeTop, DomeTop, 55, 50, 4.2f);
-        A.Title = TEXT("DAY 41"); A.Subtitle = TEXT("KILLIAN COURT   /   CAMBRIDGE"); A.FStop = 8; A.Shake = .12f;
+        A.Title = TEXT("DAY 44"); A.Subtitle = TEXT("KILLIAN COURT   /   CAMBRIDGE"); A.FStop = 8; A.Shake = .12f;
         FCineShot& B = Move({-10500, 900, 55}, {-8200, 500, 75}, Portico, Portico, 62, 58, 3.6f);
         B.FStop = 2.8f;
         FCineShot& C = Move(Eye + FVector(-150, 120, 0), Eye + FVector(-60, 60, 6), {}, {}, 24, 19, 3.8f);
@@ -328,7 +330,7 @@ void ACampusGameMode::BeginShot(int32 Index)
     // A real cut discards the previous frame's temporal history and motion vectors.
     if (auto* Manager = UGameplayStatics::GetPlayerCameraManager(this,0)) Manager->SetGameCameraCutThisFrame();
     FCineShot& S = CineShots[Index];
-    if (S.bDogs && !DogFill)
+    if ((S.bDogs || S.Fill>0) && !DogFill)
     {
         DogFill=NewObject<UPointLightComponent>(CineCamera);
         DogFill->SetupAttachment(CineCamera->GetRootComponent());
@@ -341,7 +343,12 @@ void ACampusGameMode::BeginShot(int32 Index)
         DogFill->SetCastShadows(false);
         DogFill->RegisterComponent();
     }
-    if (DogFill) DogFill->SetVisibility(S.bDogs);
+    if (DogFill)
+    {
+        DogFill->SetVisibility(S.bDogs || S.Fill>0);
+        DogFill->SetIntensity(S.bDogs ? 37 : S.Fill);
+        DogFill->SetAttenuationRadius(S.bDogs ? 475 : 2200);
+    }
     auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
     StageEvent(S.Event, Player ? Player->GetActorLocation() : FVector::ZeroVector);
     if (S.TrackCast >= 0 && CineCast.IsValidIndex(S.TrackCast)) S.Track = CineCast[S.TrackCast];
@@ -388,6 +395,19 @@ void ACampusGameMode::StageEvent(uint8 Event, const FVector& P)
         Enlist({-1200, 900, 100}, EZombieKind::Runner, EStrain::Hunter);
         Enlist({-400, -300, 100}, EZombieKind::Crawler, EStrain::Drifter);
         Enlist({800, -1100, 100}, EZombieKind::Walker, EStrain::Brute);
+        break;
+    }
+    case EvFaithful:
+    {
+        // The dead on the lawn, all turned to it. The nearest stand either side of the lens.
+        const FVector2D At[] = {{-2250,-330},{-2120,210},{-1700,-90},{-1480,430},{-1390,-560},{-960,130},{-820,-300},{-640,690},
+            {-520,-820},{-90,330},{60,-420},{420,560},{560,-90},{900,-620},{1010,240},{1240,-250}};
+        for (const FVector2D& G : At)
+            if (ACampusZombie* Z = Enlist({G.X, G.Y, 110}, EZombieKind::Walker, EStrain::Drifter))
+            {
+                Z->SetActorRotation(FRotator(0, (FVector(6500,0,0)-Z->GetActorLocation()).Rotation().Yaw + Rand.FRandRange(-9.f,9.f), 0));
+                Z->MakeLurker();
+            }
         break;
     }
     case EvStorm: if (Weather) Weather->Storm = .95f; break;

@@ -466,6 +466,7 @@ private:
         FVector NearFocus = FVector::ZeroVector;
         bool bPullFocus = false;
         bool bDogs = false;
+        float Fill = 0;                        // candelas of soft light carried beside the lens
         int32 TrackCast = -1;                  // >= 0: track the Nth zombie staged in this sequence
         bool bOrbit = false;                   // circle Track / LookFrom instead of following From -> To
         float Radius = 0, Height = 0, AngleFrom = 0, AngleTo = 0;

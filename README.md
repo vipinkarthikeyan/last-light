@@ -95,7 +95,7 @@ The world is generated when Play starts (the editor viewport is initially empty)
 
 ## Gameplay
 
-The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets your run.
+The game starts on Day 44 at the MIT sailing pavilion. Switching modes resets your run.
 
 - **F1** starts the story: seven chapters from sundown to the dead of night, fully voiced and subtitled.
   Follow the voice on channel four to the sailing dock, restore the drive's power, decide what to do about

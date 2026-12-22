@@ -3452,6 +3452,15 @@ void ACampusHUD::Label(const FString& Text, float X, float Y, FLinearColor Color
     if (!Canvas || Text.IsEmpty() || Color.A <= .004f) return;
     if (bCenter) X -= Measure(Text, Scale, bSpeech).X / 2;
     FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Text), Face(Scale, bSpeech), Color);
+    // The item draws nothing without a UFont, even when the font info names a file: give it one that selects the runtime cache.
+    static const UFont* Runtime = []
+    {
+        UFont* Font = NewObject<UFont>(GetTransientPackage());
+        Font->FontCacheType = EFontCacheType::Runtime;
+        Font->AddToRoot();
+        return Font;
+    }();
+    Item.Font = Runtime;
     Item.EnableShadow(FLinearColor(0, 0, 0, Color.A * .8f), FVector2D(1.5f, 1.5f));
     Item.BlendMode = SE_BLEND_Translucent;
     Canvas->DrawItem(Item);
@@ -3476,13 +3485,14 @@ void ACampusHUD::DrawHUD()
         DrawRect(FLinearColor::Black, 0, 0, W, Bar);
         DrawRect(FLinearColor::Black, 0, H - Bar, W, Bar);
     }
-    // Speech, wherever the camera is.
-    if (!GM->SubText.IsEmpty() && !Player->bCleanView)
+    // Speech, wherever the camera is: in the lower bar of a scene, or low in the frame during play.
+    auto Speech = [&]
     {
-        const float Y = GM->InCinematic() ? H - FMath::Max(Matte, 60 * S) - 66 * S : H * .8f;
+        if (GM->SubText.IsEmpty() || Player->bCleanView) return;
+        const float Y = !GM->InCinematic() ? H * .8f : Matte > 84 * S ? H - Matte * .5f - 34 * S : H - Matte - 76 * S;
         Label(GM->SubSpeaker, W / 2, Y, Warm, 1.02f * S, true);
         Label(GM->SubText, W / 2, Y + 25 * S, FLinearColor(.97f, .97f, .95f, 1), 1.35f * S, true, true);
-    }
+    };
     if (GM->InCinematic())
     {
         const float A = GM->CineTitleAlpha;
@@ -3506,8 +3516,10 @@ void ACampusHUD::DrawHUD()
         }
         if (!GM->bCapture && !FParse::Param(FCommandLine::Get(),TEXT("DogReel")) && !FParse::Param(FCommandLine::Get(),TEXT("StoryFrames")) && !FParse::Param(FCommandLine::Get(),TEXT("StoryReel")))
             Label(TEXT("SPACE   SKIP"), W - M - 120 * S, H - FMath::Max(36*S, Matte*.55f), FLinearColor(Dim.R, Dim.G, Dim.B, .7f * GM->CineBars), .9f * S);
+        Speech();
         return;
     }
+    Speech();
 
     if (GM->bCapture && FParse::Param(FCommandLine::Get(),TEXT("Scenic"))) return;
     if (Player->bCleanView && !GM->bWon && Player->Health>0) return;
@@ -3596,9 +3608,15 @@ void ACampusHUD::DrawHUD()
 
     }
     if (GM->PlayTime<16 || Player->bPack || GM->Run==ERun::Explore)
-        Label(TEXT("F1   Story      F2   Waves      F3   Free roam      TAB   Pack"),W-M-456*S,M,Soft,.87f*S);
+    {
+        const FString Modes=TEXT("F1   Story      F2   Waves      F3   Free roam      TAB   Pack");
+        Label(Modes,W-M-Measure(Modes,.95f*S).X,M,Soft,.95f*S);
+    }
     if (GM->Dogs.Num() && GM->PlayTime<16 && !Player->bPack)
-        Label(TEXT("J   Fetch kit      L   Fetch ammo      K   Heel / Assist"),W-M-456*S,M+30*S,Warm,.91f*S);
+    {
+        const FString Orders=TEXT("J   Fetch kit      L   Fetch ammo      K   Heel / Assist");
+        Label(Orders,W-M-Measure(Orders,.95f*S).X,M+28*S,Warm,.95f*S);
+    }
     if (Player->Held>0) Label(TEXT("V    BREAK FREE"),W/2,H*.41f,Warm,1.4f*S,true);
     if (Player->bPack)
     {
