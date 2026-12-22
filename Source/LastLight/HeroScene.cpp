@@ -286,6 +286,7 @@ void Atmosphere(UWorld* W)
     auto* Sun = CastChecked<UDirectionalLightComponent>(SunActor->GetLightComponent());
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetAtmosphereSunLight(true);
+    Sun->SetForwardShadingPriority(1);     // the weather hands this to the moon after dark
     Sun->SetIntensity(11.f);
     Sun->SetLightColor(FLinearColor(1.f, .97f, .93f));
     Sun->SetLightSourceAngle(1.15f);
@@ -1445,6 +1446,44 @@ void Drive(UWorld* W)
     const TCHAR* Blood[] = {TEXT("blood_stain_sg3bdgoc"), TEXT("blood_stain_shdvfihc"), TEXT("blood_stain_sheadaac")};
     for (int32 K = 0; K < 16; ++K)
         Stamp(W, Blood[K % 3], {R.FRandRange(-17000, -15600), (K % 2 ? -9900 : 16900) + R.FRandRange(-1500, 1500), 300}, FVector::DownVector, R.FRandRange(50, 130), R.FRandRange(0, 360));
+
+    // --- The two walks. Nobody has swept since the evacuation: leaves bank up against the railing and the lawn edge,
+    // weeds have the slab joints, and the concrete carries six weeks of rain and feet. Joints as poured in the riverbank.
+    TArray<FTransform> Bank[3], Sprout[4];
+    for (int32 K = 0; K < 15000; ++K)
+    {
+        const double Y = R.FRandRange(-17000, 30000);
+        const double Drift = FMath::Clamp(FMath::PerlinNoise1D(Y / 420. + 31) * 1.7 + .42, .04, 1.);
+        if (R.FRand() > Drift || FMath::Abs(Y - 26000) < 420) continue;
+        const double In = FMath::Square(R.FRand());
+        const double X = K % 9 == 0 ? R.FRandRange(-19900, -18970) : K % 3 == 0 ? -18962 - 150 * Drift * In : K % 3 == 1 ? -19952 + 230 * Drift * In
+            : Y < -8300 || Y > -2500 ? (K & 1 ? -14850 - 90 * In : -15236 + 90 * In) : -18962 - 200 * In;
+        const double Floor = X > -16000 ? -6 : -4;
+        Bank[K % 3].Emplace(FRotator(R.FRandRange(-6, 6), R.FRandRange(0, 360), R.FRandRange(-6, 6)), FVector(X, Y, Floor + .4 + 2.2 * R.FRand() * Drift), FVector(R.FRandRange(.55f, 1.15f)));
+    }
+    for (int32 K = 0; K < 1500; ++K)
+    {
+        const double Joint = -33000 + 300. * R.RandRange(54, 209);
+        const bool bAcross = K % 3 == 0;
+        const double X = K % 4 == 3 ? -19956 : bAcross ? R.FRandRange(-19930, -18970) : -19450 + 167 * (K & 1 ? 1 : -1);
+        const double Y = bAcross ? Joint : R.FRandRange(-16800, 29700);
+        if (FMath::PerlinNoise2D(FVector2D(X, Y) / 700.) < -.05 || FMath::Abs(Y - 26000) < 260) continue;
+        Sprout[K % 4].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X, Y, -4), FVector(R.FRandRange(.22f, .55f)));
+    }
+    for (int32 K = 0; K < 4; ++K)
+    {
+        if (auto* M = Mega(TEXT("curbside_weeds_uldlfcwja"), K == 3 ? TEXT("VarD") : V[K])) Scatter(W, M, Sprout[K], 4500, false);
+        if (K < 3) if (auto* M = Mega(TEXT("dead_leaves_rbtpo"), V[K])) Scatter(W, M, Bank[K], 4500, false);
+    }
+    const TCHAR* Walked[] = {TEXT("asphalt_crack_rmopu2p2"), TEXT("scattered_leaves_tbzmqvl"), TEXT("mud_splash_vlpgefpv"), TEXT("maple_leaves_slxobeo"), TEXT("oil_stain_sdfplbi")};
+    for (int32 K = 0; K < 90; ++K)
+        Stamp(W, Walked[K % 5], {K % 4 ? R.FRandRange(-19880, -19020) : R.FRandRange(-15200, -14890), R.FRandRange(-15000, 29000), 200}, FVector::DownVector, R.FRandRange(60, 150), R.FRandRange(0, 360));
+    // What people put down when they were told one bag each, at the end of the pavilion's queue.
+    for (int32 K = 0; K < 13; ++K)
+    {
+        UStaticMesh* M = K % 3 == 0 ? Case : K % 3 == 1 ? Bag : Carton;
+        Place(W, M, {-19040 - 60. * (K % 2) - R.FRandRange(0, 40), 24100 - K * 260 + R.FRandRange(-90, 90), -4}, FRotator(0, R.FRandRange(0, 360), M == Case && K % 2 ? 90 : 0), false, R.FRandRange(.8f, 1.05f));
+    }
 }
 
 // The streamer sizes textures from mesh UVs. Scans projected in world space have none it can see, so it left them a few

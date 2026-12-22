@@ -87,6 +87,15 @@ void ACampusGameMode::StopVoices()
     if (EngineLoop) { EngineLoop->Stop(); EngineLoop = nullptr; }
 }
 
+void ACampusGameMode::CutVoice()
+{
+    Voices.Reset();
+    if (VoiceOut) { VoiceOut->FadeOut(.15f, 0); VoiceOut = nullptr; }
+    VoiceNow = NAME_None;
+    SubSpeaker.Reset();
+    SubText.Reset();
+}
+
 void ACampusGameMode::Score(FName Clip, float Gain)
 {
     if (USoundWave* W = LoadClip(Clip)) UGameplayStatics::PlaySound2D(this, W, Gain);
@@ -332,6 +341,7 @@ void ACampusGameMode::StoryBeats(const FVector& P)
 // The dock is a trap: the water breaks on both sides of the float and they haul themselves out.
 void ACampusGameMode::SpringDock()
 {
+    CutVoice();
     Say(TEXT("k12"), .4f);
     Score(TEXT("CueScare"), .8f);
     const FVector Out[] = {{-21370, 27050, 0}, {-21290, 27350, 0}, {-21380, 25250, 0}};
@@ -347,6 +357,7 @@ void ACampusGameMode::SpringDock()
 // The recorder ends on one word, and the lab goes dark.
 void ACampusGameMode::SpringLab()
 {
+    CutVoice();
     Say(TEXT("k13"), .5f);
     Say(TEXT("k14"));
     LabTrap = 6.4f;
@@ -378,6 +389,7 @@ void ACampusGameMode::TickLabTrap(float Dt)
 
 void ACampusGameMode::BeginDome(AStudentCharacter* Player)
 {
+    SaveChapter(Player);
     Spool = SpoolTime;
     Player->Ammo += 60;
     Player->Flares = FMath::Max(Player->Flares, 3);
@@ -393,7 +405,32 @@ void ACampusGameMode::TickDome(float Dt, AStudentCharacter* Player)
     const float Was = Spool;
     // It only runs while somebody stays with it.
     const bool bNear = FVector::Dist2D(Player->GetActorLocation(), {300, 0, 0}) < 2600;
+    if (Stall >= 0)
+    {
+        // Dead engine, dark Dome. Someone has to turn their back on the court and hold the starter.
+        StallAge += Dt;
+        const bool bHeld = Player->bInteracting && Player->CanAct() && FVector::Dist2D(Player->GetActorLocation(), {300, 0, 0}) < 330;
+        const float Before = Stall;
+        Stall = bHeld ? Stall + Dt : FMath::Max(0.f, Stall - Dt * .5f);
+        if (bHeld && FMath::Fmod(Before, .6f) > FMath::Fmod(Stall, .6f)) Sound(TEXT("Impact"), {300, 0, 80}, .5f, .5f);
+        const float Cough = bHeld ? .35f + .25f * FMath::PerlinNoise1D(Elapsed * 11) : FMath::Max(.01f, .6f - StallAge * .5f);
+        if (EngineLoop) { EngineLoop->SetPitchMultiplier(FMath::Max(.2f, Cough + .15f)); EngineLoop->SetVolumeMultiplier(FMath::Clamp(Cough, .02f, 1.f)); }
+        PowerDome(bHeld && FMath::PerlinNoise1D(Elapsed * 13) > .25f ? .3f : FMath::Max(0.f, .5f - StallAge * .7f));
+        if (Stall < StallTime) return;
+        Stall = -1;
+        if (EngineLoop) EngineLoop->SetVolumeMultiplier(1);
+        Score(TEXT("CueOpen"), .8f);
+        Announce(TEXT("IT'S RUNNING"), 3);
+    }
     if (bNear) Spool -= Dt;
+    if (Was > StallAt && Spool <= StallAt)
+    {
+        Stall = StallAge = 0;
+        CutVoice();
+        Score(TEXT("CueScare"), 1);
+        Announce(TEXT("THE ENGINE HAS DIED"), 3);
+        SpawnTimer = 0;
+    }
     if (EngineLoop) EngineLoop->SetPitchMultiplier(FMath::Lerp(1.12f, .8f, Spool / SpoolTime));
     PowerDome(1 - Spool / SpoolTime);
     if (Was > 21 && Spool <= 21 && bSaved) Say(TEXT("jo06"));

@@ -133,9 +133,49 @@ void ACampusGameMode::SwitchGrid(bool Powered)
                     D->SetScalarParameterValue(TEXT("Intensity"), bDrive ? OnValue(M) : 0.f);
     }
 }
+// Dying costs the chapter, not the campaign.
+void ACampusGameMode::SaveChapter(const AStudentCharacter* Player)
+{
+    Saved.Stage=Stage;
+    Saved.bSaved=bSaved;
+    Saved.At=Player->GetActorLocation();
+    Saved.Yaw=Player->GetControlRotation().Yaw;
+    Saved.Ammo=Player->Ammo; Saved.Kits=Player->Kits; Saved.Scrap=Player->Scrap; Saved.Flares=Player->Flares; Saved.Kills=Player->Kills;
+    Saved.Weapon=Player->Current;
+    for (int32 I=0;I<int32(EWeapon::Count);++I)
+    {
+        Saved.Owned[I]=Player->Owned[I];
+        Saved.Clips[I]=I==int32(Player->Current) ? Player->Clip : Player->Clips[I];
+    }
+}
+void ACampusGameMode::ResumeChapter(AStudentCharacter* Player)
+{
+    bResume=false;
+    Stage=Saved.Stage;
+    bSaved=Saved.bSaved;
+    Wave=Stage+1;
+    // Never handed back a hopeless position: enough to fight with, and one kit.
+    Player->Ammo=FMath::Max(Saved.Ammo,36); Player->Kits=FMath::Max(Saved.Kits,1);
+    Player->Scrap=Saved.Scrap; Player->Flares=FMath::Max(Saved.Flares,1); Player->Kills=Saved.Kills;
+    for (int32 I=0;I<int32(EWeapon::Count);++I) { Player->Owned[I]=Saved.Owned[I]; Player->Clips[I]=Saved.Clips[I]; }
+    Player->Equip(Saved.Weapon);
+    Player->Flashlight->SetVisibility(true);
+    SetMood();
+    SwitchGrid(Stage>=2);
+    SpawnTimer=9;
+    if (Stage==5)
+    {
+        Rescue=38;
+        SpawnHelicopter();
+        PoseAircraft(Rescue);
+    }
+    if (Stage==6) Flyout=15;      // she has already turned away
+}
 void ACampusGameMode::ChangeMode(ERun Next)
 {
     if (bCapture) return;
+    Saved=FChapter();
+    bResume=false;
     Run=Next;
     ResetRound();
 }
@@ -147,6 +187,7 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
         Notify(TEXT("M   Next landmark      F4   Hide interface and weapon      F6   Weather"));
         return;
     }
+    if (bResume) { ResumeChapter(Player); return; }
     Say(TEXT("k01"),1.2f);
     Say(TEXT("k03"),9.f);
     Score(TEXT("CueOpen"),.75f);
@@ -189,12 +230,15 @@ const TCHAR* ACampusGameMode::Task() const
         TEXT("Find Jo and Eli in Room Four"),TEXT("Search his lab under Memorial Drive"),
         TEXT("Call for help from Harvard Bridge"),TEXT("Hold the rooftop pad"),
         TEXT("Turn the Dome back on")};
-    return Spool>0 ? TEXT("Stay with the generator") : Orders[Stage];
+    return Spool>0 && Stall>=0 ? TEXT("Restart the generator") : Spool>0 ? TEXT("Stay with the generator") : Orders[Stage];
 }
 FVector ACampusGameMode::Guide(const FVector& P) const
 {
+    if (Stage==0 && P.X>-20000 && FMath::Abs(P.Y-26000)>150) return {-19830,26000,85};      // the gap in the railing
     if (Stage<=1 && ((Stage==0 && P.X>-19720) || (Stage==1 && P.X<-19950))) return {-19830,26000,85};
     if (Stage==2 && P.Y>13200) return {-14200,13060,85};
+    if (Stage==2 && P.Y>12840 && P.X<-14300 && P.X>-15100) return {-14200,13060,85};   // round the closet, not through it
+    if (Stage==2 && P.Y>12840) return {-14200,12740,85};
     if (Stage==3 && P.Y>11050) return {-14200,10800,82};
     if (Stage==3 && P.Y>-2540) return {-14200,-2680,55};
     if (Stage==4)
@@ -439,7 +483,7 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
     StageAge=0;
     SetMood();
     Wave=Stage+1;
-    ToastTime=6;
+    SaveChapter(Player);
 }
 
 void ACampusGameMode::CallPack(const FVector& At)
@@ -496,7 +540,9 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
     if (Stage==0 || LabTrap>0 || (!Stand && Relief>0) || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
     // Packs, then quiet: two to four arrive within seconds, and nothing follows for a while.
     if (PackLeft<=0) PackLeft=Rand.RandRange(1,FMath::Min(2+Stage/2,4));
-    SpawnTimer=Spool>0 ? 1.7f : Stage==5 ? 3.f : --PackLeft>0 ? 1.3f : Rand.FRandRange(13,21);
+    // The last stand tightens as the light grows; while the engine is dead they simply keep coming.
+    const float Late=1-Spool/SpoolTime;
+    SpawnTimer=Spool>0 ? (Stall>=0 ? 1.6f : FMath::Lerp(2.7f,1.4f,Late)) : Stage==5 ? 3.f : --PackLeft>0 ? 1.3f : Rand.FRandRange(13,21);
     const bool Roof=Stage==5 && P.Y>-16200 && P.Z>170;
     const bool Lab=P.Z<-80 && P.X>-15000;
     for (int I=0;I<8;++I)
@@ -511,7 +557,16 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
             || Ground.ImpactNormal.Z<.84 || Ground.GetActor()->IsA<ACharacter>()) continue;
         FVector At=Ground.ImpactPoint+FVector(0,0,106);
         if (GetWorld()->OverlapBlockingTestByChannel(At,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(38,94))) continue;
-        const auto Archetype=Roof ? EStrain::Hunter : EStrain(Rand.RandRange(0,5));
+        auto Archetype=Roof ? EStrain::Hunter : EStrain(Rand.RandRange(0,5));
+        if (Spool>0 && Archetype==EStrain::Sleeper) Archetype=EStrain::Hunter;
+        const int32 Before=Zombies.Num();
+        if (Spool>0)
+        {
+            const bool Fast=Archetype==EStrain::Hunter || Archetype==EStrain::Stalker || Rand.FRand()<.25f+.35f*Late;
+            SpawnZombie(At,Fast ? EZombieKind::Runner : EZombieKind::Walker,Archetype);
+            if (Zombies.Num()>Before) Zombies.Last()->Alert(Rand.FRand()<.4f);      // the noise has already told them where
+            break;
+        }
         SpawnZombie(At,Archetype==EStrain::Hunter || Archetype==EStrain::Stalker ? EZombieKind::Runner :
             Archetype==EStrain::Drifter && Rand.FRand()<.45f ? EZombieKind::Crawler : EZombieKind::Walker,Archetype);
         break;

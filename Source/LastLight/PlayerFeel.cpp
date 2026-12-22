@@ -112,8 +112,8 @@ void AStudentCharacter::TickFeel(float Dt)
     }
     // The fill lights stand in for the sky on the infected, so they leave with it.
     const float Sky = FMath::Square(FMath::Clamp(Day, 0.f, 1.f));
-    Fill->SetIntensity(FMath::Lerp(11.f, 30.f, Sky));
-    Bounce->SetIntensity(FMath::Lerp(120.f, 1100.f, Sky));
+    Fill->SetIntensity(FMath::Lerp(26.f, 34.f, Sky));
+    Bounce->SetIntensity(FMath::Lerp(170.f, 1100.f, Sky));
     // Your own heart, when it is nearly over.
     if (Health > 0 && Health < 40 && (HeartTimer -= Dt) <= 0)
     {
@@ -189,10 +189,12 @@ void AStudentCharacter::TickSwing(float Dt)
     // pitch lays it forward, yaw then swings it). Drawn back, through the target, followed through, home.
     static const float Times[] = {0, .19f, .33f, .5f, 1};
     struct FKey { float X, Y, Z, Yaw, Pitch, Roll; };
+    // Carried low and tipped away between blows, so the bar never stands in front of what is coming.
+    static const FKey Carry{4, 3, -2.6f, 14, -22, 10};
     static const FKey Keys[3][5] = {
-        {{}, {-6, 8, 13, 45, -20, 25}, {12, -2, 11, 8, -50, -5}, {4, -24, 3, -55, -62, -25}, {}},     // forehand
-        {{}, {-4, -16, 13, -50, -25, -25}, {12, -4, 10, -8, -50, 5}, {4, 14, 4, 48, -62, 20}, {}},    // backhand
-        {{}, {-10, 3, 17, 8, 38, 6}, {14, -1, 11, 0, -42, 0}, {9, -4, -6, -6, -85, 0}, {}}};                // overhead
+        {Carry, {-6, 8, 13, 45, -20, 25}, {12, -2, 11, 8, -50, -5}, {4, -24, 3, -55, -62, -25}, Carry},     // forehand
+        {Carry, {-4, -16, 13, -50, -25, -25}, {12, -4, 10, -8, -50, 5}, {4, 14, 4, 48, -62, 20}, Carry},    // backhand
+        {Carry, {-10, 3, 17, 8, 38, 6}, {14, -1, 11, 0, -42, 0}, {9, -4, -6, -6, -85, 0}, Carry}};                // overhead
     const auto& K = Keys[SwingIndex % 3];
     int32 I = 0;
     while (I < 3 && T > Times[I + 1]) ++I;

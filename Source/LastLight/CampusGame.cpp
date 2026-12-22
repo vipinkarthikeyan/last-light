@@ -328,7 +328,12 @@ void AStudentCharacter::Restart()
 {
     // R restarts only once the round is over; otherwise it reloads.
     auto* GM = Mode(GetWorld());
-    if (GM && (Health <= 0 || GM->bWon)) GM->ResetRound();
+    if (GM && (Health <= 0 || GM->bWon))
+    {
+        GM->bResume = GM->Run == ERun::Story && !GM->bWon && GM->Saved.Stage > 0;
+        if (!GM->bResume) GM->Saved = ACampusGameMode::FChapter();
+        GM->ResetRound();
+    }
     else StartReload();
 }
 
@@ -2454,6 +2459,7 @@ void ACampusGameMode::ResetRound()
     if (InCinematic()) EndCinematic(true);
     StopVoices();
     Spool = StageAge = LabTrap = Pressure = Relief = Calm = TorchFail = 0;
+    Stall = -1;
     LastHealth = 100;
     DreadTimer = 14;
     BeatMask = DreadStep = 0;
@@ -2526,6 +2532,7 @@ void ACampusGameMode::ResetRound()
         Player->Kits=1; Player->Scrap=2;
         FVector Start(-4300, 0, 100);
         if (Run!=ERun::Waves) { Start={-19550,25050,100}; Yaw=143; Pitch=-4; }
+        if (bResume) { Start=Saved.At+FVector(0,0,6); Yaw=Saved.Yaw; }
         FParse::Value(FCommandLine::Get(), TEXT("ShotYaw="), Yaw);
         FParse::Value(FCommandLine::Get(), TEXT("ShotPitch="), Pitch);
         FParse::Value(FCommandLine::Get(), TEXT("ShotX="), Start.X);
@@ -2645,7 +2652,7 @@ int32 ACampusGameMode::Alive(bool bIncludeFeeders) const
 bool ACampusGameMode::CanSpawnInfected() const
 {
     if (bWon || InCinematic()) return false;
-    if (Run == ERun::Story) return Stage > 0 && Alive() < (Spool > 0 ? 12 : Stage == 5 ? 9 : 6);
+    if (Run == ERun::Story) return Stage > 0 && Alive() < (Spool > 0 ? 11 : Stage == 5 ? 9 : 6);
     if (Run != ERun::Waves) return false;
     // Reserve room for the feeder to wake without making it a required kill.
     if (Phase == EPhase::Barricade) return Alive(true) < 5;
@@ -2712,7 +2719,8 @@ void ACampusGameMode::ZombieKilled(ACampusZombie* Zombie)
 {
     LastKilled = Zombie;
     // A full encounter may have an overdue spawn. Don't replace a kill immediately.
-    SpawnTimer = FMath::Max(SpawnTimer, Run == ERun::Story ? (Stage == 5 ? 3.f : 6.f) : 2.f);
+    // In the campaign a kill only earns quiet once its pack is spent, and nothing does during the last stand.
+    SpawnTimer = FMath::Max(SpawnTimer, Run != ERun::Story ? 2.f : Spool > 0 ? .5f : Stage == 5 ? 2.f : PackLeft > 0 ? 1.f : 6.f);
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (Player) { ++Player->Kills; if (Player->Kills%2==0) ++Player->Scrap; }
     const float Roll = Rand.FRand();
@@ -3612,9 +3620,10 @@ void ACampusHUD::DrawHUD()
         if (Fade <= .02f) return;
         const FLinearColor Big(Warm.R, Warm.G, Warm.B, Fade), Small(Soft.R, Soft.G, Soft.B, Fade);
         Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("FOR WHOEVER COMES NEXT") : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? TEXT("THE CHANNEL GOES QUIET") : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Big, 3.6f * S, true);
-        Label(FString::Printf(TEXT("%s     %d KILLS     R  PLAY AGAIN"),
+        Label(FString::Printf(TEXT("%s     %d KILLS     R  %s"),
             GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : TEXT("DAY 44")) :
-                GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills),
+                GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills,
+            GM->Run==ERun::Story && !GM->bWon && GM->Saved.Stage>0 ? TEXT("TRY AGAIN FROM THIS CHAPTER") : TEXT("PLAY AGAIN")),
             W / 2, H * .5f, Small, 1.3f * S, true);
         return;
     }
@@ -3642,7 +3651,17 @@ void ACampusHUD::DrawHUD()
             Label(TEXT("THE LAST LIGHT"),W/2,M,Warm,1.3f*S,true);
             DrawRect({0,0,0,.55f},W/2-190*S,M+32*S,380*S,4*S);
             DrawRect(Warm,W/2-190*S,M+32*S,380*S*Done,4*S);
-            if (FVector::Dist2D(P,FVector(300,0,0))>2600) Label(TEXT("RETURN TO THE GENERATOR"),W/2,M+46*S,FLinearColor(1,.25f,.12f),1.2f*S,true);
+            if (GM->Stall>=0)
+            {
+                const bool bAt=FVector::Dist2D(P,FVector(300,0,0))<330;
+                Label(bAt ? TEXT("HOLD E    RESTART IT") : TEXT("THE ENGINE HAS DIED"),W/2,bAt ? H*.61f : M+46*S,FLinearColor(1,.25f,.12f),1.3f*S,true);
+                if (bAt)
+                {
+                    DrawRect({0,0,0,.55f},W/2-120*S,H*.66f,240*S,4*S);
+                    DrawRect(Warm,W/2-120*S,H*.66f,240*S*FMath::Clamp(GM->Stall/ACampusGameMode::StallTime,0.f,1.f),4*S);
+                }
+            }
+            else if (FVector::Dist2D(P,FVector(300,0,0))>2600) Label(TEXT("RETURN TO THE GENERATOR"),W/2,M+46*S,FLinearColor(1,.25f,.12f),1.2f*S,true);
         }
         if (GM->Rescue>0)
             Label(FString::Printf(TEXT("HELICOPTER INBOUND    %02d"),FMath::CeilToInt(GM->Rescue)),W/2,M,Warm,1.4f*S,true);

@@ -179,6 +179,7 @@ private:
     void PoseArms(const FVector& Move, const FQuat& Turn);
     void ReachArm(const TCHAR* Side, const FTransform& Goal, const FVector* Shoulder);
     void PoseGunArms();
+    void WalkStory(class ACampusGameMode* Rules, class APlayerController* Pad, float Dt);   // -StoryReel
     void TickReel(float Dt);                    // -FightReel (PlayReel.cpp)
 };
 
@@ -360,6 +361,23 @@ public:
     static constexpr float SpoolTime = 75.f;
     float FloodGain = 45.f;
     FString SubSpeaker, SubText;
+    // Where the campaign picks up after a death: the start of the chapter, with what was carried into it.
+    struct FChapter
+    {
+        int32 Stage = 0, Ammo = 0, Kits = 0, Scrap = 0, Flares = 0, Kills = 0;
+        bool bSaved = false, Owned[int32(EWeapon::Count)] = {};
+        int32 Clips[int32(EWeapon::Count)] = {};
+        FVector At = FVector::ZeroVector;
+        float Yaw = 0;
+        EWeapon Weapon = EWeapon::Crowbar;
+    } Saved;
+    bool bResume = false;
+    void SaveChapter(const AStudentCharacter* Player);
+    void ResumeChapter(AStudentCharacter* Player);
+    static constexpr float StallTime = 1.8f;
+    static constexpr float StallAt = 36.f;
+    float StallAge = 0, Stall = -1;                    // engine dead mid-stand: seconds E has been held to restart it, or -1
+    void CutVoice();                     // whatever is being said stops; a scare never waits its turn
     float Spool = 0, StageAge = 0;       // seconds until the Dome is lit; seconds in this chapter
     struct FVoiceCue { FName Clip; float Wait; };
     TArray<FVoiceCue> Voices;

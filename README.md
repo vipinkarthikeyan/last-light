@@ -113,10 +113,15 @@ The game starts on Day 44 at the MIT sailing pavilion. Switching modes resets yo
   Release Shift to recover stamina. Press V to escape a grab.
 - **Infected** include drifters, stalkers, screamers, brutes, sleepers and pack hunters.
   Hit a screamer before its call finishes. Brutes break barricades. Leg hits slow pursuit.
+- **Dying** in the campaign costs the chapter, not the campaign: R picks up where the chapter began, with what you
+  carried into it. During the last stand the generator stalls once and has to be restarted by hand.
 
 ## Checks and captures
 
 - `Tools/check.ps1` runs all seven automated gameplay checks headless, three at a time (about a minute).
+- Add `-StoryReel` to the game's command line and a scripted player walks the whole campaign along its own objective
+  markers, fighting as it goes. It saves a frame a second to `Saved/Reel` and logs where it got stuck or died.
+  `-ReelDie` also kills it once in every chapter to exercise the checkpoints. `-FightReel` plays two waves instead.
 - `Tools/look.ps1 [-Shots dock,court,...]` captures the player's view of each chapter into `Saved/Look`.
 - `Tools/story_audio.py` mixes and imports the campaign's voices and score cues (`Content/Audio/Story`).
 

@@ -175,6 +175,9 @@ void ACharlesWeather::Tick(float Dt)
         {
             Sun->SetWorldRotation(FRotator(-4-26*Day, -54+Clock*.4,0));
             Sun->SetIntensity(Day*(26-21*Storm));
+            // Fog, glass and water take one directional light: whichever is up.
+            Sun->SetForwardShadingPriority(Day>.03f ? 1 : 0);
+            if (Moon) Moon->SetForwardShadingPriority(Day>.03f ? 0 : 1);
             Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(1,.47f,.2f),FLinearColor(1,.88f,.74f),FMath::SmoothStep(.1f,.6f,Day)),FLinearColor(.68f,.78f,.96f),Storm));
         }
         if (Sky) Sky->SetIntensity((.65f+2.3f*Day)*SkyBoost);
