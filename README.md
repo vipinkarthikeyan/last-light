@@ -227,14 +227,18 @@ The test moves between objectives automatically and takes the rescue branch.
   barriers, sandbags, pallets, tires), burning drums with embers, rubble spilled from the
   wings, litter, cones, dead trees, overgrown grass and weeds, leaf drifts, and decals for
   leaf litter, mud, cracks, oil, water-leak streaks, moss, footprints, tire tracks and blood.
-- **The wider campus and city:** 636 City of Cambridge GIS buildings within ~1.25 km, placed
-  with a transform solved against Building 10 (exact to the vertex), with limestone, brick or
-  modern facades and mostly dark windows; the real street grid from OpenStreetMap.
+- **Around the court:** the 40 buildings that stand near the Dome and Memorial Drive, taken from the City
+  of Cambridge survey (`Tools/build_near.py`) and given real depth: recessed sashes, pilasters, spandrels,
+  cornices, blinds and boarded windows (`Source/LastLight/Facades.cpp`). The far city is not built.
+  Lawns, jointed slab walks, ivy hedges, planes and fallen leaves lie between them.
+- **Baked world:** the C++ world is generated, then baked to Nanite meshes on your machine
+  (`Tools/bake.ps1`, run by `BuildAndPlay.ps1` when needed; `Content/Baked` is not in git). Without a bake
+  the game still runs, more slowly. `-PerfLog` prints frame times.
 - **The river:** Memorial Drive, the Charles, the Harvard Bridge (arched spans, granite piers,
   lamps) and the Back Bay skyline with the Prudential and Hancock at their real bearings.
 - **Light:** late-fall sunrise from the east-south-east, morning mist, failing power
   (most lamps dead, some flickering).
-  - Window light follows the day cycle. Lobby 10, campus windows, city buildings and the Back Bay
+  - Window light follows the day cycle. Lobby 10, campus windows and the Back Bay
     skyline glow at night, but by day they show only a faint warm glimpse through dusty glass.
   - Back Bay is mostly dark: the grid is down.
   - Shaded walls take a 2.2× skylight boost so open shade reads as cool morning light

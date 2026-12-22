@@ -6,7 +6,7 @@ class UWorld;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
-class UProceduralMeshComponent;
+class UMeshComponent;
 class UBoxComponent;
 class UPointLightComponent;
 
@@ -34,7 +34,7 @@ namespace Hero
         void ExtrudeFront(TArrayView<const FVector2D> Front, double BackX, double Y0, double Y1);
     };
 
-    UProceduralMeshComponent* Emit(AActor* Owner, FMeshData& Data, UMaterialInterface* Material, bool bCollision);
+    UMeshComponent* Emit(AActor* Owner, FMeshData& Data, UMaterialInterface* Material, bool bCollision);
     AActor* NewActor(UWorld* World, const FVector& At = FVector::ZeroVector);
     // Static-mesh prop with a box collider sized from the mesh bounds; returns the collider (physics body).
     UBoxComponent* SpawnProp(UWorld* World, UStaticMesh* Mesh, const FTransform& Transform, bool bPhysics);
@@ -57,6 +57,7 @@ namespace Hero
     void Classroom(UWorld* W);
     void Waterfront(UWorld* World);
     void River(UWorld* World);      // Memorial Drive, the Charles and the Harvard Bridge
+    void Grounds(UWorld* World);    // lawns, walks, trees and planting along Memorial Drive
     void Skyline(UWorld* World);
     // Lit windows on the city and skyline facades: scaled from a faint glimpse by day (Dark=0) to full at night.
     void SetCityLights(float Dark);
@@ -64,5 +65,9 @@ namespace Hero
     UMaterialInstanceDynamic* Blackout(UMaterialInstanceDynamic* Facade);
     // The wider campus and city: Cambridge GIS buildings (SourceAssets/CampusWorld/world.bin, made by
     // Tools/build_campus_world.py) with limestone, brick or modern facades. Returns building count.
+    // Every building the player can walk up to, with real openings (Facades.cpp). Glass is returned for its glow.
+    int32 NearBuildings(UWorld* World, TArray<UMaterialInstanceDynamic*>& Glazing);
+    // A scanned Poly Haven set on the shared triplanar surface.
+    UMaterialInstanceDynamic* Surfaced(UObject* Outer, const TCHAR* Set, FLinearColor Tint, float Tile, float Rough);
     int32 CityBuildings(UWorld* World);    // Back Bay across the river: row houses, mid-rise, Prudential, Hancock
 }

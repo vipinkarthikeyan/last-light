@@ -1,4 +1,8 @@
 #include "HeroScene.h"
+#include "Bake.h"
+#include "MaterialDomain.h"
+#include "Components/StaticMeshComponent.h"
+#include "GameFramework/Pawn.h"
 #include "Fire.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/BoxComponent.h"
@@ -203,7 +207,7 @@ AActor* NewActor(UWorld* W, const FVector& At)
     return A;
 }
 
-UProceduralMeshComponent* Emit(AActor* Owner, FMeshData& D, UMaterialInterface* M, bool bCollision)
+UMeshComponent* Emit(AActor* Owner, FMeshData& D, UMaterialInterface* M, bool bCollision)
 {
     // Unreal treats Cross(C - A, B - A) as the visible side; orient every triangle to its vertex normals.
     for (int32 T = 0; T + 2 < D.I.Num(); T += 3)
@@ -212,6 +216,27 @@ UProceduralMeshComponent* Emit(AActor* Owner, FMeshData& D, UMaterialInterface* 
         const FVector Ref = D.N[D.I[T]] + D.N[D.I[T + 1]] + D.N[D.I[T + 2]];
         if (FVector::DotProduct(FVector::CrossProduct(Cc - A, B - A), Ref) < 0)
             Swap(D.I[T + 1], D.I[T + 2]);
+    }
+    // The scenery is drawn from its Nanite bake when there is one (Bake.cpp). Water moves its vertices, and
+    // what characters wear is made up as they spawn, so both stay procedural.
+    const bool bBakes = D.I.Num() >= 36 && M && !M->GetPathName().Contains(TEXT("M_Charles")) && !Owner->IsA<APawn>() && !IsTranslucentBlendMode(M->GetBlendMode());
+    if (bBakes)
+    {
+        const FString Key = Bake::Key(D, bCollision);
+        if (Bake::Dumping()) Bake::Dump(Key, D, bCollision);
+        else if (UStaticMesh* Baked = Bake::Find(Key))
+        {
+            auto* S = NewObject<UStaticMeshComponent>(Owner);
+            S->SetMobility(EComponentMobility::Movable);
+            if (Owner->GetRootComponent()) S->SetupAttachment(Owner->GetRootComponent());
+            else Owner->SetRootComponent(S);
+            S->SetStaticMesh(Baked);
+            S->SetMaterial(0, M);
+            if (bCollision) S->SetCollisionProfileName(TEXT("BlockAll"));
+            else S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            S->RegisterComponent();
+            return S;
+        }
     }
     auto* P = NewObject<UProceduralMeshComponent>(Owner);
     P->SetMobility(EComponentMobility::Movable);
@@ -320,10 +345,12 @@ void Atmosphere(UWorld* W)
     S.bOverride_ColorContrast = true;           S.ColorContrast = FVector4(1.f, 1.f, 1.f, .98f);
     S.bOverride_LocalExposureShadowContrastScale = true; S.LocalExposureShadowContrastScale = .72f;
     S.bOverride_LocalExposureHighlightContrastScale = true; S.LocalExposureHighlightContrastScale = .81f;
-    S.bOverride_LumenFinalGatherQuality = true; S.LumenFinalGatherQuality = 2.f;
-    S.bOverride_LumenReflectionQuality = true;  S.LumenReflectionQuality = 2.f;
-    S.bOverride_LumenSceneDetail = true;        S.LumenSceneDetail = 2.f;
-    S.bOverride_LumenSceneLightingQuality = true; S.LumenSceneLightingQuality = 2.f;
+    // Film quality for the trailer renders; the standard tier keeps play smooth.
+    const float Lumen = FParse::Param(FCommandLine::Get(), TEXT("Trailer")) || FParse::Param(FCommandLine::Get(), TEXT("FilmLumen")) ? 2.f : 1.f;
+    S.bOverride_LumenFinalGatherQuality = true; S.LumenFinalGatherQuality = Lumen;
+    S.bOverride_LumenReflectionQuality = true;  S.LumenReflectionQuality = Lumen;
+    S.bOverride_LumenSceneDetail = true;        S.LumenSceneDetail = Lumen;
+    S.bOverride_LumenSceneLightingQuality = true; S.LumenSceneLightingQuality = Lumen;
 }
 
 // ------------------------------------------------------------------ court terrain
@@ -603,7 +630,7 @@ void Portico(UWorld* W)
     UMaterialInstanceDynamic* Steps = UMaterialInstanceDynamic::Create(Mat(TEXT("MI_Granite")), Owner);
     Steps->SetScalarParameterValue(TEXT("SnowAmount"), 0.f);
     // Nor projected leaf decals: projected straight down, they stretch into smears on the risers.
-    if (UProceduralMeshComponent* Treads = Emit(Owner, Granite, Steps, true)) Treads->SetReceivesDecals(false);
+    if (UMeshComponent* Treads = Emit(Owner, Granite, Steps, true)) Treads->SetReceivesDecals(false);
 }
 
 // ------------------------------------------------------------------ street furniture
@@ -948,33 +975,45 @@ UInstancedStaticMeshComponent* Globes(AActor* Owner, float Intensity)
 void River(UWorld* W)
 {
     AActor* Owner = NewActor(W);
-    FMeshData Paving, Granite, Water, Road, Stripe, Median, Fence, Green;
+    FMeshData Paving, Granite, Road, Stripe, Median, Fence, Green, Joint;
     const FLinearColor Slush(0,0,0,1), Snowy(0,0,0,1);
+    // Long runs are laid in 40 m lengths: huge triangles are poor collision and can never be culled.
+    auto LayRun = [](FMeshData& M, const FVector& C, const FVector& H, const FLinearColor& Col = FLinearColor::White)
+    {
+        const int32 N = FMath::Max(1, FMath::CeilToInt32(H.Y / 2000));
+        for (int32 I = 0; I < N; ++I)
+            M.Box({C.X, C.Y - H.Y + H.Y * (2 * I + 1) / N, C.Z}, {H.X, H.Y / N, H.Z}, Col);
+    };
     // Leave an unobstructed promenade between the granite coping and the trees.
     // The utility tunnel has open approaches at each end.
     for (const auto& Interval : {FVector2D(-Reach,-8200),FVector2D(-2600,Reach)})
-        Paving.Box({-14200,(Interval.X+Interval.Y)*.5,-18},{1050,(Interval.Y-Interval.X)*.5,12},Slush);
+        LayRun(Paving,{-15045,(Interval.X+Interval.Y)*.5,-18},{205,(Interval.Y-Interval.X)*.5,12},Slush);
     for (int S : {-1,1}) Paving.Box({-14200.+S*745,-5400,-18},{305,2800,12},Slush);
-    Road.Box({-16300,0,-24},{1050,Reach,12});
-    Green.Box({-18150,0,-20},{800,Reach,12},FLinearColor(1,0,0));
-    Paving.Box({-19450,0,-16},{500,Reach,12},Slush);
+    LayRun(Road,{-16300,0,-24},{1050,Reach,12});
+    for (int S : {-1,1}) LayRun(Green,{-18150,S*(Reach+36000)*.5,-20},{800,(Reach-36000)*.5,12},FLinearColor(1,0,0));
+    // Saw-cut joints: the walks were poured in slabs.
+    for (double Y=-33000; Y<33000; Y+=152)
+        if (Y<-8200 || Y>-2600) Joint.Box({-15045,Y,-5.9},{205,.7,.12});
+    for (double Y=-33000; Y<33000; Y+=300) Joint.Box({-19450,Y,-3.9},{500,.8,.12});
+    for (int S : {-1,1}) Joint.Box({-19450.+S*167,0,-3.9},{.8,33000,.12});
+    LayRun(Paving,{-19450,0,-16},{500,Reach,12},Slush);
     for (double X : {-15250.,-17350.,-18950.})
-        Granite.Box({X,0,-11},{10,Reach,9});
+        LayRun(Granite,{X,0,-11},{10,Reach,9});
     for (double Y=-Reach; Y<Reach; Y+=720)
         for (int S : {-1,1})
             Stripe.Box({-16300.+S*505,Y,-11},{6,170,.5});
     for (int S : {-1,1})
     {
-        Median.Box({-16300.+S*13,0,-11},{6,Reach,.5});
-        Stripe.Box({-16300.+S*970,0,-11},{7,Reach,.5});
+        LayRun(Median,{-16300.+S*13,0,-11},{6,Reach,.5});
+        LayRun(Stripe,{-16300.+S*970,0,-11},{7,Reach,.5});
     }
     for (double Y : {-22000., -1200., 1200., 6600., 14600., 25800.})
         for (int I=-9; I<=9; ++I)
             Stripe.Box({-16300.+I*110,Y,-9.5},{31,185,.5});
-    Granite.Box({CambridgeBank+50,0,-151},{50,Reach,147});
-    Granite.Box({BostonBank-50,0,-151},{50,Reach,147});
-    Paving.Box({BostonBank-1250,0,-16},{1150,Reach,12},Slush);
-    Road.Box({BostonBank-3250,0,-22},{850,Reach,10});
+    LayRun(Granite,{CambridgeBank+50,0,-151},{50,Reach,147});
+    LayRun(Granite,{BostonBank-50,0,-151},{50,Reach,147});
+    LayRun(Paving,{BostonBank-1250,0,-16},{1150,Reach,12},Slush);
+    LayRun(Road,{BostonBank-3250,0,-22},{850,Reach,10});
     // Two horizontal rails with occasional stone posts. Gaps at both approaches and gangways.
     for (int Side : {-1,1})
     {
@@ -988,22 +1027,35 @@ void River(UWorld* W)
             if (I%5==0) Granite.Box({X,Y,50},{14,14,54});
         }
     }
-    constexpr int NX=286, NY=1400;
-    for (int I=0; I<=NX; ++I)
-        for (int J=0; J<=NY; ++J)
-        {
-            const int A = Water.Vert({FMath::Lerp(BostonBank,CambridgeBank,double(I)/NX),
-                Reach*(2.*J/NY-1.), WaterZ}, FVector::UpVector);
-            if (I && J) Water.Quad(A-NY-2,A-NY-1,A,A-1);
-        }
+    // The basin in tiles: a fine mesh where waves are seen from the bank and the bridge, a coarse one beyond,
+    // lapped under it so no gap opens between the two.
+    auto Sheet = [&](double XA, double XB, double YA, double YB, double Step, double Z)
+    {
+        FMeshData M;
+        const int32 NX = FMath::Max(1, FMath::RoundToInt32((XB - XA) / Step)), NY = FMath::Max(1, FMath::RoundToInt32((YB - YA) / Step));
+        for (int32 I = 0; I <= NX; ++I)
+            for (int32 J = 0; J <= NY; ++J)
+            {
+                const int32 A = M.Vert({FMath::Lerp(XA, XB, double(I) / NX), FMath::Lerp(YA, YB, double(J) / NY), Z}, FVector::UpVector);
+                if (I && J) M.Quad(A - NY - 2, A - NY - 1, A, A - 1);
+            }
+        Emit(Owner, M, Mat(TEXT("M_Charles")), false)->ComponentTags.Add("Basin");
+    };
+    for (double Y = -36000; Y < 36000; Y += 8000) Sheet(-27000, CambridgeBank, Y, Y + 8000, 200, WaterZ);
+    for (double Y = -Reach; Y < Reach; Y += 26000)
+    {
+        Sheet(BostonBank, -50000, Y, Y + 26000, 1000, WaterZ - 4);
+        Sheet(-50000, -26500, Y, Y + 26000, 1000, WaterZ - 4);
+    }
+    for (int S : {-1, 1}) Sheet(-26500, CambridgeBank, S > 0 ? 35800 : -Reach, S > 0 ? Reach : -35800, 1000, WaterZ - 4);
     Emit(Owner,Green,Mat(TEXT("MI_Ground")),true);
+    Emit(Owner,Joint,Paint(Owner,{.018f,.017f,.016f},0,.95f),false);
     Emit(Owner,Paving,Mat(TEXT("MI_Ground")),true);
     Emit(Owner,Granite,Mat(TEXT("MI_Granite")),true);
     Emit(Owner,Fence,Paint(Owner,{.042f,.062f,.065f},.65f,.33f),true);
     Emit(Owner,Stripe,Paint(Owner,{.67f,.65f,.55f},0,.47f),false);
     Emit(Owner,Median,Paint(Owner,{.8f,.47f,.06f},0,.5f),false);
     Emit(Owner,Road,Mat(TEXT("M_WetRoad")),true)->ComponentTags.Add("WetRoad");
-    Emit(Owner,Water,Mat(TEXT("M_Charles")),false)->ComponentTags.Add("Basin");
     Owner->Tags.Add("WeatherSurface");
 
     FRandomStream Rand(404);
@@ -1016,7 +1068,8 @@ void River(UWorld* W)
         for (int S : {-1,1})
         {
             const double X = S>0 ? -18700. : -74400.;
-            GrowTree(W,{X+Rand.FRandRange(-95,95),Y+Rand.FRandRange(-320,320),-12},Rand,5,Rand.FRandRange(.8,1.33),Bark);
+            const bool bClose = S>0 && FMath::Abs(Y)<30000;
+            GrowTree(W,{X+Rand.FRandRange(-95,95),Y+Rand.FRandRange(-320,320),-12},Rand,bClose?6:5,bClose?Rand.FRandRange(.95,1.3):Rand.FRandRange(.8,1.33),Bark);
             if (I%2==0 && Lamp)
             {
                 const FVector At(X-S*325,Y+500,-6);
@@ -1147,6 +1200,155 @@ void River(UWorld* W)
             const FVector Local(K * SpanLen + 40, S * 1050, 960);
             Lantern(W, Bridge->GetActorTransform().TransformPosition(Local), 900.f, 2400.f);
         }
+}
+
+// ------------------------------------------------------------------ the grounds between the buildings and the river
+// Lawns with worn edges, walks to every door the story uses, clipped evergreens along the walls and a double
+// row of planes on the verge, laid out from the survey and photographs of the Memorial Drive front.
+void Grounds(UWorld* W)
+{
+    struct FWalk { FVector2D A, B; double Half; };
+    const FWalk Walks[] = {
+        {{-15300, 0}, {-12600, 0}, 330},                                   // the great walk up from the drive
+        {{-13500, -31000}, {-13500, -9100}, 105}, {{-13500, 13900}, {-13500, 33000}, 105},
+        {{-14200, 13000}, {-14200, 14050}, 260}, {{-15300, 14050}, {-13500, 14050}, 170},
+        {{-14200, 11000}, {-14200, 9950}, 260}, {{-15300, 9950}, {-13900, 9950}, 170},
+        {{-14200, -8150}, {-14200, -9200}, 450}, {{-15300, -9200}, {-13500, -9200}, 200},
+        {{-14200, -2650}, {-14200, -1700}, 450}, {{-15300, -1700}, {-13900, -1700}, 200},
+        {{-14200, -15950}, {-14200, -17100}, 300}, {{-15300, -17100}, {-13500, -17100}, 220},
+        {{-15300, 21500}, {-11500, 21500}, 160}, {{-15300, 26400}, {-13100, 26400}, 220},
+        {{-15300, -20800}, {-13500, -20800}, 170}};
+    auto Paved = [&](double X, double Y)
+    {
+        double Best = 1e9;
+        for (const FWalk& K : Walks)
+        {
+            const FVector2D P(X, Y), D = K.B - K.A;
+            const double T = FMath::Clamp(((P - K.A) | D) / D.SizeSquared(), 0., 1.);
+            Best = FMath::Min(Best, FVector2D::Distance(P, K.A + D * T) - K.Half);
+        }
+        return Best;
+    };
+    // Poured walks with sawn joints, a hair above the turf.
+    {
+        AActor* A = NewActor(W);
+        FMeshData Slab, Joint;
+        for (const FWalk& K : Walks)
+        {
+            const FVector2D Lo(FMath::Min(K.A.X, K.B.X), FMath::Min(K.A.Y, K.B.Y)), Hi(FMath::Max(K.A.X, K.B.X), FMath::Max(K.A.Y, K.B.Y));
+            const bool bX = Hi.X - Lo.X > Hi.Y - Lo.Y;
+            const FVector2D C = (Lo + Hi) / 2, H = (Hi - Lo) / 2 + (bX ? FVector2D(0, K.Half) : FVector2D(K.Half, 0));
+            Slab.Box(FVector(C, -13), FVector(H, 7), FLinearColor(0, 0, 0, 1));
+            const double Len = bX ? H.X : H.Y, Wide = bX ? H.Y : H.X, Pitch = Wide > 240 ? 300 : 152;
+            for (double T = -Len + Pitch; T < Len; T += Pitch)
+                Joint.Box(FVector(C + (bX ? FVector2D(T, 0) : FVector2D(0, T)), -5.9), bX ? FVector(.7, Wide, .1) : FVector(Wide, .7, .1));
+            if (Wide > 240) for (int S : {-1, 1}) Joint.Box(FVector(C + (bX ? FVector2D(0, S * Wide / 3) : FVector2D(S * Wide / 3, 0)), -5.9), bX ? FVector(Len, .7, .1) : FVector(.7, Len, .1));
+        }
+        Emit(A, Slab, Mat(TEXT("MI_Ground")), true);
+        Emit(A, Joint, Paint(A, {.018f, .017f, .016f}, 0, .95f), false);
+    }
+    // Where something else already owns the ground.
+    const FBox2D Holes[] = {FBox2D({-14700, -8230}, {-13700, -2570}), FBox2D({-15020, 10950}, {-13380, 13050}), FBox2D({-15160, -14960}, {-13240, -12440})};
+    auto Lay = [&](double X0, double X1, double Y0, double Y1, double Step, bool bWalks)
+    {
+        const int32 NX = FMath::CeilToInt32((X1 - X0) / Step), NY = FMath::CeilToInt32((Y1 - Y0) / Step);
+        auto Noise = [](double X, double Y) { return double(FMath::PerlinNoise2D(FVector2D(X, Y))); };
+        FMeshData M;
+        TArray<double> H;
+        H.SetNumUninitialized((NX + 1) * (NY + 1));
+        auto Pt = [&](int32 I, int32 J) { return FVector2D(FMath::Min(X0 + I * Step, X1), FMath::Min(Y0 + J * Step, Y1)); };
+        for (int32 I = 0; I <= NX; ++I)
+            for (int32 J = 0; J <= NY; ++J)
+            {
+                const FVector2D P = Pt(I, J);
+                const double D = bWalks ? Paved(P.X, P.Y) : 1e4;
+                const double Rim = FMath::Min(FMath::Min(P.X - X0, X1 - P.X) / 160, 1.);
+                const double Turf = -6 + Rim * (3.5 + 5 * Noise(P.X / 900, P.Y / 900) + 2 * Noise(P.X / 260, P.Y / 260));
+                H[I * (NY + 1) + J] = FMath::Lerp(-9., Turf, FMath::SmoothStep(-20., 60., D));
+            }
+        for (int32 I = 0; I <= NX; ++I)
+            for (int32 J = 0; J <= NY; ++J)
+            {
+                const FVector2D P = Pt(I, J);
+                auto At = [&](int32 A, int32 B) { return H[FMath::Clamp(A, 0, NX) * (NY + 1) + FMath::Clamp(B, 0, NY)]; };
+                const double D = bWalks ? Paved(P.X, P.Y) + 14 * Noise(P.X / 70, P.Y / 70) : 1e4;
+                M.Vert(FVector(P.X, P.Y, At(I, J)), FVector((At(I - 1, J) - At(I + 1, J)) / (2 * Step), (At(I, J - 1) - At(I, J + 1)) / (2 * Step), 1).GetSafeNormal(),
+                       FLinearColor(1, FMath::Clamp(.22 + .4 * Noise(P.X / 410, P.Y / 350) + .5 * (1 - FMath::SmoothStep(0., 130., D)), 0., 1.),
+                                    FMath::Clamp(.3 + .5 * Noise(P.X / 700, P.Y / 640) + .25 * Noise(P.X / 180, P.Y / 150), 0., 1.), 1));
+            }
+        for (int32 I = 0; I < NX; ++I)
+            for (int32 J = 0; J < NY; ++J)
+            {
+                const FVector2D C = (Pt(I, J) + Pt(I + 1, J + 1)) / 2;
+                bool bSkip = false;
+                for (const FBox2D& B : Holes) bSkip |= B.IsInside(C);
+                if (bSkip) continue;
+                const int32 A = I * (NY + 1) + J;
+                M.Quad(A, A + NY + 1, A + NY + 2, A + 1);
+            }
+        AActor* Owner = NewActor(W);
+        Owner->Tags.Add("WeatherSurface");
+        Emit(Owner, M, Mat(TEXT("M_CourtGround")), true)->ComponentTags.Add("WetRoad");
+    };
+    // The verge in lengths, so distant ones can be culled; the river lawn; the yards behind the street front.
+    for (double Y = -30000; Y < 33000; Y += 9000) Lay(-14840, -13150, Y, Y + 9000, 60, true);
+    for (double Y = -36000; Y < 36000; Y += 12000) Lay(-18950, -17350, Y, Y + 12000, 100, false);
+    for (int S : {-1, 1})
+        for (int I = 0; I < 3; ++I)
+            Lay(-13150, 3000, S > 0 ? 5600 + I * 9000 : -14600 - I * 9000, S > 0 ? 14600 + I * 9000 : -5600 - I * 9000, 300, false);
+
+    FRandomStream R(1865);
+    UMaterialInterface* Bark = Mat(TEXT("MI_Bark"));
+    auto Clear = [&](double X, double Y, double Room)
+    {
+        if (Paved(X, Y) < Room) return false;
+        for (const FBox2D& B : Holes) if (B.ExpandBy(Room).IsInside(FVector2D(X, Y))) return false;
+        return FMath::Abs(Y + 18200) > 1500 || X > -14600;
+    };
+    for (double Y = -28000; Y < 31000; Y += 1150)
+    {
+        const double X = -14520 + R.FRandRange(-60, 60), At = Y + R.FRandRange(-120, 120);
+        if (Clear(X, At, 150)) GrowTree(W, {X, At, -10}, R, 6, R.FRandRange(1.05f, 1.35f), Bark);
+    }
+    // Evergreens clipped for a hundred years and left alone for six weeks: sprigs of scanned ivy packed on a mound.
+    TArray<FTransform> Sprigs[4], Tufts[3], Litter[3], Weeds[4];
+    for (double Y = -26000; Y < 30000; Y += R.FRandRange(150, 235))
+    {
+        const double X = -13235 + R.FRandRange(-12, 12);
+        if (FMath::Abs(Y) < 5650 || !Clear(X, Y, 70)) continue;
+        const double Rad = R.FRandRange(62, 96), Tall = Rad * R.FRandRange(1.05, 1.5);
+        for (int32 K = 0; K < 26; ++K)
+        {
+            const double A = R.FRandRange(0, 2 * PI), E = FMath::Acos(R.FRandRange(-.05, 1));
+            const FVector Out(FMath::Cos(A) * FMath::Sin(E), FMath::Sin(A) * FMath::Sin(E), FMath::Cos(E));
+            FRotator Turn = FRotationMatrix::MakeFromZX(Out, FVector(R.GetUnitVector())).Rotator();
+            Sprigs[K % 4].Emplace(Turn, FVector(X, Y, -8 + Tall * .1) + FVector(Out.X * Rad, Out.Y * Rad, Out.Z * Tall), FVector(R.FRandRange(1.1f, 1.9f)));
+        }
+    }
+    for (int32 K = 0; K < 9000; ++K)
+    {
+        const bool bRiver = K % 5 < 2;
+        const double X = bRiver ? R.FRandRange(-18900, -17400) : R.FRandRange(-14800, -13200), Y = R.FRandRange(-27000, 30000);
+        if (!bRiver && !Clear(X, Y, 8)) continue;
+        const double Patch = FMath::PerlinNoise2D(FVector2D(X, Y) / 520.) + .42;
+        if (R.FRand() < Patch) Tufts[K % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X, Y, -8), FVector(R.FRandRange(.5f, 1.2f)));
+        if (K % 3 == 0) Litter[(K / 3) % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X + R.FRandRange(-60, 60), Y, -6), FVector(R.FRandRange(.6f, 1.1f)));
+    }
+    for (int32 K = 0; K < 1500; ++K)      // weeds in the kerb line and along the walls
+    {
+        const double X = K % 3 ? (K % 2 ? -15262 : -17338) : -13175, Y = R.FRandRange(-27000, 30000);
+        if (X > -14000 && FMath::Abs(Y) < 5600) continue;
+        Weeds[K % 4].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X, Y, X > -14000 ? -7 : -11), FVector(R.FRandRange(.5f, 1.1f)));
+    }
+    const TCHAR* V[] = {TEXT("VarA"), TEXT("VarB"), TEXT("VarC"), TEXT("VarD")};
+    for (int32 K = 0; K < 4; ++K)
+    {
+        if (auto* M = Mega(TEXT("english_ivy_rkeit"), V[K])) Scatter(W, M, Sprigs[K], 9000, true);
+        if (auto* M = Mega(TEXT("curbside_weeds_uldlfcwja"), V[K])) Scatter(W, M, Weeds[K], 5000, false);
+        if (K == 3) break;
+        if (auto* M = Mega(TEXT("grass_clumps_qmbr2"), V[K])) Scatter(W, M, Tufts[K], 6000, false);
+        if (auto* M = Mega(TEXT("dead_leaves_rbtpo"), V[K])) Scatter(W, M, Litter[K], 4500, false);
+    }
 }
 
 // Facade materials whose lit windows follow the daylight, with their night intensity.

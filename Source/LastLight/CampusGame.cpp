@@ -39,6 +39,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ShaderCompiler.h"
+#include "RenderTimer.h"
+#include "Bake.h"
+#include "DynamicRHI.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
 #include "Framework/Application/SlateApplication.h"
@@ -1611,6 +1614,8 @@ void ACampusGameMode::BuildCampus()
     {
         const FVector A = Positions[Triangles[I]], B = Positions[Triangles[I+1]], C = Positions[Triangles[I+2]];
         const FVector Mid = (A + B + C) / 3;
+        // Only Building 10 is assembled here; its neighbours come from Hero::NearBuildings.
+        if (Mid.X < 2950 || Mid.X > 8460 || FMath::Abs(Mid.Y) > 2580) continue;
         // The survey's faceted drum is replaced by the hand-built round one below.
         if (FVector2D(Mid.X - 6500, Mid.Y).Size() < 2000 && Mid.Z > 2475) continue;
         const FVector Normal = FVector::CrossProduct(C - A, B - A).GetSafeNormal();
@@ -2186,8 +2191,10 @@ void ACampusGameMode::BuildCampus()
     PlaceWrecks();
     for (UPointLightComponent* L : FlickerLights) FlickerBase.Add(L ? L->Intensity : 0.f);
     Hero::River(W);
+    Hero::Grounds(W);
     Hero::Stations(W);
-    Hero::CityBuildings(W);
+    Glazing.Reset();
+    Hero::NearBuildings(W, Glazing);
     Hero::Skyline(W);
     Weather=W->SpawnActor<ACharlesWeather>();
 
@@ -2929,6 +2936,36 @@ void ACampusGameMode::Tick(float Dt)
 {
     Super::Tick(Dt);
     Elapsed += Dt;
+    if (Bake::Dumping() && Elapsed > .2f) { Bake::Finish(); FPlatformMisc::RequestExit(false); return; }
+    // -PerfLog: real frame times over ten seconds once shaders have settled, then exit.
+    static const bool bPerf = FParse::Param(FCommandLine::Get(), TEXT("PerfLog"));
+    if (bPerf)
+    {
+        static TArray<double> Times;
+        static double Last = 0, Began = 0;
+        const double Now = FPlatformTime::Seconds();
+        if (!Began) Began = Now;
+        if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) Began = Now;
+        if (Now - Began > 12 && Last > 0) Times.Add((Now - Last) * 1000);
+        Last = Now;
+        static bool bProfiled = false;
+        if (Now - Began > 10 && !bProfiled && FParse::Param(FCommandLine::Get(), TEXT("GPUProfile")))
+        {
+            bProfiled = true;
+            GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));
+        }
+        if (Now - Began > 22)
+        {
+            Times.Sort();
+            double Sum = 0;
+            for (double T : Times) Sum += T;
+            UE_LOG(LogTemp, Display, TEXT("Perf: mean %.1f ms (%.0f fps), median %.1f, 99th %.1f, frames %d; game %.1f render %.1f rhi %.1f gpu %.1f"), Sum / Times.Num(), 1000 * Times.Num() / Sum,
+                Times[Times.Num() / 2], Times[Times.Num() * 99 / 100], Times.Num(),
+                FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime),
+                FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
+            FPlatformMisc::RequestExit(false);
+        }
+    }
     TickGrounding();
     if (!InCinematic())
     {
@@ -2977,6 +3014,7 @@ void ACampusGameMode::Tick(float Dt)
     const float Lit = bTrailerBlackout ? 0.f : TrailerWindowScale;
     const float Windows = Dark * Lit;
     if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.35f, 2.5f, Dark) * Lit);
+    for (auto* G : Glazing) if (G) G->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.25f, 2.5f, Dark) * Lit);
     if (FMath::Abs(Windows - CityDark) > .02f) { CityDark = Windows; Hero::SetCityLights(Windows); }
     if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCourtPhysics")) && IsValid(Luggage))
     {

@@ -22,6 +22,9 @@ SourceAssets/Zombies/*.zip
 SourceAssets/Sonniss/
 Content/Audio/Field/
 
+# Nanite bakes of the generated world: rebuilt by Tools/bake.ps1 (the launcher runs it when needed).
+Content/Baked/
+
 # MetaHuman assets: licensed for Unreal Engine projects, not for redistribution in a public repo.
 Content/MetaHumans/
 

@@ -354,7 +354,7 @@ public:
     UPROPERTY() AActor* Aircraft;
     UPROPERTY() AActor* Blades;
     UPROPERTY() TArray<AActor*> DockSupplies;
-    UPROPERTY() class UProceduralMeshComponent* TailRotor;
+    UPROPERTY() class UMeshComponent* TailRotor;
     UPROPERTY() UMaterialInstanceDynamic* Beacon;
     UPROPERTY() TArray<AActor*> Cover;
     UPROPERTY() TArray<class USkeletalMesh*> Variants;
@@ -424,6 +424,7 @@ public:
     TArray<float> FlickerBase;
     UPROPERTY() UMaterialInstanceDynamic* LobbyGlow;
     UPROPERTY() UMaterialInstanceDynamic* WindowGlow;
+    UPROPERTY() TArray<UMaterialInstanceDynamic*> Glazing;
     UPROPERTY() TArray<class UPointLightComponent*> LobbyLights;
     float CityDark = -1.f;
 

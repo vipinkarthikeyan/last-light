@@ -53,7 +53,7 @@ void ACharlesWeather::BeginPlay()
                 if (auto* D=M->CreateDynamicMaterialInstance(0))
                 {
                     Surfaces.Add(D);
-                    if (M->ComponentHasTag("Basin")) Basin=D;
+                    if (M->ComponentHasTag("Basin")) Basin.Add(D);
                 }
     }
     UGameplayStatics::GetAllActorsWithTag(this,"Moored",Boats);
@@ -81,10 +81,10 @@ void ACharlesWeather::CycleWeather() { Preset=(Preset+1)%4; }
 
 void ACharlesWeather::Ripple(const FVector& At, float Strength)
 {
-    if (!Basin || !Charles::InBasin(At.X)) return;
+    if (Basin.IsEmpty() || !Charles::InBasin(At.X)) return;
     const FName Slot(*FString::Printf(TEXT("Ripple%d"), NextRipple));
     NextRipple = (NextRipple + 1) % 12;
-    Basin->SetVectorParameterValue(Slot, FLinearColor(At.X, At.Y, GetWorld()->GetTimeSeconds(), FMath::Clamp(Strength, 0.f, 2.f)));
+    for (auto* D : Basin) if (D) D->SetVectorParameterValue(Slot, FLinearColor(At.X, At.Y, GetWorld()->GetTimeSeconds(), FMath::Clamp(Strength, 0.f, 2.f)));
 }
 
 void ACharlesWeather::Tick(float Dt)

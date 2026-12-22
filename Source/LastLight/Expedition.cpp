@@ -263,7 +263,7 @@ static void Airframe(Hero::FMeshData& Hull,Hero::FMeshData& Glass,Hero::FMeshDat
     }
 }
 
-static void RescueAircraft(UWorld* W,AActor*& Body,AActor*& Rotor,UProceduralMeshComponent*& Tail,UMaterialInstanceDynamic*& Pulse)
+static void RescueAircraft(UWorld* W,AActor*& Body,AActor*& Rotor,UMeshComponent*& Tail,UMaterialInstanceDynamic*& Pulse)
 {
     Body=Hero::NewActor(W);
     Rotor=Hero::NewActor(W);

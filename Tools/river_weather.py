@@ -178,7 +178,7 @@ return float4(1-turf,turf*(1-dirt-litter),turf*dirt,turf*litter);
         a,b,c,d = [s[i] for s in layers]
         return g.custom(label,expr,hero.F3,W=mask,A=a,B=b,C=c,D=d,N=vn,Storm=rain)
     col = blend("Turf",0,"""
-return (W.x*A.rgb*.79+W.y*B.rgb*float3(.47,.55,.38)+W.z*C.rgb*.86+W.w*D.rgb*.76)*(1-.28*Storm);
+return (W.x*A.rgb*float3(1.45,1.72,1.95)+W.y*B.rgb*float3(.47,.55,.38)+W.z*C.rgb*.86+W.w*D.rgb*.76)*(1-.28*Storm);
 """)
     n = blend("Relief",1,"""
 float2 xy=(W.x*A.xy+W.y*B.xy+W.z*C.xy+W.w*D.xy)*2-1;

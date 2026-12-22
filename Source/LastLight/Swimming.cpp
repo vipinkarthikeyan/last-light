@@ -114,7 +114,8 @@ bool AStudentCharacter::TryClimbOut(bool bForce)
     if (bForce || Dir.IsNearlyZero()) Dir = GetActorForwardVector().GetSafeNormal2D();
     const float Surface = float(Charles::Height(L.X, L.Y, GetWorld()->GetTimeSeconds(), StormOf(Rules(GetWorld()))));
     FCollisionQueryParams Q(SCENE_QUERY_STAT(SwimLedge), false, this);
-    for (float Reach : {70.f, 110.f, 150.f})
+    // The longer reaches go over the railing that stands just behind the coping.
+    for (float Reach : {70.f, 110.f, 150.f, 190.f, 230.f})
     {
         const FVector Probe = L + Dir * Reach;
         FHitResult Hit;

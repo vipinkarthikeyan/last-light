@@ -45,7 +45,7 @@ private:
         FBoatPose(const FVector& M, const FRotator& R, const FVector& V) : Mooring(M), Anchor(R), Velocity(V), Z(M.Z) {}
     };
     TArray<FBoatPose> BoatPose;
-    UPROPERTY() UMaterialInstanceDynamic* Basin = nullptr;
+    UPROPERTY() TArray<UMaterialInstanceDynamic*> Basin;
     int32 NextRipple = 0;
     UPROPERTY() TArray<UAudioComponent*> Beds;
     UPROPERTY() class USoundWave* Thunder;

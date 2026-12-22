@@ -28,6 +28,14 @@ if (!(Test-Path -LiteralPath $buildTool) -or !(Test-Path -LiteralPath $editorExe
 & $buildTool LastLightEditor Win64 Development "-Project=$projectFile" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Unreal build failed (exit $LASTEXITCODE). See compiler output above." }
 if ($BuildOnly) { return }
+# First run, or the world code changed: bake the generated scenery to Nanite.
+$baked = Join-Path $PSScriptRoot 'Content\Baked'
+$stamp = Join-Path $PSScriptRoot 'Saved\Bake\used.txt'
+$module = Join-Path $PSScriptRoot 'Binaries\Win64\UnrealEditor-LastLight.dll'
+if (!(Test-Path $baked) -or !(Test-Path $stamp) -or (Get-Item $module).LastWriteTime -gt (Get-Item $stamp).LastWriteTime) {
+    Write-Host 'Baking the world (a few minutes the first time, seconds after that)...'
+    & (Join-Path $PSScriptRoot 'Tools\bake.ps1') -EngineRoot $EngineRoot
+}
 # Invoke directly so Windows paths with spaces remain single arguments.
 $launchArgs = @($projectFile, '/Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode')
 if (!$Editor) { $launchArgs += @('-game', '-windowed', '-ResX=1600', '-ResY=900') }
