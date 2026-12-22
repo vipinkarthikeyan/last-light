@@ -58,6 +58,7 @@ namespace Hero
     void Waterfront(UWorld* World);
     void River(UWorld* World);      // Memorial Drive, the Charles and the Harvard Bridge
     void Grounds(UWorld* World);    // lawns, walks, trees and planting along Memorial Drive
+    void Drive(UWorld* World);      // castings, gutters, roadblocks and what the evacuation dropped
     void Skyline(UWorld* World);
     // Lit windows on the city and skyline facades: scaled from a faint glimpse by day (Dark=0) to full at night.
     void SetCityLights(float Dark);

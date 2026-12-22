@@ -3,6 +3,7 @@
 #include "CampusGame.h"
 #include "CharlesWeather.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -60,4 +61,117 @@ void AStudentCharacter::TickFeel(float Dt)
         HeartTimer = FMath::Lerp(.52f, .95f, Health / 40.f);
         GM->Score(TEXT("Heart"), FMath::Lerp(1.f, .35f, Health / 40.f));
     }
+}
+
+// ------------------------------------------------------------------ melee
+void AStudentCharacter::GripWeapon()
+{
+    UStaticMesh* M = Weapon->GetStaticMesh();
+    if (!M) return;
+    // Where a bar would lie in this fist: inside the curl of the fingers, running from little finger to index.
+    FVector Row[3] = {FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector};
+    const TCHAR* Fingers[] = {TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky")};
+    for (const TCHAR* F : Fingers)
+        for (int32 J = 0; J < 3; ++J)
+            Row[J] += Arms->GetBoneLocation(FName(*FString::Printf(TEXT("%s_0%d_r"), F, J + 1))) / 4;
+    const FVector Up = (Arms->GetBoneLocation(TEXT("index_02_r")) - Arms->GetBoneLocation(TEXT("pinky_02_r"))).GetSafeNormal();
+    FVector Hollow = (Row[0] + Row[1] + Row[2]) / 3;
+    // The thumb closes the ring at the top: lean the bar to its middle.
+    const FVector Index = (Arms->GetBoneLocation(TEXT("index_01_r")) + Arms->GetBoneLocation(TEXT("index_02_r")) + Arms->GetBoneLocation(TEXT("index_03_r"))) / 3;
+    Hollow += ((Arms->GetBoneLocation(TEXT("thumb_03_r")) + Index) * .5f - Index) * .45f;
+    FVector Out = Row[1] - Arms->GetBoneLocation(TEXT("hand_r"));
+    Out = (Out - Up * (Out | Up)).GetSafeNormal();
+    if (Up.IsNearlyZero() || Out.IsNearlyZero()) return;
+
+    const FWeaponSpec& S = WeaponSpec(Current);
+    const FBox B = M->GetBoundingBox();
+    const FVector E = B.GetExtent();
+    const int32 Long = E.X >= E.Y && E.X >= E.Z ? 0 : E.Y >= E.Z ? 1 : 2;
+    const int32 A = (Long + 1) % 3, C = (Long + 2) % 3, Wide = E[A] >= E[C] ? A : C;
+    FVector LongV = FVector::ZeroVector, WideV = FVector::ZeroVector, Grip = B.GetCenter();
+    LongV[Long] = S.bFlipGrip ? -1 : 1;
+    WideV[Wide] = 1;
+    Grip[Long] = S.bFlipGrip ? B.Max[Long] - 13.f : B.Min[Long] + 13.f;
+    const FQuat From = FRotationMatrix::MakeFromXY(LongV, WideV).ToQuat(), To = FRotationMatrix::MakeFromXY(Up, Out).ToQuat();
+    const FQuat Q = To * From.Inverse();
+    // Held rigidly by the hand: the pose read here is last frame's, so attach relative to that same pose.
+    const FTransform Hand = Arms->GetSocketTransform(HandSocket);
+    Weapon->SetRelativeTransform(FTransform(Q, Hollow - Q.RotateVector(Grip)).GetRelativeTransform(Hand));
+}
+
+void AStudentCharacter::TickSwing(float Dt)
+{
+    const FWeaponSpec& S = WeaponSpec(Current);
+    const float Length = FMath::Clamp(S.Cooldown * .95f, .42f, .72f);
+    // -ShotWeapon=N -SwingHold=.32 -SwingKind=0: freeze a weapon (mid-swing) for review stills.
+    static int32 Show = -1, Kind = -1;
+    static float Hold = -1;
+    static bool bRead = false;
+    if (!bRead)
+    {
+        bRead = true;
+        FParse::Value(FCommandLine::Get(), TEXT("ShotWeapon="), Show);
+        FParse::Value(FCommandLine::Get(), TEXT("SwingHold="), Hold);
+        FParse::Value(FCommandLine::Get(), TEXT("SwingKind="), Kind);
+    }
+    if (Show >= 0 && Show < int32(EWeapon::Count) && int32(Current) != Show) { Owned[Show] = true; Equip(EWeapon(Show)); return; }
+    if (Hold >= 0) { SwingAge = Hold * Length - Dt; SwingIndex = FMath::Max(0, Kind); bSwingLanded = true; }
+    SwingAge += Dt;
+    const float T = FMath::Min(1.f, SwingAge / Length);
+    // Keys in camera space: where the fist goes from its rest, and how the weapon turns in it (rest is upright;
+    // pitch lays it forward, yaw then swings it). Drawn back, through the target, followed through, home.
+    static const float Times[] = {0, .19f, .33f, .5f, 1};
+    struct FKey { float X, Y, Z, Yaw, Pitch, Roll; };
+    static const FKey Keys[3][5] = {
+        {{}, {-6, 8, 13, 45, -20, 25}, {12, -2, 11, 8, -50, -5}, {4, -24, 3, -55, -62, -25}, {}},     // forehand
+        {{}, {-4, -16, 13, -50, -25, -25}, {12, -4, 10, -8, -50, 5}, {4, 14, 4, 48, -62, 20}, {}},    // backhand
+        {{}, {-10, 3, 17, 8, 38, 6}, {14, -1, 11, 0, -42, 0}, {9, -4, -6, -6, -85, 0}, {}}};                // overhead
+    const auto& K = Keys[SwingIndex % 3];
+    int32 I = 0;
+    while (I < 3 && T > Times[I + 1]) ++I;
+    float U = (T - Times[I]) / (Times[I + 1] - Times[I]);
+    U = I == 1 ? U * U : I == 2 ? 1 - FMath::Square(1 - U) : FMath::SmoothStep(0.f, 1.f, U);   // accelerate into the blow
+    const FKey &P = K[I], &N = K[I + 1];
+    auto Mix = [&](float FKey::* F) { return FMath::Lerp(P.*F, N.*F, U); };
+    PoseArms(FVector(Mix(&FKey::X), Mix(&FKey::Y), Mix(&FKey::Z)), FRotator(Mix(&FKey::Pitch), Mix(&FKey::Yaw), Mix(&FKey::Roll)).Quaternion());
+    if (!bSwingLanded && T >= Times[2]) { bSwingLanded = true; MeleeHit(); }
+}
+
+// The idle pose with both hands moved as one round the weapon: shoulders stay, elbows follow (two-bone IK).
+void AStudentCharacter::PoseArms(const FVector& Move, const FQuat& Turn)
+{
+    Posed->CopyPoseFromSkeletalComponent(Arms);
+    for (const TCHAR* Bone : {TEXT("neck_01"), TEXT("thigh_l"), TEXT("thigh_r")}) Posed->SetBoneScaleByName(Bone, FVector(.001f), EBoneSpaces::ComponentSpace);
+    const FTransform View = Camera->GetComponentTransform(), Body = Arms->GetComponentTransform();
+    auto Rest = [&](const TCHAR* Bone) { return Arms->GetSocketTransform(Bone).GetRelativeTransform(View); };
+    const FTransform Right = Rest(TEXT("hand_r")), Left = Rest(TEXT("hand_l"));
+    const FTransform Swung(Turn * Right.GetRotation(), Right.GetLocation() + Move);
+    auto Reach = [&](const TCHAR* Side, const FTransform& Goal)
+    {
+        const FString Upper = FString(TEXT("upperarm_")) + Side, Lower = FString(TEXT("lowerarm_")) + Side, Hand = FString(TEXT("hand_")) + Side;
+        FTransform S = Rest(*Upper), E = Rest(*Lower);
+        const FVector H = Rest(*Hand).GetLocation();
+        const double A = FVector::Dist(S.GetLocation(), E.GetLocation()), B = FVector::Dist(E.GetLocation(), H);
+        // A torso turns into a swing: let the shoulder give a little toward the goal, then more if the arm runs out.
+        FVector Give = (Goal.GetLocation() - H) * .22;
+        FVector To = Goal.GetLocation() - (S.GetLocation() + Give);
+        const double Max = (A + B) * .985;
+        if (To.Size() > Max) { Give += To.GetSafeNormal() * (To.Size() - Max); To = Goal.GetLocation() - (S.GetLocation() + Give); }
+        const FVector From = S.GetLocation() + Give, Dir = To.GetSafeNormal();
+        const double D = To.Size(), Along = (A * A - B * B + D * D) / (2 * FMath::Max(D, 1.)), Off = FMath::Sqrt(FMath::Max(0., A * A - Along * Along));
+        FVector Pole = E.GetLocation() - S.GetLocation() - FVector(0, 0, 8);     // elbows hang
+        Pole = (Pole - Dir * (Pole | Dir)).GetSafeNormal();
+        const FVector Elbow = From + Dir * Along + Pole * Off;
+        S.SetRotation(FQuat::FindBetweenVectors(E.GetLocation() - S.GetLocation(), Elbow - From) * S.GetRotation());
+        E.SetRotation(FQuat::FindBetweenVectors(H - E.GetLocation(), Goal.GetLocation() - Elbow) * E.GetRotation());
+        S.SetLocation(From);
+        E.SetLocation(Elbow);
+        auto Put = [&](const FString& Bone, const FTransform& X) { Posed->SetBoneTransformByName(FName(*Bone), (X * View).GetRelativeTransform(Body), EBoneSpaces::ComponentSpace); };
+        Put(Upper, S);
+        Put(Lower, E);
+        Put(Hand, Goal);
+    };
+    Reach(TEXT("r"), Swung);
+    Reach(TEXT("l"), Left.GetRelativeTransform(Right) * Swung);
+    Posed->RefreshBoneTransforms();
 }

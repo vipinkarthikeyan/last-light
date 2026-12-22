@@ -19,7 +19,7 @@ namespace
 {
     enum : uint8 { EvNone, EvDrifter, EvCrawler, EvRunners, EvScreamer, EvStorm, EvBrute, EvHorde, EvClearSky };
 
-    const FVector Dome(6500, 0, 3900);
+    const FVector DomeTop(6500, 0, 3900);
     const FVector Portico(2400, 0, 700);
 
     float Ease(float T)
@@ -137,7 +137,7 @@ void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
     {
     case 1:   // First light: the river, the lawn, then the first shape between the trees.
     {
-        FCineShot& A = Move({-24000, -2600, 3800}, {-18500, -1200, 2600}, Dome, Dome, 55, 50, 4.2f);
+        FCineShot& A = Move({-24000, -2600, 3800}, {-18500, -1200, 2600}, DomeTop, DomeTop, 55, 50, 4.2f);
         A.Title = TEXT("DAY 41"); A.Subtitle = TEXT("KILLIAN COURT   /   CAMBRIDGE"); A.FStop = 8; A.Shake = .12f;
         FCineShot& B = Move({-10500, 900, 55}, {-8200, 500, 75}, Portico, Portico, 62, 58, 3.6f);
         B.FStop = 2.8f;
@@ -175,7 +175,7 @@ void ACampusGameMode::BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P)
     }
     case 5:   // Stormfront: the sky closes over the Dome; a brute walks out of the rain.
     {
-        FCineShot& A = Move({-7000, -1300, 180}, {-6400, -1200, 240}, Dome, Dome + FVector(0, 0, 400), 50, 46, 3.8f);
+        FCineShot& A = Move({-7000, -1300, 180}, {-6400, -1200, 240}, DomeTop, DomeTop + FVector(0, 0, 400), 50, 46, 3.8f);
         A.Event = EvStorm; A.FStop = 8.f;
         A.Title = TEXT("WAVE 5"); A.Subtitle = TEXT("Stormfront");
         FCineShot& B = Move(Eye + FVector(-200, -150, 0), Eye + FVector(-120, -120, -4), {}, {}, 22, 17, 3.6f);
@@ -293,9 +293,9 @@ void ACampusGameMode::PlayCinematic(ECine Type)
         A.Subtitle = FString::Printf(TEXT("%d infected down"), Player->Kills);
         FCineShot& B = CineShots.AddDefaulted_GetRef();
         B.From = {-3000, 0, 1500}; B.To = {-22000, -4000, 4500};
-        B.LookFrom = B.LookTo = Dome;
+        B.LookFrom = B.LookTo = DomeTop;
         B.FovFrom = 55; B.FovTo = 50; B.Duration = 6.f; B.FStop = 11.f; B.Shake = .1f;
-        B.Title = TEXT("YOU SURVIVED DAY 41"); B.Subtitle = TEXT("The Dome is sealed");
+        B.Title = TEXT("YOU SURVIVED DAY 44"); B.Subtitle = TEXT("The Dome is sealed");
         break;
     }
     default:

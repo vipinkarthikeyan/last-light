@@ -4,6 +4,7 @@
 #include "InfectedAnim.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/PhysicalAnimationComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
@@ -152,6 +153,10 @@ AStudentCharacter::AStudentCharacter()
     Arms->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     Arms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     FirstPerson(Arms);
+    Posed = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("PosedArms"));
+    Posed->SetupAttachment(Arms);
+    if (MannyMesh.Succeeded()) Posed->SetSkinnedAssetAndUpdate(MannyMesh.Object);
+    FirstPerson(Posed);
     Gun = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Gun"));
     Gun->SetupAttachment(Arms);
     FirstPerson(Gun);
@@ -242,12 +247,12 @@ void AStudentCharacter::BeginPlay()
         if (N.Equals(TEXT("HandGrip_R"), ESearchCase::IgnoreCase)) HandSocket = S;
     }
     if (auto* Worn = Hero::Mat(TEXT("M_Survivor")))
-        for (int32 I = 0; I < Arms->GetNumMaterials(); ++I) Arms->SetMaterial(I, Worn);
+        for (int32 I = 0; I < Arms->GetNumMaterials(); ++I) { Arms->SetMaterial(I, Worn); Posed->SetMaterial(I, Worn); }
     UE_LOG(LogTemp, Display, TEXT("FP wrist %s"), *Arms->GetBoneLocation(TEXT("hand_r"), EBoneSpaces::ComponentSpace).ToString());
     if (HandSocket == NAME_None) HandSocket = TEXT("hand_r");
     UE_LOG(LogTemp, Display, TEXT("FP arms: hand socket %s (sockets: %s)"), *HandSocket.ToString(), *Sockets);
     Gun->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
-    Weapon->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
+    Weapon->AttachToComponent(Posed, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
     PlayArms(IdleClip(), true);
 }
 
@@ -428,19 +433,7 @@ void AStudentCharacter::Equip(EWeapon W)
         Weapon->SetStaticMesh(M);
         if (M)
         {
-            // Grip the handle end in the fist, the head of the weapon pointing forward and up.
-            const FBox B = M->GetBoundingBox();
-            const int32 Axis = LongAxis(B.GetExtent());
-            FVector Long = FVector::ZeroVector;
-            Long[Axis] = S.bFlipGrip ? -1 : 1;
-            FVector Grip = B.GetCenter();
-            Grip[Axis] = S.bFlipGrip ? B.Max[Axis] - 6.f : B.Min[Axis] + 6.f;
-            const FQuat Q = FQuat::FindBetweenNormals(Long, FVector(0, 0, 1));
-            float Tip = 26, Cant = -30;
-            FParse::Value(FCommandLine::Get(), TEXT("MeleeTip="), Tip);
-            FParse::Value(FCommandLine::Get(), TEXT("MeleeCant="), Cant);
-            const FQuat Grasp = FRotator(Tip, 0, Cant).Quaternion() * Q;
-            Weapon->SetRelativeTransform(FTransform(Grasp, -Grasp.RotateVector(Grip)));
+            // Seated in the fist by GripWeapon once the hand is posed.
         }
         PlayArms(IdleClip(), true);
     }
@@ -478,6 +471,7 @@ void AStudentCharacter::Tick(float Dt)
     if (Arms->bHiddenInGame!=HideHands)
     {
         Arms->SetHiddenInGame(HideHands);
+        Posed->SetHiddenInGame(HideHands);
         Gun->SetHiddenInGame(HideHands);
         Weapon->SetHiddenInGame(HideHands);
     }
@@ -536,6 +530,9 @@ void AStudentCharacter::Tick(float Dt)
                       FMath::Abs(FMath::Cos(BobTime)) * -1.4f * (.25f + SpeedFactor) * Calm + Sway.Y * Calm);
     Arms->SetRelativeLocation(ArmsBase + Hip * (1.f - AimAlpha) + Bob + ArmsNudge);
     Arms->SetRelativeRotation(FRotator(Recoil * 2.5f + Thrust * 8, -90.f + Sway.X * .8f * Calm, -Thrust * 14));
+    Arms->SetVisibility(S.bRanged);
+    Posed->SetVisibility(!S.bRanged && bArmsPlaced);
+    if (!S.bRanged && bArmsPlaced) { GripWeapon(); TickSwing(Dt); }
     TickFeel(Dt);
     TickWater(Dt);
     if (GetActorLocation().Z < -900 && Health>0 && !bGodMode)
@@ -676,10 +673,22 @@ void AStudentCharacter::Attack()
         TracerTime = .045f;
         return;
     }
-    // Melee: a full-body swing (template attack clips) with the weapon in the fist.
+    // Melee: the blow lands when the weapon gets there (TickSwing).
     AttackCooldown = S.Cooldown;
     GM->Sound(TEXT("Swing"), Start, .47f, FMath::FRandRange(.86f,1.16f));
-    PlayArms(Swings[SwingIndex++ % 3], false, 1.35f);
+    ++SwingIndex;
+    SwingAge = 0;
+    bSwingLanded = false;
+}
+
+void AStudentCharacter::MeleeHit()
+{
+    auto* GM = Mode(GetWorld());
+    if (!GM || !CanAct()) return;
+    const FWeaponSpec& S = WeaponSpec(Current);
+    const FVector Start = Camera->GetComponentLocation(), Aim = Camera->GetForwardVector();
+    FCollisionQueryParams Params;
+    Params.AddIgnoredActor(this);
     ACampusZombie* Target = nullptr;
     float Nearest = S.Reach;
     for (auto* Zombie : GM->Zombies)
@@ -2192,6 +2201,7 @@ void ACampusGameMode::BuildCampus()
     for (UPointLightComponent* L : FlickerLights) FlickerBase.Add(L ? L->Intensity : 0.f);
     Hero::River(W);
     Hero::Grounds(W);
+    Hero::Drive(W);
     Hero::Stations(W);
     Glazing.Reset();
     Hero::NearBuildings(W, Glazing);

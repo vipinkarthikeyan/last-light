@@ -88,6 +88,8 @@ def masters():
         m.set_editor_property("two_sided", True)
         m.set_editor_property("shading_model", u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
         m.set_editor_property("used_with_instanced_static_meshes", True)
+        m.set_editor_property("used_with_nanite", True)
+        m.set_editor_property("max_world_position_offset_displacement", 14.0)
         bc = g.node(u.MaterialExpressionTextureSampleParameter2D, parameter_name="BaseColor", texture=f_col)
         nm = g.node(u.MaterialExpressionTextureSampleParameter2D, parameter_name="Normal", texture=f_nrm)
         nm.set_editor_property("sampler_type", u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
@@ -104,6 +106,16 @@ def masters():
         lib.connect_material_property(rg, "R", u.MaterialProperty.MP_ROUGHNESS)
         lib.connect_material_property(op, "R", u.MaterialProperty.MP_OPACITY_MASK)
         lib.connect_material_property(sss, "", u.MaterialProperty.MP_SUBSURFACE_COLOR)
+        # Wind: gusts travel across the lawn, blades bend from the root.
+        wp = g.node(u.MaterialExpressionWorldPosition)
+        lp = g.node(u.MaterialExpressionLocalPosition)
+        sway = g.custom("Wind", """
+float h = saturate(L.z / 45); h *= h;
+float gust = .35 + .65 * saturate(sin(dot(P.xy, float2(.0011, .0008)) - T * .9) * .5 + .5);
+float a = sin(T * 2.3 + dot(P.xy, float2(.021, .017))) + .5 * sin(T * 5.1 + P.x * .053);
+return float3(.83, .56, -.18) * (a * .5 + .6) * gust * h * 9 * Wind;
+""", hero.F3, P=wp, L=lp, T=g.node(u.MaterialExpressionTime), Wind=g.scalar("Wind", 0.0))
+        lib.connect_material_property(sway, "", u.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
     for name, build in (("M_MegaProp", prop), ("M_MegaFoliage", foliage)):
         path = f"{DEST}/{name}"
@@ -163,7 +175,7 @@ def instance(name, folder, parent, textures):
 
 
 prop_master, foliage_master = masters()
-for folder in sorted(p for p in SRC.iterdir() if p.is_dir() and p.name != "Decals"):
+for folder in [] if "MastersOnly" in u.SystemLibrary.get_command_line() else sorted(p for p in SRC.iterdir() if p.is_dir() and p.name != "Decals"):
     asset = folder.name
     dest = f"{DEST}/{asset}"
     gltf = list(folder.glob("*.gltf"))

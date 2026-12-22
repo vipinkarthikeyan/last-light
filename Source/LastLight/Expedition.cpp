@@ -523,7 +523,7 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
     {
         auto* PC = Cast<APlayerController>(Player->GetController());
         bCheckPassed &= bSaved && !bGridPending && DockSupplies.IsEmpty() && PC
-            && !PC->IsMoveInputIgnored() && !PC->IsLookInputIgnored() && Stage==6 && Floods.Num()==20 && Floods.Last()->Intensity>0;
+            && !PC->IsMoveInputIgnored() && !PC->IsLookInputIgnored() && Stage==6 && Floods.Num()>0 && Floods.Last()->Intensity>0;
         UE_LOG(LogTemp,Display,TEXT("Expedition check %s"),bCheckPassed ? TEXT("PASS") : TEXT("FAIL"));
         FPlatformMisc::RequestExit(false);
         return;

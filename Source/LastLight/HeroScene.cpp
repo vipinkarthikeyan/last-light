@@ -1053,8 +1053,9 @@ void River(UWorld* W)
     Emit(Owner,Paving,Mat(TEXT("MI_Ground")),true);
     Emit(Owner,Granite,Mat(TEXT("MI_Granite")),true);
     Emit(Owner,Fence,Paint(Owner,{.042f,.062f,.065f},.65f,.33f),true);
-    Emit(Owner,Stripe,Paint(Owner,{.67f,.65f,.55f},0,.47f),false);
-    Emit(Owner,Median,Paint(Owner,{.8f,.47f,.06f},0,.5f),false);
+    auto RoadPaint = [&](const FLinearColor& C) { auto* M = UMaterialInstanceDynamic::Create(Mat(TEXT("M_RoadPaint")), Owner); M->SetVectorParameterValue(TEXT("Color"), C); return M; };
+    Emit(Owner,Stripe,RoadPaint({.62f,.6f,.52f}),false);
+    Emit(Owner,Median,RoadPaint({.66f,.37f,.045f}),false);
     Emit(Owner,Road,Mat(TEXT("M_WetRoad")),true)->ComponentTags.Add("WetRoad");
     Owner->Tags.Add("WeatherSurface");
 
@@ -1186,7 +1187,9 @@ void River(UWorld* W)
     for (double X=200;X<Length;X+=660)
         for (int S : {-1,1}) Lines.Box({X,S*380.,438},{148,6,.5});
     for (int S : {-1,1}) Lines.Box({Length*.5,S*12.,438},{Length*.5,5,.5});
-    Emit(Bridge,Lines,Paint(Bridge,{.44f,.4f,.34f},0,.68f),false);
+    auto* Worn = UMaterialInstanceDynamic::Create(Mat(TEXT("M_RoadPaint")), Bridge);
+    Worn->SetVectorParameterValue(TEXT("Color"), FLinearColor(.5f, .47f, .4f));
+    Emit(Bridge,Lines,Worn,false);
     Emit(Bridge,Walks,Mat(TEXT("MI_Ground")),true);
     Emit(Bridge,Deck,Mat(TEXT("M_WetRoad")),true)->ComponentTags.Add("WetRoad");
     Bridge->Tags.Add("WeatherSurface");
@@ -1325,14 +1328,14 @@ void Grounds(UWorld* W)
             Sprigs[K % 4].Emplace(Turn, FVector(X, Y, -8 + Tall * .1) + FVector(Out.X * Rad, Out.Y * Rad, Out.Z * Tall), FVector(R.FRandRange(1.1f, 1.9f)));
         }
     }
-    for (int32 K = 0; K < 9000; ++K)
+    for (int32 K = 0; K < 60000; ++K)
     {
         const bool bRiver = K % 5 < 2;
         const double X = bRiver ? R.FRandRange(-18900, -17400) : R.FRandRange(-14800, -13200), Y = R.FRandRange(-27000, 30000);
         if (!bRiver && !Clear(X, Y, 8)) continue;
         const double Patch = FMath::PerlinNoise2D(FVector2D(X, Y) / 520.) + .42;
         if (R.FRand() < Patch) Tufts[K % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X, Y, -8), FVector(R.FRandRange(.5f, 1.2f)));
-        if (K % 3 == 0) Litter[(K / 3) % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X + R.FRandRange(-60, 60), Y, -6), FVector(R.FRandRange(.6f, 1.1f)));
+        if (K % 16 == 0) Litter[(K / 16) % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X + R.FRandRange(-60, 60), Y, -6), FVector(R.FRandRange(.6f, 1.1f)));
     }
     for (int32 K = 0; K < 1500; ++K)      // weeds in the kerb line and along the walls
     {
@@ -1349,6 +1352,97 @@ void Grounds(UWorld* W)
         if (auto* M = Mega(TEXT("grass_clumps_qmbr2"), V[K])) Scatter(W, M, Tufts[K], 6000, false);
         if (auto* M = Mega(TEXT("dead_leaves_rbtpo"), V[K])) Scatter(W, M, Litter[K], 4500, false);
     }
+}
+
+// Memorial Drive on the forty-fourth day: iron in the road, leaves in the gutters, and what the evacuation left.
+void Drive(UWorld* W)
+{
+    FRandomStream R(1927);
+    AActor* A = NewActor(W);
+    // --- Castings: manhole covers in the lanes, grated basins in the gutter with a broken-out collar.
+    FMeshData Iron, Dark;
+    for (double Y = -30000; Y < 31000; Y += R.FRandRange(2300, 4200))
+    {
+        const FVector C(-16300 + (R.FRand() < .5f ? -1 : 1) * R.FRandRange(180, 760), Y, -12);
+        const FVector2D Ring[] = {{41, -.5}, {41, .5}, {34, .7}, {33.4, .1}, {32.8, .1}, {32.2, .55}, {.5, .55}};
+        Iron.Lathe(C, Ring, 40);
+        for (int32 I = -4; I <= 4; ++I)
+            for (int32 J = -4; J <= 4; ++J)
+                if (I * I + J * J < 17) Iron.Box(C + FVector(I * 6.6, J * 6.6, .7), {2.1, 2.1, .32});
+    }
+    for (double Y = -29500; Y < 31000; Y += 2900)
+        for (double X : {-15292., -17308.})
+        {
+            Dark.Box({X, Y, -11.9}, {25, 36, .25});
+            for (int32 I = -6; I <= 6; ++I) Iron.Box({X, Y + I * 5.3, -11.4}, {22, 1.3, .5});
+            for (int S : {-1, 1}) { Iron.Box({X + S * 23., Y, -11.3}, {2.4, 37, .6}); Iron.Box({X, Y + S * 36., -11.3}, {25, 2.4, .6}); }
+        }
+    Emit(A, Dark, Paint(A, {.004f, .004f, .004f}, 0, 1), false);
+    Emit(A, Iron, Paint(A, {.055f, .048f, .042f}, .75f, .58f), false);
+
+    // --- Leaves blown into both gutters and left there, deepest where something stopped them.
+    TArray<FTransform> Leaves[3];
+    for (int32 K = 0; K < 5200; ++K)
+    {
+        const double Y = R.FRandRange(-28000, 30000);
+        const double Drift = FMath::Clamp(FMath::PerlinNoise1D(Y / 640.) * 1.5 + .55, .05, 1.);
+        if (R.FRand() > Drift) continue;
+        const int32 S = K & 1 ? 1 : -1;
+        const double X = -16300 + S * (1036 - 130 * Drift * FMath::Square(R.FRand()));
+        Leaves[K % 3].Emplace(FRotator(R.FRandRange(-4, 4), R.FRandRange(0, 360), R.FRandRange(-4, 4)), FVector(X, Y, -11.5 + 2.5 * R.FRand() * Drift), FVector(R.FRandRange(.6f, 1.25f)));
+    }
+    const TCHAR* V[] = {TEXT("VarA"), TEXT("VarB"), TEXT("VarC")};
+    for (int32 K = 0; K < 3; ++K)
+        if (auto* M = Mega(TEXT("dead_leaves_rbtpo"), V[K])) Scatter(W, M, Leaves[K], 5000, false);
+
+    // --- The evacuation. The middle of each roadway stays walkable: that is how the column went.
+    UStaticMesh* Barrier = Mega(TEXT("concrete_barrier_tlirffpfa"));
+    UStaticMesh* Sandbag = Mega(TEXT("sandbag_barrier_udtvegsfa"));
+    UStaticMesh* Drum = Mega(TEXT("rusty_metal_barrel_ui1maewga"));
+    UStaticMesh* Tire = Mega(TEXT("industrial_sawmill_vehicle_tire_rubber_weathered_01_yc2kdcsqx"));
+    UStaticMesh* Cone = Mega(TEXT("traffic_cone_uhrhabqfa"));
+    UStaticMesh* Bag = Mega(TEXT("trash_bag_vdkiejjga"));
+    UStaticMesh* Carton = Mega(TEXT("cardboard_box_tihmcgqva"));
+    UStaticMesh* DeadTree = Mega(TEXT("dead_tree_qletl"));
+    UStaticMesh* Case = Prop(TEXT("vintage_suitcase"));
+    const double Lane = -16440;       // clear by a metre and a half either side
+    // Two roadblocks, staggered so that a car had to crawl through.
+    for (double Y : {-9900., 16900.})
+    {
+        Row(W, Barrier, {-17290, Y, -12}, {-16680, Y, -12}, R);
+        Row(W, Barrier, {-16160, Y + 60, -12}, {-15300, Y + 60, -12}, R);
+        Row(W, Sandbag, {-17150, Y + 300, -12}, {-16760, Y + 300, -12}, R, 0);
+        Place(W, Drum, {-16060, Y + 190, -12}, FRotator(0, 40, 0), true);
+        Place(W, Drum, {-15985, Y + 150, -12}, FRotator(0, 140, 0), true);
+        for (int32 K = 0; K < 7; ++K)
+        {
+            const bool bDown = R.FRand() < .45f;
+            Place(W, Cone, {Lane + (K % 2 ? 230 : -230) + R.FRandRange(-25, 25), Y - 260 - K * 170, -12}, bDown ? FRotator(0, R.FRandRange(0, 360), 88) : FRotator(0, R.FRandRange(0, 360), 0), false);
+        }
+    }
+    // Luggage dropped in a thinning trail from each block back toward the court.
+    for (int32 K = 0; K < 54; ++K)
+    {
+        const double T = FMath::Square(R.FRand());
+        const double Y = K % 2 ? -9500 + T * 8800 : 16500 - T * 13500;
+        double X = R.FRandRange(-17250, -15340);
+        if (FMath::Abs(X - Lane) < 170) X += X < Lane ? -170 : 170;
+        UStaticMesh* M = K % 7 < 2 ? Case : K % 7 < 5 ? Bag : Carton;
+        Place(W, M, {X, Y, -12}, FRotator(0, R.FRandRange(0, 360), M == Case && R.FRand() < .75f ? 90 : 0), false, M == Case ? R.FRandRange(.7f, 1.05f) : R.FRandRange(.85f, 1.1f));
+    }
+    for (int32 K = 0; K < 9; ++K)
+        Place(W, Tire, {K % 2 ? -15390. : -17200., -26000 + K * 6100 + R.FRandRange(-900, 900), -12}, FRotator(0, R.FRandRange(0, 360), 0), true);
+    // A plane came down across the river lanes in the storms.
+    Place(W, DeadTree, {-17180, 8700, -12}, FRotator(0, 68, 0), true, 1.3f);
+
+    // --- Wear that only shows close up.
+    const TCHAR* Marks[] = {TEXT("oil_stain_sdfplbi"), TEXT("asphalt_crack_rmopu2p2"), TEXT("tire_tracks_on_mud_seymxkg"), TEXT("asphalt_crack_rmopu2p2"),
+                            TEXT("fallen_leaves_sksrbch"), TEXT("oil_stain_sdfplbi"), TEXT("maple_leaves_slxobeo"), TEXT("mud_splash_vlpgefpv")};
+    for (int32 K = 0; K < 110; ++K)
+        Stamp(W, Marks[K % 8], {R.FRandRange(-17250, -15350), R.FRandRange(-17000, 27000), 300}, FVector::DownVector, R.FRandRange(70, 190), R.FRandRange(0, 360));
+    const TCHAR* Blood[] = {TEXT("blood_stain_sg3bdgoc"), TEXT("blood_stain_shdvfihc"), TEXT("blood_stain_sheadaac")};
+    for (int32 K = 0; K < 16; ++K)
+        Stamp(W, Blood[K % 3], {R.FRandRange(-17000, -15600), (K % 2 ? -9900 : 16900) + R.FRandRange(-1500, 1500), 300}, FVector::DownVector, R.FRandRange(50, 130), R.FRandRange(0, 360));
 }
 
 // Facade materials whose lit windows follow the daylight, with their night intensity.

@@ -148,16 +148,66 @@ float rut=1-smoothstep(8,38,abs(track-74));
 float pool=smoothstep(.03,.11,.18-1.15*a-.52*b-.23*B.r+.055*rut);
 return float3(Storm*pool,rut,saturate(a*4+b*2));
 """,hero.F3,P=p,Tex=texture,B=base,Storm=rain)
+    # Fifty winters of repairs: hot-poured seals wandering along the lane joints and across them, and squares
+    # of newer asphalt cut in over old utility trenches. x = seal, y = patch, z = patch rim.
+    mend = g.custom("Seals and patches", """
+float road=step(-20000,P.x);
+float2 q=lerp(P.xy,float2(P.y,P.x+16300),road);
+float2 w=float2(sin(q.x/61+sin(q.x/143)*2.1),sin(q.y/47+sin(q.x/900)*3+sin(q.y/131)*1.8));
+float foot=max(.6,length(fwidth(P.xy))*.7);
+#define SEAL(d,h) (saturate(((h)-abs(d))/foot+.5)*min(1,(h)/foot))
+float seal=0;
+float lane=abs(abs(q.y)-505)-9;
+float gate=step(.38,frac(sin(floor(q.x/2300)*41.7+step(0,q.y)*3.1)*9371.1));
+seal=max(seal,gate*SEAL(lane+w.x*6,3.4));
+[loop] for(int i=-1;i<=1;i++){
+  float c=floor(q.x/940)+i;
+  float3 r=frac(sin(float3(c*12.99,c*78.23,c*39.35)+road)*43758.5);
+  float at=(c+.15+.7*r.x)*940+q.y*(r.y-.5)*.22+w.y*13;
+  float lo=lerp(-1040,0,step(.5,r.z)), hi=lerp(0,1040,step(.3,r.y));
+  seal=max(seal,SEAL(q.x-at,3.6)*step(lo,q.y)*step(q.y,hi+1)*step(.2,r.z));
+}
+float2 cell=floor(float2(q.x/2600,(q.y+1040)/1040));
+float3 h=frac(sin(float3(dot(cell,float2(127.1,311.7)),dot(cell,float2(269.5,183.3)),dot(cell,float2(419.2,371.9))))*43758.5);
+float2 mid=float2((cell.x+.2+.6*h.x)*2600,(cell.y+.3+.4*h.y)*1040-1040);
+float2 ext=float2(90+420*h.z*h.z,70+130*h.y);
+float2 dd=abs(q-mid)-ext+w*1.6;
+float box=max(dd.x,dd.y);
+float has=step(.42,h.y*.5+h.x*.5)*road;
+return float3(seal,has*saturate(.5-box/foot),has*SEAL(box,3.2));
+""",hero.F3,P=p)
     col = g.custom("Aggregate", """
-return B.rgb*float3(.71,.72,.73)*(.78+.42*W.z)*(1-.16*W.y)*(1-.32*Storm-.2*W.x);
-""",hero.F3,B=base,W=wet,Storm=rain)
+float3 c=B.rgb*float3(.71,.72,.73)*(.78+.42*W.z)*(1-.16*W.y);
+float g=dot(c,float3(.3,.59,.11));
+c=lerp(c,g*float3(.56,.57,.6)+.004,M.y*.8);
+c=lerp(c,float3(.0065,.0065,.007),max(M.x,M.z)*.93);
+return c*(1-.32*Storm-.2*W.x);
+""",hero.F3,B=base,W=wet,Storm=rain,M=mend)
     n = g.custom("Rain on pavement",rings+"""
-float2 grit=(G.xy*2-1)*(1.15-.95*W.x);
+float2 grit=(G.xy*2-1)*(1.15-.95*W.x)*(1-.85*max(M.x,M.z))*(1-.45*M.y);
 return normalize(float3(grit+.083*ring*W.x,1));
-""",hero.F3,P=p,T=t,Storm=rain,W=wet,G=normal)
-    rough = g.custom("Wet sheen","return lerp(clamp(R.g*.91+.13-.27*Storm-.08*W.y,.36,.95),.16,W.x);",
-                     hero.F1,W=wet,Storm=rain,R=orm)
+""",hero.F3,P=p,T=t,Storm=rain,W=wet,G=normal,M=mend)
+    rough = g.custom("Wet sheen","return lerp(lerp(clamp(R.g*.91+.13-.27*Storm-.08*W.y,.36,.95),.34,max(M.x,M.z)),.16,W.x);",
+                     hero.F1,W=wet,Storm=rain,R=orm,M=mend)
     return dict(BASE_COLOR=col,NORMAL=n,ROUGHNESS=rough)
+
+
+def paint(g,m,p,t,rain):
+    # Thermoplastic worn through to the aggregate: thin where tyres cross it, chipped at the edges.
+    m.set_editor_property("blend_mode", u.BlendMode.BLEND_MASKED)
+    m.set_editor_property("used_with_nanite", True)
+    base, normal, orm = scan(g, p, "cracked_asphalt_sivodcfa", 385, "Road")
+    grain = g.texobj("PaintGrain", u.load_asset("/Game/Megascans/cracked_asphalt_sivodcfa/T_T_sivodcfa_4K_B"))
+    tint = g.vector("Color", (.62,.6,.52))
+    wear = g.custom("Wear", """
+float a=Texture2DSample(Tex,TexSampler,P.xy/97).g, b=Texture2DSample(Tex,TexSampler,P.yx/811+.3).g, c=Texture2DSample(Tex,TexSampler,P.xy/31+.7).g;
+return a*1.1+b*2.2+c*.7;
+""", hero.F1, P=p, Tex=grain)
+    col = g.custom("Painted", "return Color.rgb*(.52+.75*saturate(W*1.15))*(1-.25*Storm);", hero.F3, Color=tint, W=wear, Storm=rain)
+    mask = g.custom("Chips", "return saturate((W-Thr)*9+.5);", hero.F1, W=wear, Thr=g.scalar("Threshold", .30))
+    n = g.custom("Grit", "return normalize(float3((G.xy*2-1)*.8,1));", hero.F3, G=normal)
+    rough = g.custom("Sheen", "return .62-.3*Storm;", hero.F1, Storm=rain)
+    return dict(BASE_COLOR=col, NORMAL=n, ROUGHNESS=rough, OPACITY_MASK=mask)
 
 
 def lawn(g,m,p,t,rain):
@@ -196,7 +246,7 @@ def drops(g,m,p,t,rain):
     return dict(EMISSIVE_COLOR=g.vector("Sky",(1.5,1.76,2.0)),
                 OPACITY=g.custom("Exposure","return Storm*.21;",hero.F1,Storm=rain))
 
-surfaces = [('M_WetRoad',asphalt), ('M_CourtGround',lawn)]
+surfaces = [('M_WetRoad',asphalt), ('M_RoadPaint',paint), ('M_CourtGround',lawn)]
 if "SurfacesOnly" not in u.SystemLibrary.get_command_line():
     surfaces += [('M_Charles',basin), ('M_Rain',drops)]
 for name,build in surfaces:

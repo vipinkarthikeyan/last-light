@@ -61,7 +61,7 @@ namespace
     }
     // Something he says when the player first gets there.
     struct FBeat { int32 Stage; FVector At; float Radius; const TCHAR* Clip; };
-    const FBeat Beats[] = {
+    const FBeat StoryScript[] = {
         {0, {-20600, 26000, 0}, 500, TEXT("k09")},
         {1, {-19300, 22500, 0}, 2600, TEXT("k05")},
         {2, {-14200, 13300, 0}, 700, TEXT("eli01")},
@@ -270,6 +270,8 @@ void ACampusGameMode::BuildStorySet()
         auto* Spot = W->SpawnActor<ASpotLight>(From, (Target - From).Rotation());
         auto* L = CastChecked<USpotLightComponent>(Spot->GetLightComponent());
         L->SetMobility(EComponentMobility::Movable);
+        // A spawned ASpotLight adds its own -90 pitch to the spawn rotation; aim it after the fact.
+        Spot->SetActorRotation((Target - From).Rotation());
         L->SetIntensityUnits(ELightUnits::Candelas);
         L->SetLightColor({1, .93f, .82f});
         L->SetIntensity(0);
@@ -284,23 +286,19 @@ void ACampusGameMode::BuildStorySet()
         FloodPower.Add(Power);
     };
     const FVector Drum(6500, 0, 0);
-    for (int K = 0; K < 8; ++K)
+    // Uplights only: a ring on the roof washes the drum, a second on its cornice the steps and the saucer. What
+    // misses the stone goes into the sky, where a helicopter can see it.
+    for (int K = 0; K < 12; ++K)
     {
-        const FVector Dir(FMath::Cos(PI / 8 + K * PI / 4), FMath::Sin(PI / 8 + K * PI / 4), 0);
-        Flood(Drum + Dir * 5200 + FVector(0, 0, 2750), Drum + Dir * 1500 + FVector(0, 0, 3800), 900000, 9000, 11);
-    }
-    for (int K = 0; K < 4; ++K)
-    {
-        const FVector Dir(FMath::Cos(K * PI / 2), FMath::Sin(K * PI / 2), 0);
-        Flood(Drum + Dir * 5600 + FVector(0, 0, 3050), Drum + Dir * 600 + FVector(0, 0, 4150), 700000, 10000, 10);
-        // Masts above the parapet reach the saucer itself.
-        Flood(Drum + Dir * 3600 + FVector(0, 0, 6100), Drum + FVector(0, 0, 4750), 1500000, 7000, 30);
+        const FVector Dir(FMath::Cos(PI / 12 + K * PI / 6), FMath::Sin(PI / 12 + K * PI / 6), 0);
+        Flood(Drum + Dir * 3300 + FVector(0, 0, 2640), Drum + Dir * 1750 + FVector(0, 0, 3450), 190, 5200, 44);
+        if (K % 2) Flood(Drum + Dir * 2050 + FVector(0, 0, 3850), Drum - Dir * 200 + FVector(0, 0, 4560), 170, 4200, 50);
     }
     // And the face it shows the court: the columns from the forecourt, the attic from the lawn.
     for (int S : {-1, 1})
     {
-        Flood({-300, S * 900., 40}, {2700, S * 700., 1200}, 9000, 5600, 34);
-        Flood({-1400, S * 2300., 60}, {3400, S * 300., 2500}, 230000, 9500, 20);
+        Flood({-300, S * 900., 40}, {2700, S * 700., 1200}, 200, 6500, 34);
+        Flood({-1400, S * 2300., 60}, {3400, S * 300., 2300}, 620, 9500, 20);
     }
 }
 
@@ -320,9 +318,9 @@ void ACampusGameMode::PowerDome(float P)
 // ------------------------------------------------------------------ chapters
 void ACampusGameMode::StoryBeats(const FVector& P)
 {
-    for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Beats)); ++I)
+    for (int32 I = 0; I < int32(UE_ARRAY_COUNT(StoryScript)); ++I)
     {
-        const FBeat& B = Beats[I];
+        const FBeat& B = StoryScript[I];
         if (B.Stage != Stage || (BeatMask & (1 << I)) || FVector::Dist2D(P, B.At) > B.Radius) continue;
         BeatMask |= 1 << I;
         Say(B.Clip);

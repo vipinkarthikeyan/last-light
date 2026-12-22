@@ -111,6 +111,7 @@ public:
 
     UPROPERTY() UCameraComponent* Camera;
     UPROPERTY() USpotLightComponent* Flashlight;
+    UPROPERTY() class UPoseableMeshComponent* Posed;   // the same arms, posed by hand for melee
     UPROPERTY() USkeletalMeshComponent* Arms;     // first-person mannequin arms (UE5 template)
     UPROPERTY() USkeletalMeshComponent* Gun;      // template pistol / rifle
     FVector ArmsNudge = FVector::ZeroVector;     // extra camera-space offset for the arms (trailer framing)
@@ -160,6 +161,12 @@ private:
     float BobTime = 0.f;
     FVector2D Sway = FVector2D::ZeroVector;
     int32 SwingIndex = 0;
+    float SwingAge = 9.f;                       // seconds into the current melee swing
+    bool bSwingLanded = true;
+    void GripWeapon();                          // seats the melee weapon in the closed fist
+    void TickSwing(float Dt);
+    void MeleeHit();
+    void PoseArms(const FVector& Move, const FQuat& Turn);
 };
 
 UCLASS()
