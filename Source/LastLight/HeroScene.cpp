@@ -1,4 +1,6 @@
 #include "HeroScene.h"
+#include "Engine/Texture2D.h"
+#include "UObject/UObjectIterator.h"
 #include "Bake.h"
 #include "MaterialDomain.h"
 #include "Components/StaticMeshComponent.h"
@@ -1328,14 +1330,14 @@ void Grounds(UWorld* W)
             Sprigs[K % 4].Emplace(Turn, FVector(X, Y, -8 + Tall * .1) + FVector(Out.X * Rad, Out.Y * Rad, Out.Z * Tall), FVector(R.FRandRange(1.1f, 1.9f)));
         }
     }
-    for (int32 K = 0; K < 60000; ++K)
+    for (int32 K = 0; K < 190000; ++K)
     {
         const bool bRiver = K % 5 < 2;
         const double X = bRiver ? R.FRandRange(-18900, -17400) : R.FRandRange(-14800, -13200), Y = R.FRandRange(-27000, 30000);
         if (!bRiver && !Clear(X, Y, 8)) continue;
-        const double Patch = FMath::PerlinNoise2D(FVector2D(X, Y) / 520.) + .42;
-        if (R.FRand() < Patch) Tufts[K % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X, Y, -8), FVector(R.FRandRange(.5f, 1.2f)));
-        if (K % 16 == 0) Litter[(K / 16) % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X + R.FRandRange(-60, 60), Y, -6), FVector(R.FRandRange(.6f, 1.1f)));
+        const double Patch = FMath::PerlinNoise2D(FVector2D(X, Y) / 520.) + .5;
+        if (R.FRand() < Patch) Tufts[K % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X, Y, -8), FVector(R.FRandRange(.35f, .7f) * (R.FRand() < .12f ? 1.7f : 1.f)));
+        if (K % 48 == 0) Litter[(K / 48) % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(X + R.FRandRange(-60, 60), Y, -6), FVector(R.FRandRange(.6f, 1.1f)));
     }
     for (int32 K = 0; K < 1500; ++K)      // weeds in the kerb line and along the walls
     {
@@ -1443,6 +1445,216 @@ void Drive(UWorld* W)
     const TCHAR* Blood[] = {TEXT("blood_stain_sg3bdgoc"), TEXT("blood_stain_shdvfihc"), TEXT("blood_stain_sheadaac")};
     for (int32 K = 0; K < 16; ++K)
         Stamp(W, Blood[K % 3], {R.FRandRange(-17000, -15600), (K % 2 ? -9900 : 16900) + R.FRandRange(-1500, 1500), 300}, FVector::DownVector, R.FRandRange(50, 130), R.FRandRange(0, 360));
+}
+
+// The streamer sizes textures from mesh UVs. Scans projected in world space have none it can see, so it left them a few
+// mips short and the ground went soft underfoot. Those, and the thin foliage cards, are kept whole.
+void Sharpen()
+{
+    int32 Kept = 0;
+    for (TObjectIterator<UTexture2D> It; It; ++It)
+    {
+        const FString Path = It->GetPathName();
+        if (!Path.Contains(TEXT("/Hero/Textures/")) && !Path.Contains(TEXT("/T_T_")) && !Path.Contains(TEXT("grass_clumps"))
+            && !Path.Contains(TEXT("curbside_weeds")) && !Path.Contains(TEXT("DoorWood"))) continue;
+        It->bForceMiplevelsToBeResident = true;
+        It->bIgnoreStreamingMipBias = true;
+        ++Kept;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Sharpen: %d world-space scans held at full resolution"), Kept);
+}
+
+// The two buildings of the campaign that are not MIT's: the Field School annex and the evacuation deck. Built plain by
+// Stations(); this is the skin that makes them somebody's work. Nothing here narrows a door or a stair.
+void Annexes(UWorld* W)
+{
+    FRandomStream R(404);
+    AActor* A = NewActor(W);
+    FMeshData Brick, Stone, Steel, Dark, Boards, Rust, Form, Yellow;
+    auto Out = [](int S) { return FRotationMatrix::MakeFromZX(FVector(S, 0, 0), FVector(0, 0, 1)).Rotator(); };
+
+    // --- Field School. Outer faces: X -14200 +- 830, Y 12000 +- 1043.
+    const FVector C(-14200, 12000, 0);
+    for (int S : {-1, 1})
+    {
+        const double X = C.X + S * 833;
+        Brick.Box({X, C.Y, 49}, {3, 1046, 56});
+        Brick.Box({X, C.Y, 324.5}, {3, 1046, 45.5});
+        if (S > 0) Brick.Box({X, C.Y, 192}, {3, 1046, 88});
+        Stone.Box({X + S * 2, C.Y, 10}, {7, 1052, 18});
+        Stone.Box({X + S * 3, C.Y, 103}, {8, 1050, 4.5});
+        Stone.Box({X + S * 2, C.Y, 284}, {6, 1050, 7});
+        for (int32 I = -5; I <= 5; ++I)
+        {
+            if (S < 0) Brick.Box({X, C.Y + 202 * I, 192}, {3, 12, 88});
+            else Brick.Box({X + 5, C.Y + 202 * I, 192}, {5, 20, 82});
+        }
+        // Ends, either side of the doors.
+        const double Y = C.Y + S * 1046;
+        for (int J : {-1, 1})
+        {
+            Brick.Box({C.X + J * 500, Y, 182}, {330, 3, 189});
+            Stone.Box({C.X + J * 504, Y + S * 2, 10}, {334, 7, 18});
+            Stone.Box({C.X + J * 176, Y + S * 3, 130}, {9, 6, 138});
+            Rust.Tube({C.X + J * 818, Y + S * 11, -6}, {C.X + J * 818, Y + S * 11, 372}, 5, 5, 12, true);
+            for (double Z : {60., 190., 320.}) Rust.Box({C.X + J * 818, Y + S * 8, Z}, {8, 5, 2});
+            // Tie rods holding the canopy.
+            Steel.Tube({C.X + J * 190, Y + S * 128, 266}, {C.X + J * 190, Y + S * 4, 364}, 1.6, 1.6, 8, false);
+        }
+        Brick.Box({C.X, Y, 322}, {172, 3, 50});
+        Steel.Box({C.X, Y + S * 68, 263}, {212, 68, 3});
+        Steel.Box({C.X, Y + S * 135, 260}, {214, 3, 8});
+        for (int J : {-1, 1}) Steel.Box({C.X + J * 213, Y + S * 68, 260}, {3, 68, 8});
+        // Parapet and coping.
+        Brick.Box({C.X, C.Y + S * 1068, 428}, {850, 12, 22});
+        Brick.Box({C.X + S * 850, C.Y, 428}, {12, 1080, 22});
+        Stone.Box({C.X, C.Y + S * 1068, 453}, {872, 19, 4});
+        Stone.Box({C.X + S * 850, C.Y, 453}, {19, 1087, 4});
+    }
+    // Steel windows on the road side; some panes boarded from outside in the first week, in a hurry.
+    for (int32 I = 0; I < 10; ++I)
+    {
+        const double Y = C.Y + 202 * (I - 4.5), X = C.X - 824;
+        for (int J : {-1, 1})
+        {
+            Steel.Box({X, Y + J * 86., 192}, {4, 4, 84});
+            Steel.Box({X, Y + J * 29., 192}, {3, 1.8, 84});
+            Steel.Box({X, Y, 192 + J * 81.}, {4, 88, 4});
+        }
+        Steel.Box({X, Y, 222}, {3, 88, 1.8});
+        if (I != 1 && I != 2 && I != 6 && I != 9) continue;
+        for (double Z = 116; Z < 262; Z += R.FRandRange(27, 41))
+            Boards.Box({C.X - 838, Y + R.FRandRange(-9, 9), Z}, {1.6, R.FRandRange(92, 104), R.FRandRange(8, 12)});
+    }
+    // Plant on the roof, and the wire Jo strung up to reach channel four.
+    for (const FVector& U : {FVector(-14520, 11500, 406), FVector(-13900, 12650, 406)})
+    {
+        Steel.Box(U + FVector(0, 0, 52), {95, 70, 44});
+        for (int32 I = 0; I < 9; ++I) Dark.Box(U + FVector(-96, 0, 20 + I * 8), {2, 60, 2.2});
+        Steel.Tube(U + FVector(0, 0, 96), U + FVector(0, 0, 106), 38, 38, 24, true);
+        Steel.Box(U + FVector(160, 0, 34), {70, 26, 20});
+    }
+    for (double Y : {11150., 12880.})
+    {
+        Rust.Tube({-14760, Y, 406}, {-14760, Y, 720}, 3, 2, 10, true);
+        for (int J : {-1, 1}) Dark.Tube({-14760, Y, 700}, {-14760 + J * 150., Y + (Y > 12000 ? 120 : -90), 452}, .5, .5, 5, false);
+    }
+    for (int32 I = 0; I < 12; ++I)
+    {
+        auto Sag = [](int32 K) { const double T = K / 12.; return FVector(-14760, 11150 + 1730 * T, 712 - 190 * T * (1 - T)); };
+        Dark.Tube(Sag(I), Sag(I + 1), .7, .7, 5, false);
+    }
+
+    // --- Evacuation deck: board-marked concrete cast in panels, tie holes, shutters, and the safety net round the pad.
+    const FVector D(-14200, -13700, 0);
+    auto Panels = [&](int Axis, int S)
+    {
+        const double Half = Axis ? 949 : 1250, Face = Axis ? 1250 : 949;
+        const int32 N = Axis ? 8 : 10;
+        const double Wide = 2 * Half / N;
+        for (int32 I = 0; I < N; ++I)
+            for (int32 K = 0; K < 3; ++K)
+            {
+                const double U = -Half + Wide * (I + .5), Z = 70 + K * 152.;
+                if (Axis && S < 0 && FMath::Abs(U) < Wide) continue;                 // the stair lands here
+                const double Lip = 3 + R.FRandRange(-.5, .5);
+                Form.Box(Axis ? FVector(D.X + U, D.Y + S * (Face + Lip), Z) : FVector(D.X + S * (Face + Lip), D.Y + U, Z),
+                    Axis ? FVector(Wide / 2 - .9, Lip, 75) : FVector(Lip, Wide / 2 - .9, 75));
+                for (int J : {-1, 1}) for (int L : {-1, 1})
+                {
+                    const double T = U + J * Wide * .3, H = Z + L * 40;
+                    Dark.Box(Axis ? FVector(D.X + T, D.Y + S * (Face + 2 * Lip), H) : FVector(D.X + S * (Face + 2 * Lip), D.Y + T, H),
+                        Axis ? FVector(1.7, .25, 1.7) : FVector(.25, 1.7, 1.7));
+                }
+            }
+    };
+    for (int S : {-1, 1}) { Panels(0, S); Panels(1, S); }
+    for (double Y : {-14620., -12790.})
+    {
+        const double X = D.X - 957;
+        Steel.Box({X - 3, Y, 288}, {12, 192, 14});
+        for (int J : {-1, 1})
+        {
+            Steel.Box({X - 3, Y + J * 184., 136}, {9, 8, 142});
+            Yellow.Tube({X - 62, Y + J * 205., -8}, {X - 62, Y + J * 205., 92}, 8.5, 8.5, 18, true);
+        }
+        for (int32 I = 0; I < 21; ++I) Rust.Tube({X + 1, Y - 176, 1. + I * 13.2}, {X + 1, Y + 176, 1. + I * 13.2}, 6.9, 6.9, 10, false);
+    }
+    for (int S : {-1, 1})
+    {
+        // Net frames lean out past the edge, so nobody standing on the pad can trip on them.
+        for (int32 I = 0; I <= 16; ++I)
+        {
+            const double Y = D.Y - 1250 + I * 156.25;
+            Steel.Tube({D.X + S * 949., Y, 436}, {D.X + S * 1075., Y, 452}, 2.4, 2.4, 8, true);
+        }
+        for (int32 I = 0; I <= 5; ++I)
+            Steel.Tube({D.X + S * (960 + 23. * I), D.Y - 1250, 437.5 + 2.9 * I}, {D.X + S * (960 + 23. * I), D.Y + 1250, 437.5 + 2.9 * I}, I == 5 ? 2.4 : .6, I == 5 ? 2.4 : .6, 6, false);
+        for (int32 I = 0; I < 100; ++I)
+            Steel.Tube({D.X + S * 955., D.Y - 1250 + I * 25., 437}, {D.X + S * 1075., D.Y - 1250 + I * 25., 452}, .5, .5, 4, false);
+    }
+
+    Emit(A, Brick, Surfaced(A, TEXT("red_brick_03"), {.72f, .62f, .58f}, 165, 1.05f), false);
+    Emit(A, Form, Surfaced(A, TEXT("concrete_wall_008"), {.8f, .93f, 1.12f}, 420, 1.1f), false);
+    Emit(A, Stone, Mat(TEXT("MI_DressedStone")), false);
+    Emit(A, Steel, Paint(A, {.05f, .062f, .066f}, .55f, .46f), false);
+    Emit(A, Dark, Paint(A, {.008f, .008f, .009f}, 0, .9f), false);
+    Emit(A, Rust, Mat(TEXT("MI_RustyMetal")), false);
+    Emit(A, Yellow, Paint(A, {.62f, .36f, .03f}, 0, .5f), true);
+    auto* Wood = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Interior")), A);
+    if (Wood)
+    {
+        const TCHAR* Maps[][2] = {{TEXT("BaseColorTex"), TEXT("Color")}, {TEXT("NormalTex"), TEXT("Normal")}, {TEXT("RoughnessTex"), TEXT("Rough")}};
+        for (auto& M : Maps)
+            if (auto* T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Derived/DoorWood/T_DoorWood_%s.T_DoorWood_%s"), M[1], M[1]), nullptr, LOAD_Quiet | LOAD_NoWarn))
+                Wood->SetTextureParameterValue(M[0], T);
+        Wood->SetVectorParameterValue(TEXT("Tint"), FLinearColor(.62f, .54f, .44f));
+        Wood->SetScalarParameterValue(TEXT("TileSize"), 260);
+    }
+    Emit(A, Boards, Wood, false);
+    Sign(A, {-14700, 13056, 176}, 90, TEXT("RM 4\n2 ALIVE"), 52);
+
+    // --- What the weather and forty-four days did to them.
+    const TCHAR* Runs[] = {TEXT("leakage_tcumebvc"), TEXT("industrial_decal_leak_02_tdlodebc"), TEXT("subtle_leakage_tdiledyc")};
+    for (int32 K = 0; K < 10; ++K)
+        Stamp(W, Runs[K % 3], {-15600, 11060 + K * 208. + R.FRandRange(-30, 30), 330}, {1, 0, 0}, R.FRandRange(48, 90), 0);
+    for (int32 K = 0; K < 14; ++K)
+        Stamp(W, Runs[K % 3], {-15600, -14850 + K * 178., 360}, {1, 0, 0}, R.FRandRange(70, 130), 0);
+    for (int S : {-1, 1})
+    {
+        for (int J : {-1, 1}) Stamp(W, Runs[(S + J + 2) % 3], {C.X + J * 620, C.Y + S * 1500, 310}, {0, -double(S), 0}, 80, 0);
+        Stamp(W, TEXT("wall_crack_selgtvn"), {C.X - S * 420, C.Y + S * 1500, 190}, {0, -double(S), 0}, 95, R.FRandRange(-20, 20));
+        Stamp(W, TEXT("moss_patch_tjxpndh"), {C.X + 700, C.Y + S * 1500, 40}, {0, -double(S), 0}, 60, 0);
+    }
+    Stamp(W, TEXT("blood_stain_shdvfihc"), {-14470, 13500, 118}, {0, -1, 0}, 42, 25);
+    Stamp(W, TEXT("concrete_crack_sfelnxg"), {-15600, -13350, 120}, {1, 0, 0}, 120, 0);
+    // Ivy up the blind wall and round its corner; weeds and leaves where wall meets ground.
+    TArray<FTransform> Vines[4], Weeds[4], Leaves[3];
+    for (int32 K = 0; K < 620; ++K)
+    {
+        const double Y = R.FRandRange(-1000, 1000), Climb = 90 + 330 * FMath::Clamp(FMath::PerlinNoise1D(Y / 330.) + .45, 0., 1.);
+        const double Z = Climb * FMath::Sqrt(R.FRand());
+        FRotator Turn = Out(1);
+        const FQuat Q = Turn.Quaternion() * FQuat(FVector::UpVector, R.FRandRange(0, 2 * PI));
+        Vines[K % 4].Emplace(Q, FVector(C.X + 842, C.Y + Y, Z - 5), FVector(R.FRandRange(.9f, 1.6f)));
+    }
+    for (int32 K = 0; K < 260; ++K)
+    {
+        const double Y = R.FRandRange(-1040, 1040);
+        const int32 Side = K % 4;
+        const FVector P = Side == 0 ? FVector(C.X - 846, C.Y + Y, -7) : Side == 1 ? FVector(C.X + 850, C.Y + Y, -7) :
+            FVector(C.X + (Y > 0 ? 1 : -1) * (250 + FMath::Abs(Y) * .52), C.Y + (Side == 2 ? 1062 : -1062), -7);
+        Weeds[K % 4].Emplace(FRotator(0, R.FRandRange(0, 360), 0), P, FVector(R.FRandRange(.45f, 1.f)));
+        Leaves[K % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), P + FVector(R.FRandRange(-26, 26), R.FRandRange(-26, 26), 2), FVector(R.FRandRange(.7f, 1.2f)));
+        if (K % 3 == 0) Weeds[K % 4].Emplace(FRotator(0, R.FRandRange(0, 360), 0), FVector(D.X - 962, D.Y + Y * 1.18, -8), FVector(R.FRandRange(.45f, 1.f)));
+    }
+    const TCHAR* V[] = {TEXT("VarA"), TEXT("VarB"), TEXT("VarC"), TEXT("VarD")};
+    for (int32 K = 0; K < 4; ++K)
+    {
+        if (auto* M = Mega(TEXT("english_ivy_rkeit"), V[K])) Scatter(W, M, Vines[K], 9000, true);
+        if (auto* M = Mega(TEXT("curbside_weeds_uldlfcwja"), V[K])) Scatter(W, M, Weeds[K], 5000, false);
+        if (K < 3) if (auto* M = Mega(TEXT("dead_leaves_rbtpo"), V[K])) Scatter(W, M, Leaves[K], 4500, false);
+    }
 }
 
 // Facade materials whose lit windows follow the daylight, with their night intensity.

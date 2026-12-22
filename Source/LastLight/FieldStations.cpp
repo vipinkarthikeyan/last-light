@@ -24,7 +24,7 @@ void Stations(UWorld* W)
 {
     // Fictional field sites. Keep a continuous centre aisle for pursuit and retreat.
     auto* A=NewActor(W);
-    FMeshData Lab, Shell, Trim, Benches, Fixtures, PaintLines, Pipe, Glass;
+    FMeshData Lab, Shell, Deck, Trim, Benches, Fixtures, PaintLines, Pipe, Glass;
     const FLinearColor Blue(.53f,.81f,1), Amber(1,.44f,.16f);
     auto* Iron=Paint(A,{.045f,.059f,.067f},.47f,.38f);
     auto* Glow=UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")),A);
@@ -96,11 +96,11 @@ void Stations(UWorld* W)
     WorkLight(A,{-14200,-6020,-230},Amber,180);
 
     // Emergency landing site with a flight of 26 concrete steps at the bridge end.
-    Shell.Box({-14200,-13700,224},{949,1250,230});
+    Deck.Box({-14200,-13700,224},{949,1250,230});
     for (int I=0;I<26;++I)
     {
         double Top=-6+(I+1)*460./26;
-        Shell.Box({-14200,-15970.+40*I,(Top-8)*.5},{244,20,(Top+8)*.5});
+        Deck.Box({-14200,-15970.+40*I,(Top-8)*.5},{244,20,(Top+8)*.5});
         PaintLines.Box({-14200,-15988.+40*I,Top+.6},{240,2,.5});
     }
     for (int S : {-1,1})
@@ -121,7 +121,9 @@ void Stations(UWorld* W)
     for (int I=0; I<72; ++I)
     {
         auto P=[](int J){return FVector(-14200+510*FMath::Cos(J*PI/36),-13700+510*FMath::Sin(J*PI/36),455);};
-        PaintLines.Tube(P(I),P(I+1),9,9,6,false);
+        const FVector O(-14200,-13700,0), P0=P(I)-O, P1=P(I+1)-O, Up(0,0,1);
+        auto Rim=[&](const FVector& Q,double K){return PaintLines.Vert(O+FVector(Q.X*K,Q.Y*K,455.6),Up);};
+        PaintLines.Quad(Rim(P0,.965),Rim(P0,1),Rim(P1,1),Rim(P1,.965));
     }
     Trim.Box({-15155,-13700,246},{8,490,103});
     Sign(A,{-15166,-13700,246},180,TEXT("EVACUATION   /   ROOF\nSTAIRS AT WEST END"),66);
@@ -139,6 +141,7 @@ void Stations(UWorld* W)
         WorkLight(A,P+FVector(109,0,179),Amber,380);
     }
     Emit(A,Shell,Mat(TEXT("MI_DressedStone")),true);
+    Emit(A,Deck,Surfaced(A,TEXT("concrete_wall_008"),{.8f,.93f,1.12f},420,1.1f),true);
     // Bare cast concrete below ground, stained and a little wet: nothing grows down here.
     auto* Cast=UMaterialInstanceDynamic::Create(Mat(TEXT("M_Interior")),A);
     const TCHAR* Maps[][2]={{TEXT("BaseColorTex"),TEXT("Diffuse")},{TEXT("NormalTex"),TEXT("nor_dx")},{TEXT("RoughnessTex"),TEXT("Rough")}};

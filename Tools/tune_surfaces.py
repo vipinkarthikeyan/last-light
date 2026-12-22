@@ -22,8 +22,10 @@ for a in u.EditorAssetLibrary.list_assets("/Game/Megascans", True, False):
     mi = u.load_asset(a.split(".")[0])
     grass = "grass_clumps" in n
     lib.set_material_instance_scalar_parameter_value(mi, "Wind", 1.0 if grass else .7 if "weeds" in n else 0.0)
+    lib.set_material_instance_scalar_parameter_value(mi, "Up", .75 if grass else .4 if "weeds" in n else 0.0)
     if grass:
-        lib.set_material_instance_vector_parameter_value(mi, "Tint", u.LinearColor(2.1, 1.95, 1.7, 1))
+        lib.set_material_instance_vector_parameter_value(mi, "Tint", u.LinearColor(1.9, 1.7, 1.5, 1))
+        lib.set_material_instance_vector_parameter_value(mi, "Dry", u.LinearColor(.115, .1, .045, 1))
     lib.update_material_instance(mi)
     u.EditorAssetLibrary.save_loaded_asset(mi)
     u.log(f"TUNED {n}")

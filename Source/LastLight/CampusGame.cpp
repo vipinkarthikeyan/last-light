@@ -2222,6 +2222,8 @@ void ACampusGameMode::BuildCampus()
     Hero::Grounds(W);
     Hero::Drive(W);
     Hero::Stations(W);
+    Hero::Annexes(W);
+    Hero::Sharpen();
     Glazing.Reset();
     Hero::NearBuildings(W, Glazing);
     Hero::Skyline(W);
