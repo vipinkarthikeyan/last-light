@@ -1,0 +1,522 @@
+// Day 44. The film's narrator broadcast for forty-one days from the Great Dome and kept its floodlights on.
+// The player and his dogs are three nights behind him. This file holds what makes the campaign a story:
+// voices and subtitles, light that dies chapter by chapter, the dread between fights, and the last stand.
+#include "CampusGame.h"
+#include "CharlesWeather.h"
+#include "FieldDog.h"
+#include "HeroScene.h"
+#include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Engine/SpotLight.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+#include "Sound/SoundWave.h"
+
+namespace
+{
+    // '|' separates subtitle cards; each card holds the screen in proportion to its length.
+    struct FLine { const TCHAR* Clip; const TCHAR* Speaker; const TCHAR* Text; };
+    const FLine Script[] = {
+        {TEXT("k01"), TEXT("VOICE ON FOUR"), TEXT("Day forty-one. Same channel.|If anyone's out there... answer me.")},
+        {TEXT("k03"), TEXT("VOICE ON FOUR"), TEXT("Forty-one days ago, the worst thing on this campus was a deadline.|Nobody noticed. Not at first.")},
+        {TEXT("k05"), TEXT("VOICE ON FOUR"), TEXT("They told us to wait for the buses.|We waited.")},
+        {TEXT("k07"), TEXT("VOICE ON FOUR"), TEXT("The last helicopter... didn't even slow down.")},
+        {TEXT("k08"), TEXT("VOICE ON FOUR"), TEXT("I'm not alone.|Not completely.")},
+        {TEXT("k09"), TEXT("VOICE ON FOUR"), TEXT("They hear them first. Every time.")},
+        {TEXT("k10"), TEXT("HIS RECORDER"), TEXT("They don't sleep. They wait.|They're in the walls... I can hear them breathing.")},
+        {TEXT("k12"), TEXT("VOICE ON FOUR"), TEXT("At night... they come up out of the river.")},
+        {TEXT("k13"), TEXT("HIS RECORDER"), TEXT("There's too many... there's too many of them!")},
+        {TEXT("k14"), TEXT("HIS RECORDER"), TEXT("RUN!")},
+        {TEXT("k15"), TEXT("HIS LAST TAPE"), TEXT("I've done the math... I'm not going to make it.")},
+        {TEXT("k16"), TEXT("HIS LAST TAPE"), TEXT("So every night... I turn the lights on.|Not for me. For whoever comes next.")},
+        {TEXT("r01"), TEXT("GUARD TWO SIX"), TEXT("We see your light. We're coming.")},
+        {TEXT("jo01"), TEXT("JO"), TEXT("The lights just came on. Somebody's out there.|Please. This is Jo. Room four, Field School.|I'm with Eli. He's bleeding, and he won't stop shaking.|Hurry. And please, be quiet.")},
+        {TEXT("eli01"), TEXT("ELI, BEHIND THE DOOR"), TEXT("Jo. There's something outside the door.")},
+        {TEXT("jo02"), TEXT("JO, BEHIND THE DOOR"), TEXT("Don't open it all the way. Just pass the kit through.")},
+        {TEXT("jo03"), TEXT("JO, BEHIND THE DOOR"), TEXT("Those dogs. Those are his dogs.|The man on channel four. He used to answer me.|Three nights ago he stopped.|Now he just says the same words. Over and over.")},
+        {TEXT("jo04"), TEXT("JO"), TEXT("He worked under Memorial Drive. B two.|If he left anything behind, it's down there.")},
+        {TEXT("jo_left"), TEXT("JO, BEHIND THE DOOR"), TEXT("Wait. No. No, come back.|I can hear you walking away.")},
+        {TEXT("jo05"), TEXT("JO"), TEXT("Listen to me. The Dome. He kept it lit. Every single night.|That's what the helicopters were following.|It went dark when he did.|Turn it back on.")},
+        {TEXT("jo06"), TEXT("JO"), TEXT("We can see it! Eli, look. Look at it!|Don't let it go out!")},
+        {TEXT("pi01"), TEXT("GUARD TWO SIX"), TEXT("Station on four, this is Guard two six.|I didn't think anyone was left down there.|I've got fuel for one pass. Get up to the pad.")},
+        {TEXT("pi02"), TEXT("GUARD TWO SIX"), TEXT("I can't see you. There's no light down there.|I can't put her down in the dark. I'm sorry. Breaking off.")},
+        {TEXT("pi03"), TEXT("GUARD TWO SIX"), TEXT("There used to be a light on that big dome. We flew home by it.|You give me that light, and I will come back for you.")},
+    };
+    const FLine* Find(FName Clip)
+    {
+        for (const FLine& L : Script) if (Clip == L.Clip) return &L;
+        return nullptr;
+    }
+    USoundWave* LoadClip(FName Clip)
+    {
+        const FString N = Clip.ToString();
+        return LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Audio/Story/%s.%s"), *N, *N), nullptr, LOAD_Quiet | LOAD_NoWarn);
+    }
+    // Something he says when the player first gets there.
+    struct FBeat { int32 Stage; FVector At; float Radius; const TCHAR* Clip; };
+    const FBeat Beats[] = {
+        {0, {-20600, 26000, 0}, 500, TEXT("k09")},
+        {1, {-19300, 22500, 0}, 2600, TEXT("k05")},
+        {2, {-14200, 13300, 0}, 700, TEXT("eli01")},
+        {3, {-14200, -3300, -200}, 700, TEXT("k10")},
+        {4, {-16400, -12500, 0}, 2600, TEXT("k07")},
+        {6, {-9500, 0, 0}, 2600, TEXT("k08")},
+    };
+}
+
+// ------------------------------------------------------------------ voices
+void ACampusGameMode::Say(FName Clip, float Delay)
+{
+    Voices.Add({Clip, Delay});
+}
+
+void ACampusGameMode::StopVoices()
+{
+    Voices.Reset();
+    VoiceNow = NAME_None;
+    SubSpeaker.Reset();
+    SubText.Reset();
+    if (VoiceOut) { VoiceOut->Stop(); VoiceOut = nullptr; }
+    if (EngineLoop) { EngineLoop->Stop(); EngineLoop = nullptr; }
+}
+
+void ACampusGameMode::Score(FName Clip, float Gain)
+{
+    if (USoundWave* W = LoadClip(Clip)) UGameplayStatics::PlaySound2D(this, W, Gain);
+}
+
+void ACampusGameMode::TickVoices(float RealDt)
+{
+    if (!VoiceNow.IsNone())
+    {
+        VoiceTime += RealDt;
+        if (const FLine* L = Find(VoiceNow))
+        {
+            TArray<FString> Cards;
+            FString(L->Text).ParseIntoArray(Cards, TEXT("|"));
+            float Total = 0, Sum = 0;
+            for (const FString& C : Cards) Total += C.Len() + 6;
+            for (const FString& C : Cards)
+            {
+                Sum += C.Len() + 6;
+                SubText = C;
+                if (VoiceTime < VoiceLength * Sum / Total) break;
+            }
+            SubSpeaker = L->Speaker;
+        }
+        if (VoiceTime < VoiceLength + .35f) return;
+        VoiceNow = NAME_None;
+        SubSpeaker.Reset();
+        SubText.Reset();
+    }
+    if (!Voices.Num() || (Voices[0].Wait -= RealDt) > 0) return;
+    VoiceNow = Voices[0].Clip;
+    Voices.RemoveAt(0);
+    VoiceTime = 0;
+    VoiceLength = 3;
+    if (USoundWave* W = LoadClip(VoiceNow))
+    {
+        VoiceLength = W->Duration;
+        VoiceOut = UGameplayStatics::SpawnSound2D(this, W, 1.f);
+    }
+    UE_LOG(LogTemp, Display, TEXT("Voice %s %.1fs"), *VoiceNow.ToString(), VoiceLength);
+}
+
+// ------------------------------------------------------------------ light, chapter by chapter
+void ACampusGameMode::SetMood()
+{
+    if (!Weather) return;
+    TrailerWindowScale = 1;
+    if (Run == ERun::Explore) { Weather->DayTarget = Weather->StormTarget = -1; return; }
+    if (Run == ERun::Waves)
+    {
+        const float Day[] = {.42f, .42f, .24f, .11f, .03f, 0, 0};
+        Weather->DayTarget = Day[FMath::Clamp(Wave, 0, 6)];
+        Weather->StormTarget = -1;
+    }
+    else
+    {
+        // Sundown at the dock; dark by the time the students are reached; storm on the bridge; clear for the light.
+        const float Day[] = {.26f, .15f, .05f, 0, 0, 0, 0}, Storm[] = {.05f, .12f, .2f, .5f, 1, .62f, .12f};
+        Weather->DayTarget = Day[FMath::Clamp(Stage, 0, 6)];
+        Weather->StormTarget = Storm[FMath::Clamp(Stage, 0, 6)];
+        // The grid is down: a few windows at dusk, and by nightfall next to nothing. The Dome must be the only light.
+        const float Lit[] = {.5f, .3f, .16f, .08f, .06f, .05f, .03f};
+        TrailerWindowScale = Lit[FMath::Clamp(Stage, 0, 6)];
+    }
+    FParse::Value(FCommandLine::Get(), TEXT("Day="), Weather->DayTarget);
+}
+
+// ------------------------------------------------------------------ sets
+void ACampusGameMode::BuildStorySet()
+{
+    for (auto* A : StorySet) if (IsValid(A)) A->Destroy();
+    StorySet.Reset();
+    Floods.Reset();
+    FloodPower.Reset();
+    if (Run != ERun::Story) return;
+    UWorld* W = GetWorld();
+    auto Glow = [](AActor* A, const FVector& At, FLinearColor Color, float Power, float Radius)
+    {
+        auto* L = NewObject<UPointLightComponent>(A);
+        L->SetupAttachment(A->GetRootComponent());
+        L->SetRelativeLocation(At);
+        L->SetIntensityUnits(ELightUnits::Candelas);
+        L->SetIntensity(Power);
+        L->SetLightColor(Color);
+        L->SetAttenuationRadius(Radius);
+        L->SetCastShadows(false);
+        L->RegisterComponent();
+    };
+    // Room Four's supply closet, where Jo and Eli have shut themselves in. The door never opens on camera:
+    // light under it, a barricade against it, and two voices.
+    {
+        AActor* A = Hero::NewActor(W, {-14625, 12935, -6});
+        StorySet.Add(A);
+        Hero::FMeshData Walls, Door, Steel, Lit;
+        Walls.Box({0, 5, 122}, {104, 62, 122});
+        Steel.Box({-52, -60, 108}, {5, 5, 108});
+        Steel.Box({52, -60, 108}, {5, 5, 108});
+        Steel.Box({0, -60, 219}, {57, 5, 5});
+        Door.Box({0, -58, 111}, {47, 3, 105});
+        Steel.Box({0, -62, 24}, {44, 1.2, 17});
+        Steel.Tube({36, -62, 100}, {36, -72, 100}, 2, 2, 10, true);
+        Steel.Tube({37, -71, 100}, {22, -71, 100}, 1.4, 1.4, 10, true);
+        Lit.Box({0, -61, 3}, {46, 1, 2});
+        auto* Paint = UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Interior")), A);
+        if (Paint)
+        {
+            Paint->SetVectorParameterValue(TEXT("Tint"), FLinearColor(2.5f, 2.5f, 2.3f));
+            Paint->SetScalarParameterValue(TEXT("Desaturate"), 1);
+            Paint->SetScalarParameterValue(TEXT("GrimeStrength"), .5f);
+            Paint->SetScalarParameterValue(TEXT("FloorZ"), -6);
+        }
+        Hero::Emit(A, Walls, Paint, true);
+        auto* Wood = UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Interior")), A);
+        const TCHAR* Maps[][2] = {{TEXT("BaseColorTex"), TEXT("Color")}, {TEXT("NormalTex"), TEXT("Normal")}, {TEXT("RoughnessTex"), TEXT("Rough")}};
+        if (Wood)
+        {
+            for (auto& M : Maps)
+                if (auto* T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Derived/DoorWood/T_DoorWood_%s.T_DoorWood_%s"), M[1], M[1]), nullptr, LOAD_Quiet | LOAD_NoWarn))
+                    Wood->SetTextureParameterValue(M[0], T);
+            Wood->SetVectorParameterValue(TEXT("Tint"), FLinearColor(.5f, .4f, .32f));
+            Wood->SetScalarParameterValue(TEXT("TileSize"), 600);
+        }
+        Hero::Emit(A, Door, Wood, true);
+        Hero::Emit(A, Steel, Hero::Paint(A, {.3f, .31f, .32f}, .85f, .32f), false);
+        auto* Bulb = UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Light")), A);
+        Bulb->SetVectorParameterValue(TEXT("Color"), FLinearColor(1, .62f, .28f));
+        Bulb->SetScalarParameterValue(TEXT("Intensity"), 9);
+        Hero::Emit(A, Lit, Bulb, false);
+        Glow(A, {0, -78, 6}, {1, .62f, .28f}, 9, 260);
+        if (auto* Blood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Megascans/Decals/blood_stain_shdvfihc/MI_blood_stain_shdvfihc.MI_blood_stain_shdvfihc"), nullptr, LOAD_Quiet | LOAD_NoWarn))
+            UGameplayStatics::SpawnDecalAtLocation(W, Blood, {12, 34, 48}, {-14612, 12873, 108}, FRotator(0, 90, 20), 0);
+    }
+    // The Dome's generator, on the lawn before the steps, and the man who ran it.
+    {
+        const FVector G(300, 0, 0);
+        FHitResult Hit;
+        const FVector At = W->LineTraceSingleByChannel(Hit, G + FVector(0, 0, 300), G - FVector(0, 0, 300), ECC_Visibility) ? Hit.ImpactPoint : G;
+        AActor* A = Hero::NewActor(W, At);
+        StorySet.Add(A);
+        Hero::FMeshData Body, Frame, Dark, Cable, Lamp;
+        Body.Box({0, 0, 72}, {92, 44, 38});
+        Body.Box({62, 0, 116}, {26, 38, 7});
+        Dark.Box({-93, 0, 72}, {2, 34, 28});
+        for (int I = 0; I < 9; ++I) Frame.Box({-96, 0, 48. + 6 * I}, {1.5, 34, 1.4});
+        Dark.Box({10, -46, 82}, {42, 2, 20});
+        for (int S : {-1, 1})
+        {
+            Frame.Tube({-104, S * 52., 20}, {104, S * 52., 20}, 4, 4, 10, true);
+            Frame.Tube({-104, S * 52., 126}, {104, S * 52., 126}, 3, 3, 10, true);
+            for (int J : {-1, 1})
+            {
+                Frame.Tube({J * 104., S * 52., 20}, {J * 104., S * 52., 126}, 3, 3, 10, true);
+                Dark.Tube({J * 70., S * 60., 16}, {J * 70., S * 72., 16}, 16, 16, 18, true);
+            }
+        }
+        Frame.Tube({-50, 26, 110}, {-50, 26, 168}, 5, 5, 12, true);
+        Lamp.Box({34, -49, 90}, {4, 1, 4});
+        for (int I = 0; I < 12; ++I)      // the feed to the Dome, snaking up the path
+            Cable.Tube({100. + I * 160, 14. * FMath::Sin(I * 1.7), 3}, {260. + I * 160, 14. * FMath::Sin((I + 1) * 1.7), 3}, 3, 3, 7, false);
+        Hero::Emit(A, Body, Hero::Paint(A, {.42f, .13f, .02f}, .2f, .5f), true);
+        Hero::Emit(A, Frame, Hero::Mat(TEXT("MI_RustyMetal")), true);
+        Hero::Emit(A, Dark, Hero::Paint(A, {.015f, .016f, .018f}, .1f, .6f), false);
+        Hero::Emit(A, Cable, Hero::Paint(A, {.01f, .01f, .011f}, 0, .55f), false);
+        auto* Red = UMaterialInstanceDynamic::Create(Hero::Mat(TEXT("M_Light")), A);
+        Red->SetVectorParameterValue(TEXT("Color"), FLinearColor(1, .05f, .01f));
+        Red->SetScalarParameterValue(TEXT("Intensity"), 6);
+        Hero::Emit(A, Lamp, Red, false);
+        Glow(A, {34, -66, 92}, {1, .07f, .02f}, 5, 220);
+        if (UStaticMesh* M = Hero::Prop(TEXT("vintage_suitcase"))) StorySet.Add(Hero::Place(W, M, At + FVector(-60, -190, 0), FRotator(0, 24, 0), false));
+        FActorSpawnParameters P;
+        P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        if (auto* Man = W->SpawnActor<ACampusZombie>(At + FVector(40, -170, 90), FRotator(0, 70, 0), P))
+        {
+            Man->MakeCorpse(Rand);
+            StorySet.Add(Man);
+        }
+    }
+    // The floods round the Dome, dark until the generator turns over.
+    auto Flood = [&](const FVector& From, const FVector& Target, float Power, float Radius, float Cone)
+    {
+        auto* Spot = W->SpawnActor<ASpotLight>(From, (Target - From).Rotation());
+        auto* L = CastChecked<USpotLightComponent>(Spot->GetLightComponent());
+        L->SetMobility(EComponentMobility::Movable);
+        L->SetIntensityUnits(ELightUnits::Candelas);
+        L->SetLightColor({1, .93f, .82f});
+        L->SetIntensity(0);
+        L->SetAttenuationRadius(Radius);
+        L->SetOuterConeAngle(Cone);
+        L->SetInnerConeAngle(Cone * .55f);
+        L->SetCastShadows(false);
+        L->SetSpecularScale(0);
+        L->SetVolumetricScatteringIntensity(.03f);
+        StorySet.Add(Spot);
+        Floods.Add(L);
+        FloodPower.Add(Power);
+    };
+    const FVector Drum(6500, 0, 0);
+    for (int K = 0; K < 8; ++K)
+    {
+        const FVector Dir(FMath::Cos(PI / 8 + K * PI / 4), FMath::Sin(PI / 8 + K * PI / 4), 0);
+        Flood(Drum + Dir * 5200 + FVector(0, 0, 2750), Drum + Dir * 1500 + FVector(0, 0, 3800), 900000, 9000, 11);
+    }
+    for (int K = 0; K < 4; ++K)
+    {
+        const FVector Dir(FMath::Cos(K * PI / 2), FMath::Sin(K * PI / 2), 0);
+        Flood(Drum + Dir * 5600 + FVector(0, 0, 3050), Drum + Dir * 600 + FVector(0, 0, 4150), 700000, 10000, 10);
+        // Masts above the parapet reach the saucer itself.
+        Flood(Drum + Dir * 3600 + FVector(0, 0, 6100), Drum + FVector(0, 0, 4750), 1500000, 7000, 30);
+    }
+    // And the face it shows the court: the columns from the forecourt, the attic from the lawn.
+    for (int S : {-1, 1})
+    {
+        Flood({-300, S * 900., 40}, {2700, S * 700., 1200}, 9000, 5600, 34);
+        Flood({-1400, S * 2300., 60}, {3400, S * 300., 2500}, 230000, 9500, 20);
+    }
+}
+
+void ACampusGameMode::PowerDome(float P)
+{
+    // Each lamp catches in turn with a generator's stutter.
+    for (int32 I = 0; I < Floods.Num(); ++I)
+        if (Floods[I])
+        {
+            const float On = FMath::Clamp((P * 1.35f - I * 1.15f / Floods.Num()) * 5.f, 0.f, 1.f);
+            const float Stutter = On > 0 && On < 1 && FMath::PerlinNoise1D(Elapsed * 9.f + I * 3.1f) > .1f ? .15f : 1.f;
+            Floods[I]->SetIntensity(FloodPower[I] * On * Stutter * FloodGain);
+        }
+    if (bCapture && Floods.Num()) UE_LOG(LogTemp, Display, TEXT("Dome P %.2f, last flood %.0f"), P, Floods.Last()->Intensity);
+}
+
+// ------------------------------------------------------------------ chapters
+void ACampusGameMode::StoryBeats(const FVector& P)
+{
+    for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Beats)); ++I)
+    {
+        const FBeat& B = Beats[I];
+        if (B.Stage != Stage || (BeatMask & (1 << I)) || FVector::Dist2D(P, B.At) > B.Radius) continue;
+        BeatMask |= 1 << I;
+        Say(B.Clip);
+        if (FCString::Strcmp(B.Clip, TEXT("eli01")) == 0)
+            for (int K = 0; K < 2; ++K) Sound(TEXT("Impact"), {-14625, 12890, 90}, .35f, .55f + .06f * K);
+    }
+}
+
+// The dock is a trap: the water breaks on both sides of the float and they haul themselves out.
+void ACampusGameMode::SpringDock()
+{
+    Say(TEXT("k12"), .4f);
+    Score(TEXT("CueScare"), .8f);
+    const FVector Out[] = {{-21370, 27050, 0}, {-21290, 27350, 0}, {-21380, 25250, 0}};
+    for (const FVector& At : Out)
+    {
+        FHitResult Deck;
+        for (int S : {-1, 1}) Splash({At.X + S * 260, At.Y, 0}, 1.5f);
+        if (!GetWorld()->LineTraceSingleByChannel(Deck, {At.X, At.Y, 200}, {At.X, At.Y, -400}, ECC_Pawn) || Deck.ImpactPoint.Z < -180) continue;
+        SpawnZombie(Deck.ImpactPoint + FVector(0, 0, 100), EZombieKind::Crawler, EStrain::Drifter);
+    }
+}
+
+// The recorder ends on one word, and the lab goes dark.
+void ACampusGameMode::SpringLab()
+{
+    Say(TEXT("k13"), .5f);
+    Say(TEXT("k14"));
+    LabTrap = 6.4f;
+}
+
+void ACampusGameMode::TickLabTrap(float Dt)
+{
+    if (LabTrap <= 0) return;
+    const float Was = LabTrap;
+    LabTrap -= Dt;
+    auto Lights = [this](float Power)
+    {
+        for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+        {
+            TInlineComponentArray<UPointLightComponent*> L(*It);
+            for (auto* C : L)
+                if (C->ComponentHasTag("GridLight") && C->GetComponentLocation().Z < -50) C->SetIntensity(Power);
+        }
+    };
+    if (LabTrap > 1.2f && LabTrap < 3.4f) Lights(FMath::PerlinNoise1D(Elapsed * 14) > 0 ? 265.f : 20.f);
+    if (Was > 1.2f && LabTrap <= 1.2f)
+    {
+        Lights(0);
+        Score(TEXT("CueScare"), 1);
+        for (int I = 0; I < 4; ++I)
+            SpawnZombie({-14330.f + 88 * I, -4150.f + 60 * (I % 2), -355}, EZombieKind::Runner, I % 2 ? EStrain::Hunter : EStrain::Stalker);
+    }
+}
+
+void ACampusGameMode::BeginDome(AStudentCharacter* Player)
+{
+    Spool = SpoolTime;
+    Player->Ammo += 60;
+    Player->Flares = FMath::Max(Player->Flares, 3);
+    Say(TEXT("k15"), 1.5f);
+    Say(TEXT("k16"), .8f);
+    Announce(TEXT("KEEP THE GENERATOR RUNNING"), 5);
+    if (USoundWave* W = LoadClip(TEXT("Generator"))) EngineLoop = UGameplayStatics::SpawnSoundAtLocation(this, W, {300, 0, 80}, FRotator::ZeroRotator, .7f, .82f, 0, Falloff);
+}
+
+void ACampusGameMode::TickDome(float Dt, AStudentCharacter* Player)
+{
+    if (Spool <= 0) return;
+    const float Was = Spool;
+    // It only runs while somebody stays with it.
+    const bool bNear = FVector::Dist2D(Player->GetActorLocation(), {300, 0, 0}) < 2600;
+    if (bNear) Spool -= Dt;
+    if (EngineLoop) EngineLoop->SetPitchMultiplier(FMath::Lerp(1.12f, .8f, Spool / SpoolTime));
+    PowerDome(1 - Spool / SpoolTime);
+    if (Was > 21 && Spool <= 21 && bSaved) Say(TEXT("jo06"));
+    if (Spool > 0) return;
+    // Every one of them stops, and turns to look at it.
+    Spool = 0;
+    PowerDome(1);
+    bWon = true;
+    Phase = EPhase::Won;
+    Flyout = 15;
+    BannerTime = ToastTime = 0;
+    for (auto* Z : Zombies)
+        if (IsValid(Z) && Z->IsAlive()) Z->SetActorRotation(FRotator(0, (FVector(6500, 0, 0) - Z->GetActorLocation()).Rotation().Yaw, 0));
+    Score(TEXT("CueLight"), .95f);
+    Say(TEXT("r01"), 5.5f);
+    PlayCinematic(ECine::Light);
+}
+
+// ------------------------------------------------------------------ dread
+// The infected come in packs with quiet between them. Pressure builds with wounds and close bodies; once it
+// peaks they are held back long enough to breathe, and the quiet is where the player is worked on.
+void ACampusGameMode::TickPressure(float Dt, AStudentCharacter* Player)
+{
+    int32 Close = 0;
+    for (auto* Z : Zombies)
+        if (IsValid(Z) && Z->IsAlive() && Z->bAware && FVector::Dist(Z->GetActorLocation(), Player->GetActorLocation()) < 1100) ++Close;
+    Pressure += FMath::Max(0.f, LastHealth - Player->Health) * .022f + Close * .035f * Dt;
+    if (!Close) Pressure -= .05f * Dt;
+    Pressure = FMath::Clamp(Pressure, 0.f, 1.2f);
+    LastHealth = Player->Health;
+    Calm = Close ? 0 : Calm + Dt;
+    if (Pressure >= 1 && Relief <= 0) { Relief = 20; Pressure = .2f; }
+    Relief -= Dt;
+}
+
+void ACampusGameMode::TickDread(float Dt, AStudentCharacter* Player)
+{
+    const FVector Eye = Player->Camera->GetComponentLocation(), Look = Player->GetControlRotation().Vector();
+    // The torch dies for a second or two. It always comes back.
+    if (TorchFail > 0)
+    {
+        TorchFail -= Dt;
+        Player->TorchPower = TorchFail <= 0 ? 1.f : TorchFail < .35f ? (FMath::Fmod(TorchFail, .12f) < .06f ? .7f : 0.f) : 0.f;
+        if (TorchFail <= 0 && bTorchFace)
+        {
+            bTorchFace = false;
+            FHitResult Floor;
+            const FVector At = Player->GetActorLocation() + Look.GetSafeNormal2D() * 640;
+            FCollisionQueryParams Q;
+            Q.AddIgnoredActor(Player);
+            if (!GetWorld()->LineTraceTestByChannel(Eye, At + FVector(0, 0, 40), ECC_Visibility, Q)
+                && GetWorld()->LineTraceSingleByChannel(Floor, At + FVector(0, 0, 80), At - FVector(0, 0, 260), ECC_Pawn, Q))
+            {
+                SpawnZombie(Floor.ImpactPoint + FVector(0, 0, 102), EZombieKind::Runner, EStrain::Stalker);
+                Score(TEXT("CueScare"), .95f);
+            }
+        }
+    }
+    // A figure that is only there until you look away.
+    if (Watcher.IsValid())
+    {
+        const FVector To = Watcher->GetActorLocation() - Eye;
+        const bool bSeen = FVector::DotProduct(Look, To.GetSafeNormal()) > .8f;
+        WatcherSeen += bSeen ? Dt : 0;
+        if (To.Size() < 900) { Watcher->bWatcher = false; Watcher->Alert(true); Watcher.Reset(); }
+        else if ((WatcherSeen > .7f && !bSeen && FVector::DotProduct(Look, To.GetSafeNormal()) < .45f) || To.Size() > 6000)
+        {
+            Zombies.Remove(Watcher.Get());
+            Watcher->Destroy();
+            Watcher.Reset();
+        }
+        return;
+    }
+    if (Calm < 9 || Stage == 0 || Spool > 0 || LabTrap > 0 || !VoiceNow.IsNone() || (DreadTimer -= Dt) > 0) return;
+    DreadTimer = Rand.FRandRange(17, 31);
+    const FVector Back = Player->GetActorLocation() - Look.GetSafeNormal2D() * 420;
+    switch (DreadStep++ % 4)
+    {
+    case 0:   // footsteps that stop when you do
+        for (int I = 0; I < 3; ++I)
+        {
+            FTimerHandle H;
+            GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Back, Look, I]
+                { Sound(I < 2 ? TEXT("Step") : TEXT("Rasp"), Back + Look.GetSafeNormal2D() * (90 * I), I < 2 ? .9f : .5f, .8f); }), .42f * (I + 1), false);
+        }
+        break;
+    case 1:
+    {
+        const FRotator Side(0, Player->GetControlRotation().Yaw + (Rand.FRand() < .5f ? -17 : 17), 0);
+        for (float D : {2700.f, 2200.f, 1700.f})
+        {
+            FHitResult Floor;
+            FCollisionQueryParams Q;
+            Q.AddIgnoredActor(Player);
+            const FVector At = Player->GetActorLocation() + Side.Vector() * D;
+            if (!GetWorld()->LineTraceSingleByChannel(Floor, At + FVector(0, 0, 250), At - FVector(0, 0, 400), ECC_Pawn, Q) || Floor.ImpactNormal.Z < .85f
+                || GetWorld()->LineTraceTestByChannel(Eye, Floor.ImpactPoint + FVector(0, 0, 150), ECC_Visibility, Q)) continue;
+            const int32 Before = Zombies.Num();
+            SpawnZombie(Floor.ImpactPoint + FVector(0, 0, 102), EZombieKind::Walker, EStrain::Drifter);
+            if (Zombies.Num() == Before) break;
+            Watcher = Zombies.Last();
+            Watcher->MakeLurker();
+            Watcher->bWatcher = true;
+            WatcherSeen = 0;
+            break;
+        }
+        break;
+    }
+    case 2:   // the dogs know first
+    {
+        const FVector Far = Player->GetActorLocation() + FRotator(0, Rand.FRandRange(0, 360), 0).Vector() * 1900;
+        for (auto* D : Dogs) if (IsValid(D)) Sound(TEXT("DogGrowl"), D->GetActorLocation(), .75f, D->IsHusky() ? 1.1f : .92f);
+        Sound(TEXT("Cry"), Far, .8f, .62f);
+        break;
+    }
+    default:
+        if (Player->Flashlight->IsVisible())
+        {
+            TorchFail = 1.9f;
+            bTorchFace = Stage >= 3 && Player->Health > 45 && Rand.FRand() < .5f;
+            Sound(TEXT("Rasp"), Back, .4f, .7f);
+        }
+    }
+}

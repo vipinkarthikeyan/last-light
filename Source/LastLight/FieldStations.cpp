@@ -24,7 +24,7 @@ void Stations(UWorld* W)
 {
     // Fictional field sites. Keep a continuous centre aisle for pursuit and retreat.
     auto* A=NewActor(W);
-    FMeshData Shell, Trim, Benches, Fixtures, PaintLines, Pipe, Glass;
+    FMeshData Lab, Shell, Trim, Benches, Fixtures, PaintLines, Pipe, Glass;
     const FLinearColor Blue(.53f,.81f,1), Amber(1,.44f,.16f);
     auto* Iron=Paint(A,{.045f,.059f,.067f},.47f,.38f);
     auto* Glow=UMaterialInstanceDynamic::Create(Mat(TEXT("M_Light")),A);
@@ -62,14 +62,14 @@ void Stations(UWorld* W)
     {
         const double Y=-5400+S*1500;
         const FVector N=FVector(0,-S*.35,1).GetSafeNormal();
-        Shell.Quad(Shell.Vert({-14640,Y,-460},N),Shell.Vert({-13760,Y,-460},N),
-                   Shell.Vert({-13760,Y+S*1300,-6},N),Shell.Vert({-14640,Y+S*1300,-6},N));
-        Shell.Box({-14200.+S*447,-5400,-236},{12,2800,230});
+        Lab.Quad(Lab.Vert({-14640,Y,-460},N),Lab.Vert({-13760,Y,-460},N),
+                   Lab.Vert({-13760,Y+S*1300,-6},N),Lab.Vert({-14640,Y+S*1300,-6},N));
+        Lab.Box({-14200.+S*447,-5400,-236},{12,2800,230});
         for (int I=0;I<4;++I)
             Pipe.Tube({-14200.+S*386,-6870,-91.-I*24},{-14200.+S*386,-3930,-91.-I*24},10,10,10,true);
         for (int I=-3;I<=3;++I)
         {
-            Shell.Box({-14200.+S*409,-5400.+440*I,-235},{30,28,228});
+            Lab.Box({-14200.+S*409,-5400.+440*I,-235},{30,28,228});
             Trim.Box({-14200.+S*366,-5400.+440*I,-235},{11,16,215});
         }
         Benches.Box({-14200.+S*307,-5400,-410},{67,683,49});
@@ -90,8 +90,8 @@ void Stations(UWorld* W)
                 Trim.Box({-14200.+J*438,-5400.+S*(1500+260*I),43},{5,5,52});
         }
     }
-    Shell.Box({-14200,-5400,-475},{440,1500,15});
-    Shell.Box({-14200,-5400,-30},{440,1500,24});
+    Lab.Box({-14200,-5400,-475},{440,1500,15});
+    Lab.Box({-14200,-5400,-30},{440,1500,24});
     for (int I=-1;I<=1;++I) Strip({-14200,-5400.+1050*I,-83});
     WorkLight(A,{-14200,-6020,-230},Amber,180);
 
@@ -139,6 +139,24 @@ void Stations(UWorld* W)
         WorkLight(A,P+FVector(109,0,179),Amber,380);
     }
     Emit(A,Shell,Mat(TEXT("MI_DressedStone")),true);
+    // Bare cast concrete below ground, stained and a little wet: nothing grows down here.
+    auto* Cast=UMaterialInstanceDynamic::Create(Mat(TEXT("M_Interior")),A);
+    const TCHAR* Maps[][2]={{TEXT("BaseColorTex"),TEXT("Diffuse")},{TEXT("NormalTex"),TEXT("nor_dx")},{TEXT("RoughnessTex"),TEXT("Rough")}};
+    if (Cast)
+    {
+        for (auto& M : Maps)
+            if (auto* T=LoadObject<UTexture>(nullptr,*FString::Printf(TEXT("/Game/Environment/Hero/Textures/T_concrete_wall_008_%s_2k.T_concrete_wall_008_%s_2k"),M[1],M[1])))
+                Cast->SetTextureParameterValue(M[0],T);
+        Cast->SetVectorParameterValue(TEXT("Tint"),FLinearColor(.62f,.62f,.66f));
+        Cast->SetScalarParameterValue(TEXT("TileSize"),420);
+        Cast->SetScalarParameterValue(TEXT("RoughnessScale"),.62f);
+        Cast->SetScalarParameterValue(TEXT("GrimeStrength"),.75f);
+        Cast->SetScalarParameterValue(TEXT("GrimeTile"),1100);
+        Cast->SetScalarParameterValue(TEXT("FloorZ"),-460);
+        Cast->SetScalarParameterValue(TEXT("KickHeight"),130);
+        Cast->SetScalarParameterValue(TEXT("KickStrength"),.6f);
+    }
+    Emit(A,Lab,Cast,true);
     Emit(A,Trim,Iron,true);
     Emit(A,Glass,Mat(TEXT("M_Glass")),true);
     Emit(A,Pipe,Mat(TEXT("MI_RustyMetal")),true);

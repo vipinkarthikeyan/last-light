@@ -1199,12 +1199,48 @@ int32 CityBuildings(UWorld* W)
         const uint32 NT = U32();
         FMeshData M;
         M.V.Reserve(NT * 3);
+        // Join the triangles into buildings. Whatever reaches past Memorial Drive goes as a whole, and so does
+        // any roof or upper floor left with nothing under it: cutting single triangles left them in mid-air.
+        TArray<int32> Up;
+        Up.SetNumUninitialized(NV);
+        for (uint32 I = 0; I < NV; ++I) Up[I] = I;
+        auto Root = [&Up](int32 I) { while (Up[I] != I) { Up[I] = Up[Up[I]]; I = Up[I]; } return I; };
+        TMap<FIntVector, int32> Weld;
+        for (uint32 I = 0; I < NV; ++I)
+        {
+            const FIntVector Key(FMath::RoundToInt(P[I].X / 2), FMath::RoundToInt(P[I].Y / 2), FMath::RoundToInt(P[I].Z / 2));
+            if (const int32* Same = Weld.Find(Key)) Up[Root(I)] = Root(*Same); else Weld.Add(Key, I);
+        }
+        const int64 Faces = At;
+        for (uint32 T = 0; T < NT; ++T)
+        {
+            const uint32 A = U32(), B = U32(), Cc = U32();
+            if (A < NV && B < NV && Cc < NV) { Up[Root(B)] = Root(A); Up[Root(Cc)] = Root(A); }
+        }
+        TMap<int32, FBox> Bounds;
+        for (uint32 I = 0; I < NV; ++I) Bounds.FindOrAdd(Root(I), FBox(ForceInit)) += P[I];
+        TSet<int32> Gone;
+        for (const auto& Pair : Bounds) if (Pair.Value.Min.X < -13150) Gone.Add(Pair.Key);
+        for (int32 Pass = 0; Pass < 4; ++Pass)
+        {
+            const int32 Before = Gone.Num();
+            for (const auto& Pair : Bounds)
+            {
+                if (Gone.Contains(Pair.Key) || Pair.Value.Min.Z < 160 || Pair.Value.Min.X > -4000) continue;
+                bool bHeld = false;
+                for (const auto& Under : Bounds)
+                    if (Under.Key != Pair.Key && !Gone.Contains(Under.Key) && Under.Value.Min.Z < Pair.Value.Min.Z - 5
+                        && Under.Value.Max.Z > Pair.Value.Min.Z - 120 && Under.Value.ExpandBy(30).IsInsideXY(Pair.Value.GetCenter())) { bHeld = true; break; }
+                if (!bHeld) Gone.Add(Pair.Key);
+            }
+            if (Gone.Num() == Before) break;
+        }
+        At = Faces;
         for (uint32 T = 0; T < NT; ++T)
         {
             const uint32 A = U32(), B = U32(), Cc = U32();
             if (A >= NV || B >= NV || Cc >= NV) continue;
-            // The survey includes bridge and embankment solids that intersect the basin.
-            if (FMath::Min3(P[A].X,P[B].X,P[Cc].X)<-13150) continue;
+            if (Gone.Contains(Root(A))) continue;
             // Same convention as the court survey: the visible side is Cross(C - A, B - A).
             const FVector Nn = FVector::CrossProduct(P[Cc] - P[A], P[B] - P[A]).GetSafeNormal();
             M.I.Append({M.Vert(P[A], Nn), M.Vert(P[B], Nn), M.Vert(P[Cc], Nn)});

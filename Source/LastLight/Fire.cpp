@@ -144,10 +144,10 @@ void AFireFX::InitFire(float InScale, bool bLight, float LifeSeconds)
     for (int32 I = 0; I < 4; ++I)
     {
         FCard& C = AddCard(ECard::Flame, Flame, FVector(R.FRandRange(-12.f, 12.f) * S, R.FRandRange(-12.f, 12.f) * S, R.FRandRange(50.f, 66.f) * S),
-                           FVector2D(R.FRandRange(.8f, 1.05f), R.FRandRange(1.25f, 1.65f)) * S);
+                           FVector2D(R.FRandRange(.95f, 1.3f), R.FRandRange(.95f, 1.35f)) * S);
         C.Mat->SetScalarParameterValue(TEXT("Brightness"), R.FRandRange(2.f, 2.8f));
     }
-    FCard& Core = AddCard(ECard::Flame, Flame, FVector(0, 0, 84 * S), FVector2D(.7f, 2.0f) * S);
+    FCard& Core = AddCard(ECard::Flame, Flame, FVector(0, 0, 66 * S), FVector2D(.95f, 1.45f) * S);
     Core.Mat->SetScalarParameterValue(TEXT("Brightness"), 2.3f);
     for (int32 I = 0; I < 2; ++I)
     {

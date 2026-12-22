@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
@@ -63,6 +63,12 @@ public:
     void Roam();
     void Travel();
     void ToggleHUD();
+    // Weight: footfall, breath, landing, lean and a torch that trails the eye (PlayerFeel.cpp).
+    void TickFeel(float Dt);
+    float TorchPower = 1.f, Fallen = 0.f, Dip = 0.f, Roll = 0.f, HeartTimer = 0.f;
+    FRotator TorchAim = FRotator::ZeroRotator;
+    UPROPERTY() UPointLightComponent* Fill = nullptr;
+    UPROPERTY() UPointLightComponent* Bounce = nullptr;
     void CallDogs();
     void FetchKit();
     void FetchAmmo();
@@ -205,6 +211,7 @@ public:
     float Blood = 0.f;
     bool bAware = true;
     bool bFeeder = false;
+    bool bWatcher = false;        // stands and stares; never attacks unless approached (Story.cpp)
     bool bCorpse = false;
 
     UPROPERTY() UAnimSequence* Idle;
@@ -310,6 +317,39 @@ public:
     void SpawnHelicopter();
     void FlyHelicopter(const FVector& At, const FRotator& Attitude);
     void CallPack(const FVector& At);
+    // Story.cpp: voices, chapter lighting, sets, dread and the last stand at the Dome.
+    void Say(FName Clip, float Delay = 0);
+    void Score(FName Clip, float Gain = 1);
+    void StopVoices();
+    void TickVoices(float RealDt);
+    void SetMood();
+    void BuildStorySet();
+    void StoryBeats(const FVector& P);
+    void SpringDock();
+    void SpringLab();
+    void TickLabTrap(float Dt);
+    void BeginDome(AStudentCharacter* Player);
+    void TickDome(float Dt, AStudentCharacter* Player);
+    void PowerDome(float P);
+    void TickPressure(float Dt, AStudentCharacter* Player);
+    void TickDread(float Dt, AStudentCharacter* Player);
+    static constexpr float SpoolTime = 75.f;
+    float FloodGain = 45.f;
+    FString SubSpeaker, SubText;
+    float Spool = 0, StageAge = 0;       // seconds until the Dome is lit; seconds in this chapter
+    struct FVoiceCue { FName Clip; float Wait; };
+    TArray<FVoiceCue> Voices;
+    FName VoiceNow;
+    float VoiceTime = 0, VoiceLength = 0, LabTrap = 0, Pressure = 0, Relief = 0, Calm = 0, LastHealth = 100;
+    float DreadTimer = 14, TorchFail = 0, WatcherSeen = 0;
+    int32 BeatMask = 0, DreadStep = 0, PackLeft = 0;
+    bool bTorchFace = false;
+    TWeakObjectPtr<ACampusZombie> Watcher;
+    UPROPERTY() class UAudioComponent* VoiceOut = nullptr;
+    UPROPERTY() UAudioComponent* EngineLoop = nullptr;
+    UPROPERTY() TArray<AActor*> StorySet;
+    UPROPERTY() TArray<USpotLightComponent*> Floods;
+    TArray<float> FloodPower;
     UPROPERTY() TArray<AActor*> Crew;
     UPROPERTY() AActor* Aircraft;
     UPROPERTY() AActor* Blades;
@@ -387,7 +427,7 @@ public:
     UPROPERTY() TArray<class UPointLightComponent*> LobbyLights;
     float CityDark = -1.f;
 
-    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure };
+    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure, Light };
     bool InCinematic() const { return Cine != ECine::None; }
     // Cinematics pause the fight: everyone but the staged cast holds still, nobody may start an
     // attack, and a short grace follows the cut back to gameplay.
@@ -529,5 +569,7 @@ class LASTLIGHT_API ACampusHUD : public AHUD
 public:
     virtual void DrawHUD() override;
 private:
-    void Label(const FString& Text, float X, float Y, FLinearColor Color, float Scale, bool bCenter = false);
+    // Condensed titling face for labels and titles; Roboto for speech and running text.
+    void Label(const FString& Text, float X, float Y, FLinearColor Color, float Scale, bool bCenter = false, bool bSpeech = false);
+    FVector2D Measure(const FString& Text, float Scale, bool bSpeech = false) const;
 };

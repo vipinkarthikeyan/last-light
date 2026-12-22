@@ -1,8 +1,8 @@
 # Last Light: Killian Court
 
 An Unreal Engine 5.9 C++ zombie-survival game set on a fictional, post-apocalyptic version of the MIT campus
-in Cambridge, Massachusetts: late fall, 41 days after the outbreak. You hold Killian Court with two dogs,
-a German Shepherd and a Husky, and keep the last light on.
+in Cambridge, Massachusetts. For forty-one nights a man broadcast from the Great Dome and kept its floodlights
+burning. It is Day 44, the Dome is dark, and you have followed his voice, and his two dogs, to find out why.
 
 ![The Great Dome at dawn](Docs/Screenshots/dome_dawn.jpg)
 
@@ -97,14 +97,13 @@ The world is generated when Play starts (the editor viewport is initially empty)
 
 The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets your run.
 
-- **F1** starts the story. Follow the gold marker to the gangway and hold E at the dock supplies.
-  Return to Memorial Drive, restore power and reach Field School. Hold E to rescue the students
-  using one field kit or 15 health. G leaves them behind. Follow the ramp into B2, retrieve
-  the recording and exit by the far ramp. Take Harvard Bridge to the radio. Return to the
-  Cambridge approach, climb the rooftop stairs, survive until the flight arrives and hold E on the H.
-  The dock is quiet. After you collect the supplies, up to six infected can be alive at once.
-  Regular spawns are six seconds apart. During extraction the limit rises to nine and
-  regular spawns are three seconds apart.
+- **F1** starts the story: seven chapters from sundown to the dead of night, fully voiced and subtitled.
+  Follow the voice on channel four to the sailing dock, restore the drive's power, decide what to do about
+  the two students behind a closet door, search his lab in B2, call for help from Harvard Bridge, hold the
+  rooftop pad, and finish at the Dome (`Source/LastLight/Story.cpp`).
+- **Pacing:** infected arrive in packs of one to four with quiet between them. When pressure peaks they are held
+  back for 20 seconds. The quiet has its own events: footsteps, a figure that is gone when you look again, the
+  dogs growling at nothing, a torch that cuts out.
 - **F2** starts six waves in Killian Court. Seal the Dome to win.
 - **F3** starts free roam without enemies. Run across Harvard Bridge to the Esplanade or press
   M to cycle through eight landmarks. F4 hides the HUD and weapon. F6 cycles dynamic weather,
@@ -114,6 +113,12 @@ The game starts in Day 41 at the MIT sailing pavilion. Switching modes resets yo
   Release Shift to recover stamina. Press V to escape a grab.
 - **Infected** include drifters, stalkers, screamers, brutes, sleepers and pack hunters.
   Hit a screamer before its call finishes. Brutes break barricades. Leg hits slow pursuit.
+
+## Checks and captures
+
+- `Tools/check.ps1` runs all seven automated gameplay checks headless, three at a time (about a minute).
+- `Tools/look.ps1 [-Shots dock,court,...]` captures the player's view of each chapter into `Saved/Look`.
+- `Tools/story_audio.py` mixes and imports the campaign's voices and score cues (`Content/Audio/Story`).
 
 ## Wave defense
 

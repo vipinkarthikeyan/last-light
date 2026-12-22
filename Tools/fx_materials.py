@@ -80,7 +80,7 @@ float t = T + S * 13.7;
 float w = Ns.Fbm(float3(x * 1.5 + S, y * 1.9 - t * 1.7, t * .3 + S));
 float n = Ns.Fbm(float3(x * 2.6 + (w - .5) * 1.5, pow(y, 1.25) * 3.1 - t * 2.6, t * .55 + S * 2));
 float sway = (w - .5) * .6 * y + sin(t * 1.9 + S) * .05 * y;
-float width = lerp(.6, .06, pow(saturate(y), .75));
+float width = lerp(.78, .2, pow(saturate(y), 1.15)) * (.72 + .56 * Ns.N(float3(x * 2.2 + S, y * 2.4 - t * 2.1, S)));
 float env = saturate(1 - abs(x - sway) / width);
 env = env * env * (3 - 2 * env);
 // Noise eats the envelope harder toward the tip: separate licks tear away and burn out.

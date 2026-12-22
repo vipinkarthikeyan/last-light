@@ -12,6 +12,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkyLight.h"
+#include "Engine/PostProcessVolume.h"
 
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -39,6 +40,7 @@ void ACharlesWeather::BeginPlay()
         if (L->Intensity>0) Sun=L; else Moon=L;
     }
     for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It) Fog=It->GetComponent();
+    for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It) Post=*It;
     for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It) Sky=It->GetLightComponent();
     for (TActorIterator<AVolumetricCloud> It(GetWorld()); It; ++It) Cloud=It->FindComponentByClass<UVolumetricCloudComponent>();
     TArray<AActor*> Owners;
@@ -97,9 +99,27 @@ void ACharlesWeather::Tick(float Dt)
     const FVector Eye=View && View!=Player ? View->GetActorLocation() : Player->GetPawnViewLocation();
     if (FVector::DistSquared(Eye,GetActorLocation())>FMath::Square(800.)) LightTimer=0;
     const float Front=FMath::SmoothStep(-.36f,.84f,FMath::Sin(Clock*.026f-.15f)+.17f*FMath::Sin(Clock*.103f));
-    Storm=FMath::FInterpConstantTo(Storm,Preset==0?Front:Preset==2?1.f:0.f,Dt,.24f);
+    Storm=FMath::FInterpConstantTo(Storm,Preset==0?(StormTarget>=0?StormTarget:Front):Preset==2?1.f:0.f,Dt,.24f);
     const float Gust=FMath::PerlinNoise1D(Clock*.48f)*.85f+.44f*FMath::Sin(Clock*.65f);
-    const float Day=Preset==3 ? 0.f : FMath::SmoothStep(-.22f,.43f,FMath::Sin(.32f+Clock*(2*PI/900.f)));
+    float Day=Preset==3 ? 0.f : FMath::SmoothStep(-.22f,.43f,FMath::Sin(.32f+Clock*(2*PI/900.f)));
+    if (Preset==0 && DayTarget>=0)
+    {
+        // The first call lands on the hour; after that the light goes out of the sky over a minute or so.
+        DayNow=DayNow<0 ? DayTarget : FMath::FInterpConstantTo(DayNow,DayTarget,Dt,.004f);
+        Day=DayNow;
+    }
+    else DayNow=-1;
+    if (Post)
+    {
+        // Night is exposed for the torch, not lifted into day.
+        static float NightEV=[]{ float V=1.5f; FParse::Value(FCommandLine::Get(),TEXT("GameEV="),V); return V; }();
+        const float Night=(1-FMath::SmoothStep(.02f,.3f,Day))*(Preset==0 && DayTarget>=0 ? 1.f : 0.f);
+        Post->Settings.AutoExposureMinBrightness=FMath::Lerp(4.f,NightEV,Night);
+        Post->Settings.AutoExposureMaxBrightness=FMath::Lerp(13.f,NightEV+.9f,Night);
+        Post->Settings.FilmGrainIntensity=FMath::Lerp(.06f,.16f,Night);
+        Post->Settings.VignetteIntensity=FMath::Lerp(.22f,.42f,Night);
+        Post->Settings.LocalExposureShadowContrastScale=FMath::Lerp(.72f,1.f,Night);
+    }
     Daylight=Day*(1-.45f*Storm);
     const float WaterDistance=FMath::Max(0.,FMath::Max(Eye.X+20000.,-73500.-Eye.X));
     const float Shore=1-FMath::SmoothStep(300.f,3600.f,WaterDistance);
@@ -152,7 +172,7 @@ void ACharlesWeather::Tick(float Dt)
         {
             Sun->SetWorldRotation(FRotator(-4-26*Day, -54+Clock*.4,0));
             Sun->SetIntensity(Day*(26-21*Storm));
-            Sun->SetLightColor(FMath::Lerp(FLinearColor(1,.88f,.74f),FLinearColor(.68f,.78f,.96f),Storm));
+            Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(1,.47f,.2f),FLinearColor(1,.88f,.74f),FMath::SmoothStep(.1f,.6f,Day)),FLinearColor(.68f,.78f,.96f),Storm));
         }
         if (Sky) Sky->SetIntensity((.65f+2.3f*Day)*SkyBoost);
         if (Cloud) Cloud->SetLayerBottomAltitude(2.35f-Storm*1.65f);
@@ -189,6 +209,8 @@ void ACharlesWeather::Tick(float Dt)
         if (P.X<-1200) P.X+=2400;
         if (P.Y>1200) P.Y-=2400;
         if (P.Y<-1200) P.Y+=2400;
+        // Nothing falls through the lens.
+        if (P.SizeSquared2D()<FMath::Square(150.)) { const FVector Out=P.GetSafeNormal2D()*150; P.X=Out.X; P.Y=Out.Y; }
         D.SetLocation(P);
         D.SetRotation(Rotation);
     }

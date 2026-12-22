@@ -39,6 +39,11 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ShaderCompiler.h"
+#include "Engine/Canvas.h"
+#include "CanvasItem.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Fonts/FontMeasure.h"
+#include "Rendering/SlateRenderer.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -126,12 +131,13 @@ AStudentCharacter::AStudentCharacter()
     Camera->SetFirstPersonScale(.6f);
     Flashlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Flashlight"));
     Flashlight->SetupAttachment(Camera);
-    Flashlight->SetRelativeLocation(FVector(15, 15, -15));
+    Flashlight->SetRelativeLocation(FVector(62, 16, -12));   // ahead of the hands, so it never burns them out
     Flashlight->SetIntensityUnits(ELightUnits::Candelas);
     Flashlight->SetIntensity(380.f);
-    Flashlight->SetAttenuationRadius(2400.f);
-    Flashlight->SetInnerConeAngle(9.f);
-    Flashlight->SetOuterConeAngle(22.f);
+    Flashlight->SetAttenuationRadius(5200.f);
+    Flashlight->SetInnerConeAngle(5.f);
+    Flashlight->SetOuterConeAngle(25.f);
+    Flashlight->SetVolumetricScatteringIntensity(.55f);
     Flashlight->SetLightColor(FLinearColor(1.f, .93f, .82f));
     Flashlight->SetSourceRadius(3.f);
 
@@ -157,7 +163,7 @@ AStudentCharacter::AStudentCharacter()
     Muzzle->SetAttenuationRadius(900.f);
     Muzzle->SetIntensity(0.f);
     Muzzle->SetCastShadows(false);
-    auto* Fill = CreateDefaultSubobject<UPointLightComponent>(TEXT("CharacterFill"));
+    Fill = CreateDefaultSubobject<UPointLightComponent>(TEXT("CharacterFill"));
     Fill->SetupAttachment(Camera);
     Fill->SetRelativeLocation(FVector(-60, 40, 80));
     Fill->SetIntensityUnits(ELightUnits::Candelas);
@@ -168,7 +174,7 @@ AStudentCharacter::AStudentCharacter()
     Fill->SetLightingChannels(false, true, false);
     // A broad, cool bounce only on characters. Keep the backlit silhouettes
     // legible across the court without bleaching faces at arm's length.
-    auto* Bounce = CreateDefaultSubobject<UPointLightComponent>(TEXT("SkyBounce"));
+    Bounce = CreateDefaultSubobject<UPointLightComponent>(TEXT("SkyBounce"));
     Bounce->SetupAttachment(Camera);
     Bounce->SetRelativeLocation(FVector(-620, -210, 250));
     Bounce->SetIntensityUnits(ELightUnits::Candelas);
@@ -177,6 +183,17 @@ AStudentCharacter::AStudentCharacter()
     Bounce->SetLightColor(FLinearColor(.75f,.84f,1.f));
     Bounce->SetCastShadows(false);
     Bounce->SetLightingChannels(false, true, false);
+    // Spill from the torch and the sky onto the hands.
+    auto* Hands = CreateDefaultSubobject<UPointLightComponent>(TEXT("HandFill"));
+    Hands->SetupAttachment(Camera);
+    Hands->SetRelativeLocation(FVector(6, -14, 16));
+    Hands->SetIntensityUnits(ELightUnits::Candelas);
+    Hands->SetIntensity(.55f);
+    Hands->SetAttenuationRadius(110);
+    Hands->SetSourceRadius(9);
+    Hands->SetLightColor(FLinearColor(.82f, .88f, 1.f));
+    Hands->SetCastShadows(false);
+    Hands->SetVolumetricScatteringIntensity(0);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     Tracer = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Tracer"));
@@ -221,6 +238,9 @@ void AStudentCharacter::BeginPlay()
         const FString N = S.ToString();
         if (N.Equals(TEXT("HandGrip_R"), ESearchCase::IgnoreCase)) HandSocket = S;
     }
+    if (auto* Worn = Hero::Mat(TEXT("M_Survivor")))
+        for (int32 I = 0; I < Arms->GetNumMaterials(); ++I) Arms->SetMaterial(I, Worn);
+    UE_LOG(LogTemp, Display, TEXT("FP wrist %s"), *Arms->GetBoneLocation(TEXT("hand_r"), EBoneSpaces::ComponentSpace).ToString());
     if (HandSocket == NAME_None) HandSocket = TEXT("hand_r");
     UE_LOG(LogTemp, Display, TEXT("FP arms: hand socket %s (sockets: %s)"), *HandSocket.ToString(), *Sockets);
     Gun->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
@@ -413,7 +433,11 @@ void AStudentCharacter::Equip(EWeapon W)
             FVector Grip = B.GetCenter();
             Grip[Axis] = S.bFlipGrip ? B.Max[Axis] - 6.f : B.Min[Axis] + 6.f;
             const FQuat Q = FQuat::FindBetweenNormals(Long, FVector(0, 0, 1));
-            Weapon->SetRelativeTransform(FTransform(Q, -Q.RotateVector(Grip)));
+            float Tip = 26, Cant = -30;
+            FParse::Value(FCommandLine::Get(), TEXT("MeleeTip="), Tip);
+            FParse::Value(FCommandLine::Get(), TEXT("MeleeCant="), Cant);
+            const FQuat Grasp = FRotator(Tip, 0, Cant).Quaternion() * Q;
+            Weapon->SetRelativeTransform(FTransform(Grasp, -Grasp.RotateVector(Grip)));
         }
         PlayArms(IdleClip(), true);
     }
@@ -495,13 +519,21 @@ void AStudentCharacter::Tick(float Dt)
     BobTime += Dt * (2.f + SpeedFactor * 7.f);
     Sway = FMath::Vector2DInterpTo(Sway, FVector2D::ZeroVector, Dt, 6.f);
     const float Calm = 1.f - .85f * AimAlpha + Infection*.005f;
-    const FVector Hip(0.f, 9.f, -7.f);
+    FVector Hip(0.f, 9.f, -7.f);
+    if (!S.bRanged)
+    {
+        Hip = FVector(14, 0, 1);
+        FParse::Value(FCommandLine::Get(), TEXT("MeleeX="), Hip.X);
+        FParse::Value(FCommandLine::Get(), TEXT("MeleeY="), Hip.Y);
+        FParse::Value(FCommandLine::Get(), TEXT("MeleeZ="), Hip.Z);
+    }
     const float Thrust = FMath::Sin(PI * ShoveTime / .34f);
     const FVector Bob(Thrust * 27.f - Recoil * (S.bAuto ? 3.f : 6.f),
                       FMath::Sin(BobTime) * 1.2f * (.25f + SpeedFactor) * Calm - Sway.X * Calm,
                       FMath::Abs(FMath::Cos(BobTime)) * -1.4f * (.25f + SpeedFactor) * Calm + Sway.Y * Calm);
     Arms->SetRelativeLocation(ArmsBase + Hip * (1.f - AimAlpha) + Bob + ArmsNudge);
     Arms->SetRelativeRotation(FRotator(Recoil * 2.5f + Thrust * 8, -90.f + Sway.X * .8f * Calm, -Thrust * 14));
+    TickFeel(Dt);
     TickWater(Dt);
     if (GetActorLocation().Z < -900 && Health>0 && !bGodMode)
     {
@@ -1158,6 +1190,11 @@ void ACampusZombie::Tick(float Dt)
     CallCooldown-=Dt;
     VaultCooldown-=Dt;
 
+    if (bWatcher)
+    {
+        SetActorRotation(FRotator(0, Direction.Rotation().Yaw, 0));
+        return;
+    }
     if (!bAware)
     {
         // Lurking or feeding: notices the player by proximity, by sight, or eventually by scent.
@@ -2298,6 +2335,14 @@ void ACampusGameMode::TickFlare(float Dt)
 void ACampusGameMode::ResetRound()
 {
     if (InCinematic()) EndCinematic(true);
+    StopVoices();
+    Spool = StageAge = LabTrap = Pressure = Relief = Calm = TorchFail = 0;
+    LastHealth = 100;
+    DreadTimer = 14;
+    BeatMask = DreadStep = 0;
+    bTorchFace = false;
+    Watcher.Reset();
+    if (Weather) Weather->DayNow = -1;
     for (auto* Dog : Dogs) if (IsValid(Dog)) Dog->Destroy();
     Dogs.Reset();
     bHeel = false;
@@ -2394,6 +2439,8 @@ void ACampusGameMode::ResetRound()
         }
     }
     PlacePickups();
+    BuildStorySet();
+    SetMood();
     if (Run!=ERun::Waves)
     {
         BeginStory(Player);
@@ -2481,7 +2528,7 @@ int32 ACampusGameMode::Alive(bool bIncludeFeeders) const
 bool ACampusGameMode::CanSpawnInfected() const
 {
     if (bWon || InCinematic()) return false;
-    if (Run == ERun::Story) return Stage > 0 && Alive() < (Stage == 5 ? 9 : 6);
+    if (Run == ERun::Story) return Stage > 0 && Alive() < (Spool > 0 ? 12 : Stage == 5 ? 9 : 6);
     if (Run != ERun::Waves) return false;
     // Reserve room for the feeder to wake without making it a required kill.
     if (Phase == EPhase::Barricade) return Alive(true) < 5;
@@ -2492,6 +2539,7 @@ void ACampusGameMode::StartWave()
 {
     Zombies.RemoveAll([](const ACampusZombie* Z) { return !IsValid(Z); });   // removed corpses
     ++Wave;
+    SetMood();
     ToSpawn = WaveSize(Wave);
     SpawnTimer = 0.f;
     Phase = EPhase::Fighting;
@@ -2893,6 +2941,7 @@ void ACampusGameMode::Tick(float Dt)
     TickBlood(Dt);
     const float RealDt = Dt / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), .001f);
     TickCinematic(RealDt);
+    TickVoices(RealDt);
     if (!InCinematic()) CineGrace = FMath::Max(0.f, CineGrace - RealDt);
     if (FParse::Param(FCommandLine::Get(), TEXT("Trailer"))) TickTrailer(RealDt);
     if (FParse::Param(FCommandLine::Get(), TEXT("VerifyCinematics")))
@@ -2995,7 +3044,7 @@ void ACampusGameMode::Tick(float Dt)
             if (IsValid(Z) && Z->IsAlive() && Z->bAware)
                 Tension=FMath::Max(Tension,1.f-float(FVector::Distance(Z->GetActorLocation(),Player->GetActorLocation()))/2250.f);
         Weather->Danger=bWon ? 0 : FMath::Clamp(Tension+(Player->Health<35 ? .4f : 0.f),0.f,1.f);
-        Weather->Evacuation=Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
+        Weather->Evacuation=Stage==6 ? 0.f : Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
             : Stage==5 ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0.f;
     }
     if (InCinematic()) return;
@@ -3318,13 +3367,27 @@ void ACampusGameMode::PlaceVictims()
 }
 
 // ================================================================== HUD
-void ACampusHUD::Label(const FString& Text, float X, float Y, FLinearColor Color, float Scale, bool bCenter)
+static FSlateFontInfo Face(float Scale, bool bSpeech)
 {
-    UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-    float W = 0, H = 0;
-    if (bCenter) { GetTextSize(Text, W, H, Font, Scale); X -= W / 2; }
-    DrawText(Text, FLinearColor(0, 0, 0, Color.A * .7f), X + 1.5f, Y + 1.5f, Font, Scale);
-    DrawText(Text, Color, X, Y, Font, Scale);
+    static const FString Titling = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fonts/BebasNeue-Regular.ttf"));
+    static const FString Speech = FPaths::ConvertRelativePathToFull(FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Medium.ttf"));
+    return FSlateFontInfo(bSpeech ? Speech : Titling, (bSpeech ? 13.f : 14.5f) * Scale);
+}
+
+FVector2D ACampusHUD::Measure(const FString& Text, float Scale, bool bSpeech) const
+{
+    return FSlateApplication::IsInitialized()
+        ? FVector2D(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Face(Scale, bSpeech))) : FVector2D::ZeroVector;
+}
+
+void ACampusHUD::Label(const FString& Text, float X, float Y, FLinearColor Color, float Scale, bool bCenter, bool bSpeech)
+{
+    if (!Canvas || Text.IsEmpty() || Color.A <= .004f) return;
+    if (bCenter) X -= Measure(Text, Scale, bSpeech).X / 2;
+    FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Text), Face(Scale, bSpeech), Color);
+    Item.EnableShadow(FLinearColor(0, 0, 0, Color.A * .8f), FVector2D(1.5f, 1.5f));
+    Item.BlendMode = SE_BLEND_Translucent;
+    Canvas->DrawItem(Item);
 }
 
 void ACampusHUD::DrawHUD()
@@ -3345,6 +3408,13 @@ void ACampusHUD::DrawHUD()
         const float Bar = Matte * FMath::InterpEaseInOut(0.f, 1.f, GM->CineBars, 2.f);
         DrawRect(FLinearColor::Black, 0, 0, W, Bar);
         DrawRect(FLinearColor::Black, 0, H - Bar, W, Bar);
+    }
+    // Speech, wherever the camera is.
+    if (!GM->SubText.IsEmpty() && !Player->bCleanView)
+    {
+        const float Y = GM->InCinematic() ? H - FMath::Max(Matte, 60 * S) - 66 * S : H * .8f;
+        Label(GM->SubSpeaker, W / 2, Y, Warm, 1.02f * S, true);
+        Label(GM->SubText, W / 2, Y + 25 * S, FLinearColor(.97f, .97f, .95f, 1), 1.35f * S, true, true);
     }
     if (GM->InCinematic())
     {
@@ -3385,18 +3455,26 @@ void ACampusHUD::DrawHUD()
         const float Angle=FMath::FindDeltaAngleDegrees(Player->GetControlRotation().Yaw,To.Rotation().Yaw);
         const TCHAR* Direction=FMath::Abs(Angle)>145 ? TEXT("BEHIND") : Angle<-15 ? TEXT("< LEFT") :
             Angle>15 ? TEXT("RIGHT >") : TEXT("AHEAD");
-        DrawRect({.009f,.019f,.026f,.69f},M-13*S,M-9*S,443*S,83*S);
-        DrawRect(Warm,M-13*S,M-9*S,3*S,83*S);
-        Label(FString::Printf(TEXT("DAY 41     /     0%d     +     %dm   %s"),GM->Stage+1,
-            FMath::RoundToInt(float(To.Size()/100)),Direction),M,M,Warm,.84f*S);
-        Label(GM->Task(),M,M+31*S,Soft,1.1f*S);
-        if (GM->Rescue>0)
-            Label(FString::Printf(TEXT("RESCUE    %02ds"),FMath::CeilToInt(GM->Rescue)),W/2,M,Warm,1.25f*S,true);
-        else if (GM->AtTask(P))
+        // The objective speaks when it changes, on Tab, and when the player is lost; then it gets out of the way.
+        const float Show=FMath::Max(Player->bPack ? 1.f : 0.f,FMath::Clamp(FMath::Min(GM->StageAge*2,11.f-GM->StageAge),0.f,1.f));
+        DrawRect(FLinearColor(Warm.R,Warm.G,Warm.B,Show),M-13*S,M+2*S,3*S,58*S);
+        Label(FString::Printf(TEXT("DAY 44     %dm   %s"),FMath::RoundToInt(float(To.Size()/100)),Direction),M,M,FLinearColor(Warm.R,Warm.G,Warm.B,Show),1.05f*S);
+        Label(GM->Task(),M,M+25*S,FLinearColor(Soft.R,Soft.G,Soft.B,Show),1.75f*S);
+        if (GM->Spool>0)
         {
-            const TCHAR* Prompt=GM->Stage!=2 ? TEXT("HOLD E") : Player->Kits>0 ?
-                TEXT("HOLD E    Rescue with 1 kit      /      G    Leave them") :
-                TEXT("HOLD E    Rescue for 15 health      /      G    Leave them");
+            const float Done=1-GM->Spool/ACampusGameMode::SpoolTime;
+            Label(TEXT("THE LAST LIGHT"),W/2,M,Warm,1.3f*S,true);
+            DrawRect({0,0,0,.55f},W/2-190*S,M+32*S,380*S,4*S);
+            DrawRect(Warm,W/2-190*S,M+32*S,380*S*Done,4*S);
+            if (FVector::Dist2D(P,FVector(300,0,0))>2600) Label(TEXT("RETURN TO THE GENERATOR"),W/2,M+46*S,FLinearColor(1,.25f,.12f),1.2f*S,true);
+        }
+        if (GM->Rescue>0)
+            Label(FString::Printf(TEXT("HELICOPTER INBOUND    %02d"),FMath::CeilToInt(GM->Rescue)),W/2,M,Warm,1.4f*S,true);
+        else if (GM->Spool<=0 && GM->AtTask(P))
+        {
+            const TCHAR* Prompt=GM->Stage==6 ? TEXT("HOLD E    START THE GENERATOR") : GM->Stage==3 ? TEXT("HOLD E    PLAY HIS RECORDER") :
+                GM->Stage!=2 ? TEXT("HOLD E") : Player->Kits>0 ? TEXT("HOLD E    PASS THEM YOUR KIT        G    WALK AWAY") :
+                TEXT("HOLD E    TEAR UP YOUR OWN BANDAGES  (15 HEALTH)        G    WALK AWAY");
             Label(Prompt,W/2,H*.61f,Warm,1.14f*S,true);
             DrawRect({0,0,0,.55f},W/2-120*S,H*.66f,240*S,4*S);
             DrawRect(Warm,W/2-120*S,H*.66f,240*S*GM->Hold/1.35f,4*S);
@@ -3407,7 +3485,8 @@ void ACampusHUD::DrawHUD()
             if (Screen.Y>110*S && Screen.Y<H-140*S)
             {
                 for (int I : {-1,1}) for (int J : {-1,1})
-                    DrawLine(Screen.X+I*9*S,Screen.Y,Screen.X,Screen.Y+J*9*S,Warm,2*S);
+                    DrawLine(Screen.X+I*7*S,Screen.Y,Screen.X,Screen.Y+J*7*S,FLinearColor(Warm.R,Warm.G,Warm.B,.75f),1.5f*S);
+                Label(FString::Printf(TEXT("%dm"),FMath::RoundToInt(float(To.Size()/100))),Screen.X,Screen.Y+11*S,FLinearColor(Warm.R,Warm.G,Warm.B,.7f),.8f*S,true);
             }
         }
     }
@@ -3479,36 +3558,38 @@ void ACampusHUD::DrawHUD()
             Label(TEXT("J   Fetch kit       L   Fetch ammo"),X,Y+348*S,Warm,.95f*S);
         }
     }
-    // Health, bottom left.
-    const float BarW = 280 * S, BarY = H - M - 8 * S;
-    DrawRect(FLinearColor(0, 0, 0, .45f), M, BarY, BarW, 6 * S);
-    DrawRect(Player->bWinded ? Warm : FLinearColor(.29f,.68f,.68f),M,BarY-8*S,BarW*Player->Energy/100.f,3*S);
-    if (Player->Infection>0)
-        Label(FString::Printf(TEXT("INFECTION  %d%%     H   Treat"),FMath::CeilToInt(Player->Infection)),M,BarY-94*S,Warm,.88f*S);
+    // Body and tools, bottom left: shown when they matter.
+    const float BarW = 230 * S, BarY = H - M - 6 * S;
     const float Frac = Player->Health / 100.f;
-    DrawRect(FMath::Lerp(FLinearColor(.75f, .08f, .05f), FLinearColor(.85f, .88f, .9f), Frac), M, BarY, BarW * Frac, 6 * S);
-    Label(FString::Printf(TEXT("HEALTH  %d"), FMath::RoundToInt(Player->Health)), M, BarY - 33 * S, Soft, .85f * S);
-
-    const FString Utility = GM->FlareTime > 0 ? FString::Printf(TEXT("LURE  %.1fs"), GM->FlareTime)
-        : FString::Printf(TEXT("[Q]  FLARE  %d"), Player->Flares);
-    Label(Utility, M, BarY - 60*S, GM->FlareTime > 0 ? Warm : Soft, .85f*S);
-    Label(Player->ShoveCooldown > 0 ? FString::Printf(TEXT("SHOVE  %.1fs"), Player->ShoveCooldown) : TEXT("[V]  SHOVE"),
-        M + 148*S, BarY - 60*S, Player->ShoveCooldown > 0 ? Dim : Soft, .85f*S);
+    const bool bTools = GM->PlayTime < 45 || Player->bPack || GM->FlareTime > 0;
+    if (Player->Health < 99.5f || Player->bPack || Player->Energy < 99)
+    {
+        DrawRect(FLinearColor(0, 0, 0, .45f), M, BarY, BarW, 5 * S);
+        DrawRect(FMath::Lerp(FLinearColor(.75f, .06f, .03f), FLinearColor(.85f, .88f, .9f), Frac), M, BarY, BarW * Frac, 5 * S);
+        DrawRect(Player->bWinded ? Warm : FLinearColor(.5f,.62f,.66f,.8f),M,BarY-6*S,BarW*Player->Energy/100.f,2*S);
+    }
+    if (Player->Infection>0)
+        Label(FString::Printf(TEXT("INFECTION %d%%    H  TREAT"),FMath::CeilToInt(Player->Infection)),M,BarY-34*S,Warm,1.05f*S);
+    if (bTools)
+    {
+        Label(GM->FlareTime > 0 ? FString::Printf(TEXT("LURE %.0f"), GM->FlareTime) : FString::Printf(TEXT("Q  FLARE x%d"), Player->Flares),
+            M, BarY - 60*S, GM->FlareTime > 0 ? Warm : Dim, 1.05f*S);
+        Label(Player->ShoveCooldown > 0 ? TEXT("V  ...") : TEXT("V  SHOVE"), M + 118*S, BarY - 60*S, Dim, 1.05f*S);
+    }
 
     // Weapon, bottom right.
     const FWeaponSpec& Spec = WeaponSpec(Player->Current);
     FString Weapon = Spec.Name;
-    float TW = 0, TH = 0;
-    GetTextSize(Weapon, TW, TH, GEngine->GetMediumFont(), 1.05f * S);
-    Label(Weapon, W - M - TW, H - M - 30 * S, Soft, 1.05f * S);
+    float TW = Measure(Weapon, 1.25f * S).X;
+    Label(Weapon, W - M - TW, H - M - 34 * S, Soft, 1.25f * S);
     FString Slots;
     for (int32 I = 0; I < int32(EWeapon::Count); ++I)
         if (Player->Owned[I]) Slots += FString::Printf(TEXT("%d  "), I + 1);
     const FString Sub = Spec.bRanged
         ? (Player->Reloading > 0 ? FString::Printf(TEXT("%s RELOADING"), *Slots) : FString::Printf(TEXT("%s %d / %d"), *Slots, Player->Clip, Player->Ammo))
         : (Player->Ammo > 0 ? FString::Printf(TEXT("%s ROUNDS %d"), *Slots, Player->Ammo) : Slots);
-    GetTextSize(Sub, TW, TH, GEngine->GetMediumFont(), .8f * S);
-    Label(Sub, W - M - TW, H - M - 4 * S, Dim, .8f * S);
+    TW = Measure(Sub, S).X;
+    Label(Sub, W - M - TW, H - M - 8 * S, Dim, S);
 
     // Crosshair and hit marker.
     const FLinearColor Cross(1, 1, 1, .8f);
@@ -3530,16 +3611,23 @@ void ACampusHUD::DrawHUD()
     if (GM->BannerTime > 0)
     {
         const float A = FMath::Clamp(GM->BannerTime, 0.f, 1.f);
-        Label(GM->Banner, W / 2, H * .3f, FLinearColor(Warm.R, Warm.G, Warm.B, A), 1.9f * S, true);
+        Label(GM->Banner, W / 2, H * .27f, FLinearColor(Warm.R, Warm.G, Warm.B, A), 3.f * S, true);
     }
     if (GM->ToastTime > 0)
-        Label(GM->Toast, W / 2, H * .72f, FLinearColor(Soft.R, Soft.G, Soft.B, FMath::Clamp(GM->ToastTime, 0.f, 1.f)), .95f * S, true);
+        Label(GM->Toast, W / 2, H * .7f, FLinearColor(Soft.R, Soft.G, Soft.B, FMath::Clamp(GM->ToastTime, 0.f, 1.f)), 1.05f * S, true, true);
     if (GM->PlayTime < 14 && !GM->bCapture)
         Label(TEXT("LMB attack   RMB aim   R reload   1-6 weapons   SHIFT sprint   F torch   E interact"),
             W / 2, H - M - 4 * S, Dim, .75f * S, true);
 
-    if (Player->DamageFeedback > 0)
-        DrawRect(FLinearColor(.55f, .01f, 0, Player->DamageFeedback * .55f), 0, 0, W, H);
+    const float Wound = FMath::Clamp(Player->DamageFeedback * 1.5f + FMath::Max(0.f, .45f - Frac) * (1.1f + .35f * FMath::Sin(GM->Elapsed * 5.f)), 0.f, .8f);
+    if (Wound > .01f)
+        for (int32 I = 0; I < 22; ++I)
+        {
+            const float D = H * .011f * I, T = H * .011f, A = Wound * FMath::Square(1 - I / 22.f);
+            const FLinearColor Red(.32f, .004f, 0, A);
+            DrawRect(Red, D, D, W - 2 * D, T); DrawRect(Red, D, H - D - T, W - 2 * D, T);
+            DrawRect(Red, D, D + T, T, H - 2 * D - 2 * T); DrawRect(Red, W - D - T, D + T, T, H - 2 * D - 2 * T);
+        }
     if (GM->Barricade > 0 && !GM->bWon)
     {
         DrawRect(FLinearColor(0, 0, 0, .5f), W / 2 - 151 * S, H * .66f, 302 * S, 6 * S);
@@ -3548,10 +3636,10 @@ void ACampusHUD::DrawHUD()
     if (Player->Health <= 0 || GM->bWon)
     {
         DrawRect(FLinearColor(0, 0, 0, .65f), 0, 0, W, H);
-        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("EVACUATED") : TEXT("THE DOME IS SEALED")) : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .42f, Warm, 2.2f * S, true);
-        Label(FString::Printf(TEXT("%s  -  %d KILLS  -  PRESS R TO PLAY AGAIN"),
-            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("CONVOY SAVED") : TEXT("CONVOY LOST")) : TEXT("DAY 41")) :
+        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("FOR WHOEVER COMES NEXT") : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? TEXT("THE CHANNEL GOES QUIET") : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Warm, 3.6f * S, true);
+        Label(FString::Printf(TEXT("%s     %d KILLS     R  PLAY AGAIN"),
+            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : TEXT("DAY 44")) :
                 GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills),
-            W / 2, H * .5f, Soft, 1.f * S, true);
+            W / 2, H * .5f, Soft, 1.3f * S, true);
     }
 }

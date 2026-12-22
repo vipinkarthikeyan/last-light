@@ -55,7 +55,7 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
         auto& Dawn = Dolly({-21120,23560,188},{-21230,24400,288},{-57700,58000,1770},59,4.4f,8);
         Dawn.Arc={65,0,42};
         Dawn.Title=TEXT("L A S T   L I G H T");
-        Dawn.Subtitle=TEXT("DAY 41     /     CHARLES RIVER");
+        Dawn.Subtitle=TEXT("DAY 44     /     THREE NIGHTS BEHIND HIM");
         auto& Sign = Dolly({-20061,25602,90},{-20170,25620,155},{-20500,26472,94},47,3.1f,2);
         Sign.NearFocus={-20121,25812,47};
         Sign.bPullFocus=true;
@@ -91,6 +91,18 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
         Flight.Track=Aircraft;
         Flight.TrackOffset={-80,0,0};
         Flight.Arc={-140,0,60};
+        break;
+    }
+    case ECine::Light:
+    {
+        auto& Rise = Dolly({-9300,-760,240},{-9000,-620,1900},{4200,0,2350},30,6.f,5.6f);
+        Rise.LookTo={5800,0,3450};
+        // The dead stand on the lawn with their faces turned up to it.
+        auto& Crowd = Dolly({-3600,-900,60},{-3300,-500,130},{4200,0,1700},46,5.2f,4);
+        Crowd.LookTo={5400,0,2700};
+        auto& City = Dolly({-2600,-6800,6800},{-700,-5100,5700},{6500,0,3450},44,7.6f,8);
+        City.Title=TEXT("L A S T   L I G H T");
+        City.Subtitle=bSaved ? TEXT("DAY 44     /     SOMEBODY ANSWERED") : TEXT("DAY 44     /     ONE OF YOU WALKED AWAY");
         break;
     }
     case ECine::Departure:
@@ -267,6 +279,7 @@ void ACampusGameMode::PlayCinematic(ECine Type)
     case ECine::Prologue:
     case ECine::Power:
     case ECine::Inbound:
+    case ECine::Light:
     case ECine::Departure: BuildStoryShots(Type); break;
     case ECine::WaveStart: BuildWaveStart(CineShots, P); break;
     case ECine::WaveClear: BuildWaveClear(CineShots, P, Player->Kills - WaveKillBase, WaveClock); break;
@@ -519,7 +532,7 @@ void ACampusGameMode::TickCinematic(float RealDt)
 void ACampusGameMode::SkipCinematic()
 {
     if (!InCinematic()) return;
-    if (Cine==ECine::Departure)
+    if (Cine==ECine::Departure || Cine==ECine::Light)
     {
         // Leave the same river vista under the result screen even when skipped on the pad.
         BeginShot(CineShots.Num()-1);
@@ -538,7 +551,7 @@ void ACampusGameMode::EndCinematic(bool bRestoreView)
     if (DogFill) DogFill->SetVisibility(false);
     if (bGridPending) { SwitchGrid(true); bGridPending=false; }
     if (Cine==ECine::Inbound) PoseAircraft(Rescue);
-    const bool bFinal = Cine==ECine::Departure;
+    const bool bFinal = Cine==ECine::Departure || Cine==ECine::Light;
     Cine = ECine::None;
     CineShot = -1;
     CineTitleAlpha = 0;

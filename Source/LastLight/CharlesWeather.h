@@ -22,6 +22,9 @@ public:
     float FogExtra = 0;      // trailer: extra fog density so beams, flares and floods carry
     float MoonScale = 1;     // trailer: dims the moon so a practical (the Dome's floods) carries the night
     int32 Preset = 0;
+    float DayTarget = -1, StormTarget = -1;   // the story and waves set the hour; below zero the sky runs itself
+    float DayNow = -1;
+    UPROPERTY() class APostProcessVolume* Post = nullptr;
 private:
     float Music=0;
     float FlashTime = 0, ThunderDelay = 0, NextFlash = 8, LightTimer = 0;

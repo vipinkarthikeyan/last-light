@@ -16,8 +16,8 @@
 namespace
 {
 ACampusGameMode* RulesFor(AActor* A) { return A->GetWorld()->GetAuthGameMode<ACampusGameMode>(); }
-const FVector Sites[]={{-21370,26000,-45},{-17990,16700,85},{-14200,12000,86},
-                      {-14200,-5400,-369},{-23180,-19060,549},{-14200,-13700,546}};
+const FVector Sites[]={{-21370,26000,-45},{-17990,16700,85},{-14625,12760,86},
+                      {-14200,-5400,-369},{-23180,-19060,549},{-14200,-13700,546},{300,-190,90}};
 struct FVisit { const TCHAR* Name; FVector Position; float Yaw; };
 const FVisit Visits[]={
     {TEXT("MIT SAILING"),{-19550,25050,100},143},
@@ -147,8 +147,19 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
         Notify(TEXT("M   Next landmark      F4   Hide interface and weapon      F6   Weather"));
         return;
     }
-    Announce(TEXT("LAST LIGHT     /     DAY 41"),4);
-    Notify(TEXT("DISPATCH    A patrol left a trauma kit and a pistol on the sailing dock."));
+    Say(TEXT("k01"),1.2f);
+    Say(TEXT("k03"),9.f);
+    Score(TEXT("CueOpen"),.75f);
+    if (Player) Player->Flashlight->SetVisibility(true);
+    int32 Skip=0;
+    if (FParse::Value(FCommandLine::Get(),TEXT("StoryStage="),Skip))
+    {
+        Stage=FMath::Clamp(Skip,0,6);
+        SetMood();
+        SwitchGrid(Stage>=2);
+        float Lit=0;
+        if (FParse::Value(FCommandLine::Get(),TEXT("DomeLit="),Lit)) PowerDome(Lit);
+    }
     Wave=1;
     // Use the actual pickup meshes. The dock objective awards both together.
     auto Supply = [&](const TCHAR* Name, FVector At, float Yaw)
@@ -165,20 +176,6 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
     Supply(TEXT("medical_box"), {-21380,26000,-134.8}, -16);
     Supply(TEXT("service_pistol"), {-21342,26013,-134.8}, 29);
 
-    for (int I=0;I<2;++I)
-    {
-        auto* A=Hero::NewActor(GetWorld(),{-14200.+(I?112:-112),12000.+I*207,-6});
-        Crew.Add(A);
-        auto* Body=NewObject<USkeletalMeshComponent>(A);
-        Body->SetupAttachment(A->GetRootComponent());
-        Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Body->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr,I
-            ? TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple")
-            : TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")));
-        Body->SetRelativeRotation(FRotator(0,I?26:-32,0));
-        Body->RegisterComponent();
-        Body->PlayAnimation(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle")),true);
-    }
     if (!bCapture) PlayCinematic(ECine::Prologue);
 }
 
@@ -188,10 +185,11 @@ bool ACampusGameMode::AtTask(const FVector& P) const
 }
 const TCHAR* ACampusGameMode::Task() const
 {
-    const TCHAR* Orders[]={TEXT("Recover the dock supplies"),TEXT("Restart the power on Memorial Drive"),
-        TEXT("Reach the students in Field School"),TEXT("Recover the B2 lab recording"),
-        TEXT("Radio rescue from Harvard Bridge"),TEXT("Reach the rooftop helipad")};
-    return Stage==5 && Rescue<=0 ? TEXT("Board the rescue flight") : Orders[Stage];
+    const TCHAR* Orders[]={TEXT("Follow the voice to the dock"),TEXT("Restart the power on Memorial Drive"),
+        TEXT("Find Jo and Eli in Room Four"),TEXT("Search his lab under Memorial Drive"),
+        TEXT("Call for help from Harvard Bridge"),TEXT("Hold the rooftop pad"),
+        TEXT("Turn the Dome back on")};
+    return Spool>0 ? TEXT("Stay with the generator") : Orders[Stage];
 }
 FVector ACampusGameMode::Guide(const FVector& P) const
 {
@@ -205,6 +203,13 @@ FVector ACampusGameMode::Guide(const FVector& P) const
         if (P.Y>-10700 && P.X>-15900) return {-16400,-11000,90};
         if (P.Y>-16300 && P.X>-19400) return {-16400,-16600,85};
         if (P.Y>-17150 && P.Z<140) return {-14650,-18100,85};
+    }
+    if (Stage==6)
+    {
+        if (P.Z>300 && P.Y<-12000) return {-14200,P.Y>-15000 ? -15100. : -16200.,P.Y>-15000 ? 500. : 90.};
+        if (P.Y<-15200 && P.X>-15900) return {-16400,-16400,85};
+        if (FMath::Abs(P.Y)>900 && P.X<-13200) return {-16400,0,85};
+        if (P.X<-12800) return {-12300,0,85};
     }
     if (Stage==5)
     {
@@ -381,14 +386,15 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         DockSupplies.Reset();
         ++Player->Kits;
         Player->Give(EWeapon::Pistol);
-        Notify(TEXT("PISTOL + FIELD KIT     Dispatch needs power. Return up the gangway."));
+        Notify(TEXT("Service pistol and a field kit"));
+        SpringDock();
         break;
     case 1:
         PlayCinematic(ECine::Power);
         if (!InCinematic()) SwitchGrid(true);
         Player->Ammo+=24;
         AlertNear(Sites[1],4800);
-        Notify(TEXT("RADIO    This is Jo. We're trapped in classroom four. Eli is bleeding."));
+        Say(TEXT("jo01"),2.f);
         break;
     case 2:
         bSaved=!Skip;
@@ -397,19 +403,13 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         {
             if (Player->Kits) --Player->Kits;
             else Player->Health=FMath::Max(1.f,Player->Health-15);
-            for (auto* A : Crew)
-                if (auto* Body=A->FindComponentByClass<USkeletalMeshComponent>())
-                {
-                    Body->SetRelativeRotation(FRotator::ZeroRotator);
-                    Body->PlayAnimation(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd.MF_Unarmed_Jog_Fwd")),true);
-                }
         }
-        Notify(bSaved ? TEXT("JO    We're heading to the bus. Check the lab recorder under Memorial Drive.")
-                      : TEXT("DISPATCH    The bus is leaving without them. Get that recording from B2."));
+        if (bSaved) { Say(TEXT("jo02")); Say(TEXT("jo03"),.8f); Say(TEXT("jo04"),1.f); }
+        else { Say(TEXT("jo_left"),1.f); Score(TEXT("CueLoss"),.8f); }
         break;
     case 3:
         Player->Give(EWeapon::Rifle);
-        Notify(TEXT("B2 LOG    Day 1. The first cases came from the relief buses. Stop the convoy."));
+        SpringLab();
         break;
     case 4:
         Rescue=38;
@@ -418,17 +418,25 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         RescueAircraft(GetWorld(),Aircraft,Blades,TailRotor,Beacon);
         PoseAircraft(Rescue);
         PlayCinematic(ECine::Inbound);
-        Notify(bSaved ? TEXT("JO    We stopped the bus. Pilot inbound. Take the stairs up to the roof.")
-                      : TEXT("PILOT    Convoy lost. Return to the roof via the stairs. Hold until I arrive."));
+        Say(TEXT("pi01"));
+        break;
+    case 5:
+        // She never sees the pad. The helicopter turns away, and the last chapter begins.
+        Rescue=0;
+        Flyout=0;
+        Relief=14;
+        Say(TEXT("pi02"));
+        Say(TEXT("pi03"),2.5f);
+        if (bSaved) Say(TEXT("jo05"),1.2f);
+        Score(TEXT("CueLoss"),.9f);
         break;
     default:
-        bWon=true;
-        BannerTime=ToastTime=0;
-        Phase=EPhase::Won;
-        PlayCinematic(ECine::Departure);
+        BeginDome(Player);
         return;
     }
     ++Stage;
+    StageAge=0;
+    SetMood();
     Wave=Stage+1;
     ToastTime=6;
 }
@@ -453,21 +461,26 @@ void ACampusGameMode::CallPack(const FVector& At)
 void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
 {
     const FVector P=Player->GetActorLocation();
-    if (bSaved && EscapeTime>0)
-    {
-        EscapeTime-=Dt;
-        for (auto* A : Crew)
-        {
-            A->AddActorWorldOffset(FVector(0,320*Dt,0));
-            if (EscapeTime<=0) A->SetActorHiddenInGame(true);
-        }
-    }
+    StageAge+=Dt;
+    StoryBeats(P);
+    TickLabTrap(Dt);
+    TickPressure(Dt,Player);
+    TickDread(Dt,Player);
     if (Stage==5)
     {
         Rescue=FMath::Max(0.f,Rescue-Dt);
         PoseAircraft(Rescue);
+        if (Rescue<=5) { Advance(Player); return; }
     }
-    const bool Ready=AtTask(P) && Player->bInteracting && Rescue<=0;
+    if (Stage==6 && Flyout<14 && IsValid(Aircraft))
+    {
+        Flyout+=Dt;
+        PoseAircraft(5,Flyout);
+        if (Flyout>=14 && Blades) { Aircraft->SetActorHiddenInGame(true); Blades->SetActorHiddenInGame(true); }
+    }
+    TickDome(Dt,Player);
+    if (bWon) return;
+    const bool Ready=AtTask(P) && Player->bInteracting && Rescue<=0 && Spool<=0;
     Hold=Ready ? Hold+Dt : 0;
     if (Hold>=1.35f) { Advance(Player); return; }
 
@@ -478,13 +491,18 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
         Z->Destroy();
         return true;
     });
-    if (Stage==0 || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
-    SpawnTimer=Stage==5 ? 3.f : 6.f;
+    const bool Stand=Stage==5 || Spool>0;
+    if (Stage==0 || LabTrap>0 || (!Stand && Relief>0) || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
+    // Packs, then quiet: two to four arrive within seconds, and nothing follows for a while.
+    if (PackLeft<=0) PackLeft=Rand.RandRange(1,FMath::Min(2+Stage/2,4));
+    SpawnTimer=Spool>0 ? 1.7f : Stage==5 ? 3.f : --PackLeft>0 ? 1.3f : Rand.FRandRange(13,21);
     const bool Roof=Stage==5 && P.Y>-16200 && P.Z>170;
     const bool Lab=P.Z<-80 && P.X>-15000;
     for (int I=0;I<8;++I)
     {
-        FVector Origin=P+FRotator(0,Rand.FRandRange(0,360),0).Vector()*Rand.FRandRange(1180,2100);
+        const FVector Way=FRotator(0,Rand.FRandRange(0,360),0).Vector();
+        if (I<5 && FVector::DotProduct(Way,Player->GetControlRotation().Vector())>.3f) continue;   // out of sight first
+        FVector Origin=P+Way*Rand.FRandRange(1180,2100);
         if (Roof) Origin=FVector(-14200+Rand.FRandRange(-145,145),-15890,245);
         if (Lab) Origin=FVector(-14200+Rand.FRandRange(-130,130),-6630,-250);
         FHitResult Ground;
@@ -505,7 +523,7 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
     {
         auto* PC = Cast<APlayerController>(Player->GetController());
         bCheckPassed &= bSaved && !bGridPending && DockSupplies.IsEmpty() && PC
-            && !PC->IsMoveInputIgnored() && !PC->IsLookInputIgnored() && IsValid(Aircraft);
+            && !PC->IsMoveInputIgnored() && !PC->IsLookInputIgnored() && Stage==6 && Floods.Num()==20 && Floods.Last()->Intensity>0;
         UE_LOG(LogTemp,Display,TEXT("Expedition check %s"),bCheckPassed ? TEXT("PASS") : TEXT("FAIL"));
         FPlatformMisc::RequestExit(false);
         return;
@@ -544,6 +562,10 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
         Path(TEXT("Classroom"),{-14200,13250,-6},{-14200,10850,-6});
         Path(TEXT("Stairs"),{-14200,-15990,-6},{-14200,-14950,454});
         Path(TEXT("Cambridge approach"),{-14900,-18200,-4},{-20000,-18200,437});
+        Path(TEXT("Court approach"),{-16400,0,-12},{-12300,0,-6});
+        Path(TEXT("Dome generator"),{-12300,0,-6},{-5200,0,-6});
+        Path(TEXT("Court walk"),{-5200,0,-6},{-3600,-420,-6});
+        Path(TEXT("To the steps"),{-3600,-420,-6},{60,-250,-6});
         Path(TEXT("Bridge"),{-20000,-18200,437},{-73500,-18200,437});
         Path(TEXT("Boston approach"),{-73500,-18200,437},{-76490,-18200,-4});
         for (const auto& V : Visits)
@@ -570,6 +592,7 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
         bCheckPassed&=Player->Scrap==0 && Cover.Num()==1;
         UE_LOG(LogTemp,Display,TEXT("Inventory and barricade %s"),bCheckPassed ? TEXT("PASS") : TEXT("FAIL"));
     }
+    if (Spool>0) { Spool=FMath::Min(Spool,.6f); return; }
     if (CheckStep%14!=0) return;
     const auto* Controller=Cast<APlayerController>(Player->GetController());
     bCheckPassed &= Controller && Controller->GetViewTarget()==Player && Player->CanAct();
