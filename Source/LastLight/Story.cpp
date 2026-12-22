@@ -236,11 +236,56 @@ void ACampusGameMode::BuildStorySet()
         AActor* A = Hero::NewActor(W, At);
         StorySet.Add(A);
         Hero::FMeshData Body, Frame, Dark, Cable, Lamp;
-        Body.Box({0, 0, 72}, {92, 44, 38});
-        Body.Box({62, 0, 116}, {26, 38, 7});
-        Dark.Box({-93, 0, 72}, {2, 34, 28});
-        for (int I = 0; I < 9; ++I) Frame.Box({-96, 0, 48. + 6 * I}, {1.5, 34, 1.4});
-        Dark.Box({10, -46, 82}, {42, 2, 20});
+        // A towable set with its covers on: pressed side doors, louvres at both ends, tank, silencer and a
+        // control panel whose gauges still have glass in them.
+        Hero::FMeshData Steel, Label, Dial;
+        Body.Box({0, 0, 70}, {89, 41, 34});
+        Body.Box({0, 0, 106}, {93, 45, 3});                                     // rain lid, proud all round
+        Steel.Box({0, 0, 33}, {98, 47, 4});                                       // skid tray
+        for (int S : {-1, 1})
+        {
+            for (int J : {-1, 1}) if (S > 0 || J < 0) Body.Box({J * 44., S * 42.4, 70}, {40, 1.6, 29});
+            for (int J : {-1, 1})
+            {
+                if (S < 0 && J > 0) continue;                                      // the panel side
+                for (int I = 0; I < 7; ++I) Dark.Box({J * 44., S * 44.2, 58. + I * 4.6}, {27, .5, 1.3});
+                for (int I = 0; I < 7; ++I) Body.Box({J * 44., S * 44.8, 60. + I * 4.6}, {28, 1.2, .7});
+                for (double Z : {48., 92.}) Steel.Box({J * 82., S * 44.4, Z}, {2.4, 1.6, 4});
+                Steel.Box({J * 44. - J * 36, S * 45., 70}, {1.6, 2, 5});
+            }
+            for (int J : {-1, 1}) for (int I = 0; I < 6; ++I)                       // rivets along the lid
+                Steel.Box({J * (12. + I * 15), S * 45.4, 106}, {.8, .8, .8});
+        }
+        for (int E : {-1, 1})
+        {
+            Dark.Box({E * 89.4, 0, 70}, {.8, 32, 25});
+            for (int I = 0; I < 9; ++I) Steel.Box({E * 91., 0, 47. + 5.8 * I}, {1.4, 33, 1.2});
+        }
+        Dark.Box({44, -42.6, 72}, {38, 1.4, 27});                                  // control panel
+        for (int I = 0; I < 3; ++I)
+        {
+            const FVector C(22. + I * 22, -44, 86);
+            Steel.Tube(C, C - FVector(0, 1.6, 0), 8.4f, 8.4f, 20, true);
+            Dial.Tube(C - FVector(0, 1.2, 0), C - FVector(0, 1.9, 0), 7.1f, 7.1f, 20, true);
+            Dark.Box(C + FVector(-1.6 + I, -2.1, 1.2), {.4, .2, 4.2});
+        }
+        for (int I = 0; I < 4; ++I)
+        {
+            Steel.Tube({17. + I * 10, -44, 62}, {17. + I * 10, -47, 62}, 2.f, 1.6f, 10, true);
+            Label.Box({17. + I * 10, -44.2, 68}, {3.4, .3, 1.1});
+        }
+        for (double X : {58., 74.}) Dark.Tube({X, -43, 60}, {X, -47.5, 60}, 6, 6, 14, true);
+        for (int I = 0; I < 9; ++I)                                                 // the hazard stripe along the tray
+            Label.Box({-88. + I * 22, -47.3, 33}, {5.5, .5, 3.6});
+        Steel.Tube({30, -14, 109}, {30, -14, 113}, 5, 5, 14, true);                 // filler cap
+        Steel.Tube({30, -14, 113}, {30, -14, 115}, 6.4f, 6.4f, 14, true);
+        Steel.Tube({-74, -10, 116}, {-22, -10, 116}, 9, 9, 16, true);               // silencer, under the stack
+        for (int J : {-1, 1}) Steel.Box({-48. + J * 18, -10, 110}, {1.5, 7, 4});
+        Dark.Box({-134, 0, 21}, {30, 3.5, 3.5});                                     // drawbar and hitch
+        Steel.Box({-166, 0, 22}, {5, 5, 4});
+        Hero::Emit(A, Steel, Hero::Paint(A, {.12f, .125f, .13f}, .8f, .42f), true);
+        Hero::Emit(A, Label, Hero::Paint(A, {.55f, .5f, .4f}, 0, .6f), false);
+        Hero::Emit(A, Dial, Hero::Paint(A, {.5f, .5f, .46f}, 0, .18f), false);
         for (int S : {-1, 1})
         {
             Frame.Tube({-104, S * 52., 20}, {104, S * 52., 20}, 4, 4, 10, true);
@@ -251,11 +296,11 @@ void ACampusGameMode::BuildStorySet()
                 Dark.Tube({J * 70., S * 60., 16}, {J * 70., S * 72., 16}, 16, 16, 18, true);
             }
         }
-        Frame.Tube({-50, 26, 110}, {-50, 26, 168}, 5, 5, 12, true);
-        Lamp.Box({34, -49, 90}, {4, 1, 4});
+        Frame.Tube({-50, -10, 122}, {-50, -10, 168}, 4, 4, 12, true);
+        Lamp.Tube({67, -44, 70}, {67, -47, 70}, 2.6f, 2.2f, 12, true);
         for (int I = 0; I < 12; ++I)      // the feed to the Dome, snaking up the path
             Cable.Tube({100. + I * 160, 14. * FMath::Sin(I * 1.7), 3}, {260. + I * 160, 14. * FMath::Sin((I + 1) * 1.7), 3}, 3, 3, 7, false);
-        Hero::Emit(A, Body, Hero::Paint(A, {.42f, .13f, .02f}, .2f, .5f), true);
+        Hero::Emit(A, Body, Hero::Surfaced(A, TEXT("beige_wall_002"), {.95f, .4f, .09f}, 130, .7f), true);
         Hero::Emit(A, Frame, Hero::Mat(TEXT("MI_RustyMetal")), true);
         Hero::Emit(A, Dark, Hero::Paint(A, {.015f, .016f, .018f}, .1f, .6f), false);
         Hero::Emit(A, Cable, Hero::Paint(A, {.01f, .01f, .011f}, 0, .55f), false);
@@ -263,7 +308,7 @@ void ACampusGameMode::BuildStorySet()
         Red->SetVectorParameterValue(TEXT("Color"), FLinearColor(1, .05f, .01f));
         Red->SetScalarParameterValue(TEXT("Intensity"), 6);
         Hero::Emit(A, Lamp, Red, false);
-        Glow(A, {34, -66, 92}, {1, .07f, .02f}, 5, 220);
+        Glow(A, {67, -62, 72}, {1, .07f, .02f}, 3, 200);
         if (UStaticMesh* M = Hero::Prop(TEXT("vintage_suitcase"))) StorySet.Add(Hero::Place(W, M, At + FVector(-60, -190, 0), FRotator(0, 24, 0), false));
         FActorSpawnParameters P;
         P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

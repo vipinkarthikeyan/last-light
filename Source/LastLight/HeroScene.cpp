@@ -802,7 +802,7 @@ void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
         L->SetMobility(EComponentMobility::Movable);
         L->SetLightColor(FLinearColor(1.f, .6f, .3f));
         L->SetIntensityUnits(ELightUnits::Candelas);
-        L->SetIntensity(380.f);
+        L->SetIntensity(230.f);
         L->SetAttenuationRadius(1800.f);
         L->SetSourceRadius(25.f);
         L->SetCastShadows(true);

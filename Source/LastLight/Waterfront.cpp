@@ -442,7 +442,7 @@ void Waterfront(UWorld* W)
     Emit(Pier,Oak,Wood(Pier,{.74f,.5f,.34f},210,.1f,.8f,{.17f,.075f,.034f}),true);
     Emit(Pier,Doors,Wood(Pier,{.2f,.34f,.28f},230,.8f,.95f,{.045f,.1f,.078f}),true);
     Emit(Pier,Rails,Metal,true);
-    Emit(Pier,Stucco,Surfaced(Pier,TEXT("beige_wall_002"),{1.05f,1.12f,1.17f},340,1.f),true);
+    Emit(Pier,Stucco,Surfaced(Pier,TEXT("beige_wall_002"),{1.5f,1.66f,1.86f},340,1.f),true);
     Emit(Pier,Room,Surfaced(Pier,TEXT("concrete_wall_008"),{.4f,.4f,.4f},420,1.f),true);
     Emit(Pier,Stone,Mat(TEXT("MI_DressedStone")),true);
     Emit(Pier,Slate,Surfaced(Pier,TEXT("concrete_wall_008"),{.17f,.19f,.21f},300,.9f),true);
