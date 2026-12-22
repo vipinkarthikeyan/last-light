@@ -357,6 +357,7 @@ public:
     void BeginDome(AStudentCharacter* Player);
     void TickDome(float Dt, AStudentCharacter* Player);
     void PowerDome(float P);
+    float Grid = 0;                 // how much of the campus the Dome's generator has brought back
     void TickPressure(float Dt, AStudentCharacter* Player);
     void TickDread(float Dt, AStudentCharacter* Player);
     static constexpr float SpoolTime = 75.f;

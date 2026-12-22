@@ -364,6 +364,7 @@ void ACampusGameMode::BuildFloods()
 
 void ACampusGameMode::PowerDome(float P)
 {
+    Grid = P;
     // Each lamp catches in turn with a generator's stutter.
     for (int32 I = 0; I < Floods.Num(); ++I)
         if (Floods[I])

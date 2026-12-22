@@ -245,19 +245,28 @@ FVector ACampusGameMode::Guide(const FVector& P) const
     {
         if (P.Y>-8100 && P.Z<30) return {-14200,-8230,90};
         if (P.Y>-10700 && P.X>-15900) return {-16400,-11000,90};
-        if (P.Y>-16300 && P.X>-19400) return {-16400,-16600,85};
-        if (P.Y>-17150 && P.Z<140) return {-14650,-18100,85};
+        // Between the last of the jam and the bridge, round to the foot of the stair, and up to the deck.
+        if (FMath::Abs(P.X+14200)<235 && P.Y<-16080 && P.Y>-17250) return {-14200,-17340,530};
+        if (P.Z<300)
+        {
+            if (P.X<-15100 || P.Y>-16000) return P.Y>-16700 ? FVector(-16400,-16900,85) : FVector(-14980,-16900,85);
+            if (P.X<-14600 && P.Y<-16250) return {-14800,-16150,85};
+            return {-14200,-16170,85};
+        }
     }
     if (Stage==6)
     {
         if (P.Z>300 && P.Y<-12000) return {-14200,P.Y>-15000 ? -15100. : -16200.,P.Y>-15000 ? 500. : 90.};
-        if (P.Y<-15200 && P.X>-15900) return {-16400,-16400,85};
+        // Off the pad, round the bridge stair, and across where the jam leaves a gap.
+        if (P.Y<-15200 && P.X>-14780 && P.Y>-16500) return {-14850,-16180,85};
+        if (P.Y<-15200 && P.X>-15900) return P.X>-15100 && P.Y>-16700 ? FVector(-14980,-16900,85) : FVector(-16400,-16900,85);
         if (FMath::Abs(P.Y)>900 && P.X<-13200) return {-16400,0,85};
         if (P.X<-12800) return {-12300,0,85};
     }
     if (Stage==5)
     {
-        if (P.X<-15100 && P.Z>127) return {-14800,-18200,95};
+        if (P.Y<-17150 && P.Z>300) return FMath::Abs(P.X+14200)>200 ? FVector(-14200,-17340,530) : FVector(-14200,-16120,90);
+        if (P.Z<300 && P.Y<-16250 && P.X<-14480) return {-14800,-16150,85};
         if (P.Z<478 && P.Y<-16040) return {-14200,-15965,100};
     }
     return Sites[Stage];
@@ -617,7 +626,11 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
         Path(TEXT("East ramp"),{-14200,-3900,-460},{-14200,-2600,-6});
         Path(TEXT("Classroom"),{-14200,13250,-6},{-14200,10850,-6});
         Path(TEXT("Stairs"),{-14200,-15990,-6},{-14200,-14950,454});
-        Path(TEXT("Cambridge approach"),{-14900,-18200,-4},{-20000,-18200,437});
+        Path(TEXT("Under the bridge"),{-16500,-17000,-12},{-16500,-25000,-12});
+        Path(TEXT("River walk"),{-19450,-16500,-4},{-19450,-20500,-4});
+        Path(TEXT("Bridge stair"),{-14200,-16326,-6},{-14200,-17106,437});
+        Path(TEXT("Bridge landing"),{-14200,-17200,437},{-20000,-18200,437});
+        Path(TEXT("Slip ramp"),{-14300,-24600,-1},{-14300,-19280,437});
         Path(TEXT("Court approach"),{-16400,0,-12},{-12300,0,-6});
         Path(TEXT("Dome generator"),{-12300,0,-6},{-5200,0,-6});
         Path(TEXT("Court walk"),{-5200,0,-6},{-3600,-420,-6});

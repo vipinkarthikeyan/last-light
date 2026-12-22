@@ -8,7 +8,7 @@
 
 namespace Hero
 {
-void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size)
+void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size, FColor Paint)
 {
     auto* Type = NewObject<UTextRenderComponent>(Owner);
     Type->SetupAttachment(Owner->GetRootComponent());
@@ -16,7 +16,7 @@ void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size)
     Type->SetHorizontalAlignment(EHTA_Center);
     Type->SetVerticalAlignment(EVRTA_TextCenter);
     Type->SetWorldSize(Size);
-    Type->SetTextRenderColor(FColor(249,235,191));
+    Type->SetTextRenderColor(Paint);
     Type->SetText(FText::FromString(Text));
     Type->RegisterComponent();
 }

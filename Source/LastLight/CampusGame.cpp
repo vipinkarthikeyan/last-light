@@ -2261,17 +2261,18 @@ void ACampusGameMode::BuildCampus()
         const TCHAR* Streaks[] = { TEXT("leakage_tcumebvc"), TEXT("subtle_leakage_tdiledyc"), TEXT("industrial_decal_leak_02_tdlodebc") };
         UMaterialInterface* StreakMats[3];
         for (int32 K = 0; K < 3; ++K)
-            StreakMats[K] = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"), Streaks[K], Streaks[K], Streaks[K]));
+            StreakMats[K] = Hero::RunMat(GetWorld(), Streaks[K]);
         int32 Count = 0;
         for (const FSill& S : Sills)
         {
             if (WinRand.FRand() > .6f) continue;
-            UMaterialInterface* M = StreakMats[WinRand.RandRange(0, 2)];
+            const int32 Which = WinRand.RandRange(0, 2);
+            UMaterialInterface* M = StreakMats[Which];
             if (!M) continue;
             const float Size = WinRand.FRandRange(120.f, 190.f);
             FRotator Rot = (-S.Out).Rotation();
             Rot.Roll = 90.f;
-            if (auto* D = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), M, FVector(24.f, Size, Size * .55f),
+            if (auto* D = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), M, FVector(24.f, Size, Size * .55f * Hero::RunWidth(Streaks[Which])),
                     S.At - FVector(0, 0, Size * .5f + 4.f), Rot, 0.f))
             {
                 D->SetFadeScreenSize(.0012f);
@@ -2292,6 +2293,7 @@ void ACampusGameMode::BuildCampus()
         Planks->AddInstances(Boards, false, true);
     }
 
+    Hero::ClearStamps();
     Hero::Atmosphere(W);
     Hero::Ground(W);
     Hero::Portico(W);
@@ -2458,7 +2460,7 @@ void ACampusGameMode::ResetRound()
 {
     if (InCinematic()) EndCinematic(true);
     StopVoices();
-    Spool = StageAge = LabTrap = Pressure = Relief = Calm = TorchFail = 0;
+    Grid = Spool = StageAge = LabTrap = Pressure = Relief = Calm = TorchFail = 0;
     Stall = -1;
     LastHealth = 100;
     DreadTimer = 14;
@@ -3129,7 +3131,9 @@ void ACampusGameMode::Tick(float Dt)
         for (auto* L : LobbyLights) if (L) L->SetIntensity(420.f * Night / .55f * FMath::SmoothStep(.5f, .95f, Dark) * TrailerWindowScale);
     }
     // The film's night shots black out every window (the grid is down); the Dome is the only light.
-    const float Lit = bTrailerBlackout ? 0.f : TrailerWindowScale;
+    // Otherwise the grid has been down for six weeks: a candle here and there, until the Dome's power reaches the campus.
+    static const bool bFilm = FParse::Param(FCommandLine::Get(), TEXT("Trailer"));
+    const float Lit = bTrailerBlackout ? 0.f : TrailerWindowScale * (bFilm ? 1.f : FMath::Lerp(.16f, 1.f, Grid));
     const float Windows = Dark * Lit;
     if (WindowGlow) WindowGlow->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.35f, 2.5f, Dark) * Lit);
     for (auto* G : Glazing) if (G) G->SetScalarParameterValue(TEXT("Interior"), FMath::Lerp(.25f, 2.5f, Dark) * Lit);

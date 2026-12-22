@@ -726,24 +726,72 @@ UMaterialInterface* DecalMat(const TCHAR* Name)
     return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"), Name, Name, Name));
 }
 
+// Stains wait for the walls: nothing emitted this frame can be traced against yet, so every decal is queued while the
+// world is built and laid by LayStamps() once the physics scene has caught up.
+struct FStamp { FString Name; FVector Start, Dir; float Size, Spin, Depth; };
+TArray<FStamp> Stamps;
+
 // Project a Megascans decal onto the surface found by tracing from Start along Dir.
-bool Stamp(UWorld* W, const TCHAR* Name, const FVector& Start, const FVector& Dir, float Size, float Spin, float Depth = 40.f)
+void Stamp(UWorld*, const TCHAR* Name, const FVector& Start, const FVector& Dir, float Size, float Spin, float Depth = 40.f)
 {
-    UMaterialInterface* M = DecalMat(Name);
-    if (!M) return false;
-    FHitResult Hit;
-    FCollisionQueryParams Q;
-    Q.bTraceComplex = true;
-    if (!W->LineTraceSingleByChannel(Hit, Start, Start + Dir * 5000.f, ECC_WorldStatic, Q)) return false;
-    FRotator Rot = (-Hit.ImpactNormal).Rotation();
-    Rot.Roll = Spin;
-    return UGameplayStatics::SpawnDecalAtLocation(W, M, FVector(Depth, Size, Size), Hit.ImpactPoint, Rot, 0.f) != nullptr;
+    Stamps.Add({Name, Start, Dir, Size, Spin, Depth});
 }
 
 bool OnPath(const FVector& P)
 {
     return FMath::Abs(FMath::Abs(P.Y) - 1680.0) < 190.0 || P.X > 1380.0 || P.X < -12650.0;
 }
+}
+
+// The leak scans are tall strips: drawn square they smear sideways. Fresh rust orange is knocked back to six weeks old.
+float RunWidth(const TCHAR* Name)
+{
+    return FCString::Strstr(Name, TEXT("tcumebvc")) ? .2f : FCString::Strstr(Name, TEXT("tdlodebc")) ? .5f : 1.f;
+}
+
+UMaterialInterface* RunMat(UObject* Outer, const TCHAR* Name)
+{
+    UMaterialInterface* M = DecalMat(Name);
+    if (!M || !FCString::Strstr(Name, TEXT("tcumebvc"))) return M;
+    static TWeakObjectPtr<UMaterialInstanceDynamic> Old;
+    if (!Old.IsValid() || Old->GetOuter() != Outer)
+    {
+        Old = UMaterialInstanceDynamic::Create(M, Outer);
+        Old->SetVectorParameterValue(TEXT("Tint"), FLinearColor(.3f, .26f, .3f));
+        Old->SetScalarParameterValue(TEXT("Fade"), .8f);
+    }
+    return Old.Get();
+}
+
+void ClearStamps() { Stamps.Reset(); }
+
+void LayStamps(UWorld* W)
+{
+    int32 Laid = 0;
+    for (const FStamp& S : Stamps)
+    {
+        const bool bRun = S.Name.Contains(TEXT("leak"));
+        UMaterialInterface* M = bRun ? RunMat(W, *S.Name) : DecalMat(*S.Name);
+        if (!M) continue;
+        FHitResult Hit;
+        FCollisionQueryParams Q;
+        Q.bTraceComplex = true;
+        bool bHit = false;
+        for (int32 Try = 0; Try < 6; ++Try)
+        {
+            bHit = W->LineTraceSingleByChannel(Hit, S.Start, S.Start + S.Dir * 5000.f, ECC_WorldStatic, Q);
+            // Nobody wears a stain meant for the wall behind them, and nothing loose carries one away.
+            if (!bHit || !Hit.GetActor() || !(Hit.GetActor()->IsA<APawn>() || (Hit.GetComponent() && Hit.GetComponent()->IsSimulatingPhysics()))) break;
+            Q.AddIgnoredActor(Hit.GetActor());
+            bHit = false;
+        }
+        if (!bHit) continue;
+        FRotator Rot = (-Hit.ImpactNormal).Rotation();
+        Rot.Roll = S.Spin + (bRun ? 90 : 0);      // runs run down
+        Laid += UGameplayStatics::SpawnDecalAtLocation(W, M, FVector(S.Depth, S.Size, S.Size * (bRun ? RunWidth(*S.Name) : 1)), Hit.ImpactPoint, Rot, 0.f) != nullptr;
+    }
+    if (Stamps.Num()) UE_LOG(LogTemp, Display, TEXT("Stains: %d of %d laid"), Laid, Stamps.Num());
+    Stamps.Reset();
 }
 
 void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
@@ -975,6 +1023,8 @@ UInstancedStaticMeshComponent* Globes(AActor* Owner, float Intensity)
 }
 }
 
+static void Underpass(UWorld* W);
+
 void River(UWorld* W)
 {
     AActor* Owner = NewActor(W);
@@ -1024,7 +1074,7 @@ void River(UWorld* W)
         for (int I=-520; I<520; ++I)
         {
             double Y=250.*I;
-            if (FMath::Abs(Y+18200)<1300 || (Side>0 && Y>24050 && Y<29650)) continue;
+            if ((Side<0 && FMath::Abs(Y+18200)<1300) || (Side>0 && Y>24050 && Y<29650)) continue;
             Fence.Box({X,Y,47},{4,4,51});
             for (int Z : {43,97}) Fence.Box({X,Y+125.,double(Z)},{4,126,3});
             if (I%5==0) Granite.Box({X,Y,50},{14,14,54});
@@ -1084,6 +1134,7 @@ void River(UWorld* W)
         if (I%3==0) Place(W,Prop(TEXT("modular_street_seating")),{-19020.,Y+740,-5},FRotator(0,90,0),true);
     }
     Waterfront(W);
+    Underpass(W);
     // Harvard Bridge: arched steel spans on granite piers, sidewalks, railings and a long line of lamps.
     const double Length = (CambridgeBank - BostonBank) / -BridgeDir.X;
     const int32 Spans = 20;
@@ -1161,11 +1212,10 @@ void River(UWorld* W)
         for (double X = 0; X < Length; X += 260)
             Rail.Box(FVector(X, S * 1085, 505), FVector(3, 3, 55));
     }
-    // Sloping abutments meet the deck at walking height on both banks.
-    for (int End : {-1,1})
+    // On the Boston bank a sloping abutment meets the deck at walking height.
     {
-        const double X = End<0 ? 0 : Length;
-        const double Run = End<0 ? 5100 : 2990;
+        constexpr int End = 1;
+        const double X = Length, Run = 2990;
         for (int Lane=-1; Lane<=1; ++Lane)
         {
             const double Y=Lane*920., Width=Lane?160:760, Top=Lane?456:437;
@@ -1206,6 +1256,175 @@ void River(UWorld* W)
             const FVector Local(K * SpanLen + 40, S * 1050, 960);
             Lantern(W, Bridge->GetActorTransform().TransformPosition(Local), 900.f, 2400.f);
         }
+}
+
+// Memorial Drive passes under the bridge approach. The deck runs level over the river walk and the road to a landing
+// on the campus side; a granite stair comes down toward the roof pad and a slip ramp turns south along the lawn.
+static void Underpass(UWorld* W)
+{
+    constexpr double Y0 = -19280, Y1 = -17120, Mid = (Y0 + Y1) / 2, East = -13680, West = -14820, Foot = -24380, Top = 437;
+    AActor* A = NewActor(W);
+    A->Tags.Add("WeatherSurface");
+    FMeshData Road, Walk, Stone, Joint, Steel, Rust, Rail, Lines;
+    const FLinearColor Slush(0, 0, 0, 1);
+    Road.Box({(CambridgeBank + West) / 2, Mid, 415}, {(West - CambridgeBank) / 2, 760, 22}, Slush);
+    Road.Box({(West + East) / 2, Mid, 415}, {(East - West) / 2, (Y1 - Y0) / 2, 22}, Slush);
+    for (int S : {-1, 1}) Walk.Box({(CambridgeBank + West) / 2, Mid + S * 920., 430}, {(West - CambridgeBank) / 2, 160, 26}, Slush);
+
+    // Ashlar: courses 58 cm high with staggered uprights, drawn as raked joints on the face.
+    auto Face = [&](const FVector2D& P, const FVector2D& Q, const FVector2D& Out, double Z0, TFunctionRef<double(double)> Cap)
+    {
+        const double Len = FVector2D::Distance(P, Q);
+        const FVector2D D = (Q - P) / Len;
+        auto Mark = [&](double T, double Z, double HalfT, double HalfZ)
+        {
+            const FVector2D C = P + D * T + Out * .1;
+            Joint.Box(FVector(C, Z), {FMath::Abs(D.X) * HalfT + FMath::Abs(Out.X) * .15, FMath::Abs(D.Y) * HalfT + FMath::Abs(Out.Y) * .15, HalfZ});
+        };
+        int32 Row = 0;
+        for (double Z = Z0; Z < Top; Z += 58, ++Row)
+            for (double T = 0; T < Len; T += 116)
+            {
+                const double End = FMath::Min(T + 116, Len);
+                if (Z > Z0 && FMath::Min(Cap(T), Cap(End)) > Z) Mark((T + End) / 2, Z, (End - T) / 2, .55);
+                const double Up = T + (Row % 2 ? 58 : 8);
+                if (Up < Len && Cap(Up) > Z + 58) Mark(Up, Z + 29, .55, 29);
+            }
+    };
+    auto Flat = [](double H) { return [H](double) { return H; }; };
+    // The two abutments that carry the spans: battered plinth, pilasters at the corners, a string course under the steel.
+    auto Block = [&](double XA, double XB, double YA, double YB, double H)
+    {
+        const FVector C((XA + XB) / 2, (YA + YB) / 2, 0), R((XB - XA) / 2, (YB - YA) / 2, 0);
+        Stone.Box({C.X, C.Y, (H - 30) / 2}, {R.X, R.Y, (H + 30) / 2});
+        Stone.Box({C.X, C.Y, 12}, {R.X + 9, R.Y + 9, 34});
+        Stone.Box({C.X, C.Y, H - 14}, {R.X + 11, R.Y + 11, 14});
+        for (int I : {-1, 1})
+            for (int J : {-1, 1}) Stone.Box({C.X + I * (R.X - 42), C.Y + J * (R.Y - 42), (H - 30) / 2}, {48, 48, (H + 30) / 2});
+        for (int S : {-1, 1})
+        {
+            Face({XA, S > 0 ? YB : YA}, {XB, S > 0 ? YB : YA}, {0, double(S)}, 46, Flat(H - 30));
+            Face({S > 0 ? XB : XA, YA}, {S > 0 ? XB : XA, YB}, {double(S), 0}, 46, Flat(H - 30));
+        }
+    };
+    Block(-18860, -17480, Mid - 1040, Mid + 1040, 336);
+    Block(West, East, Y0, Y1, 393);
+
+    // Riveted girders over the walk and the road, braced across, with a deeper fascia beam on each side.
+    const FVector2D Spans[] = {{-19985, -18850}, {-17490, West + 10}};
+    for (const FVector2D& Sp : Spans)
+    {
+        const double C = (Sp.X + Sp.Y) / 2, H = (Sp.Y - Sp.X) / 2;
+        for (int I = -4; I <= 4; ++I)
+        {
+            const double Y = Mid + I * 258., Deep = 27;
+            Steel.Box({C, Y, 393 - Deep}, {H, 1.2, Deep});
+            Steel.Box({C, Y, 391}, {H, 15, 2});
+            Steel.Box({C, Y, 393 - 2 * Deep}, {H, 15, 2});
+            for (double X = Sp.X + 110; X < Sp.Y - 40; X += 150) Steel.Box({X, Y, 393 - Deep}, {1.2, 13, Deep - 2});
+            for (double X = Sp.X + 20; X < Sp.Y; X += 24)
+                for (int S : {-1, 1}) Steel.Box({X, Y + S * 9., 393 - 2 * Deep - 2.6}, {1.6, 1.6, .9});
+        }
+        for (double X = Sp.X + 260; X < Sp.Y - 100; X += 450) Steel.Box({X, Mid, 368}, {1.2, 1032, 17});
+        // A drain and a conduit slung between the beams.
+        Rust.Tube({Sp.X, Mid + 390, 358}, {Sp.Y, Mid + 390, 354}, 9, 9, 14, true);
+        Rust.Tube({Sp.X, Mid - 130, 372}, {Sp.Y, Mid - 130, 372}, 3, 3, 8, true);
+    }
+    for (int S : {-1, 1})
+    {
+        const double C = (CambridgeBank + West) / 2, H = (West - CambridgeBank) / 2, Y = Mid + S * 1078.;
+        Steel.Box({C, Y, 388}, {H, 3, 58});
+        for (double Z : {332., 444.}) Steel.Box({C, Y + S * 5., Z}, {H, 10, 3});
+        for (double X = CambridgeBank + 130; X < West; X += 130) Steel.Box({X, Y + S * 5., 388}, {1.6, 7, 54});
+        Stone.Box({C, Y + S * 2., 452}, {H, 20, 6});
+    }
+
+    // The landing's own edge: a dressed string course that hides the slab.
+    for (int S : {-1, 1}) Stone.Box({(West + East) / 2, S > 0 ? Y1 : Y0, 414}, {(East - West) / 2 + 9, 9, 26});
+    Stone.Box({East, Mid, 414}, {9, (Y1 - Y0) / 2, 26});
+
+    // The slip ramp: a wedge of the same stone, coped and railed.
+    const double Run = Y0 - Foot;
+    auto Height = [&](double Y) { return FMath::Lerp(-4., Top, (Y - Foot) / Run); };
+    {
+        const FVector Nn = FVector(0, -(Top + 4), Run).GetSafeNormal();
+        auto V = [&](double X, double Y) { return Road.Vert({X, Y, Height(Y)}, Nn, Slush); };
+        constexpr int32 N = 12;
+        for (int32 I = 0; I < N; ++I)
+        {
+            const double YA = Y0 - Run * I / N, YB = Y0 - Run * (I + 1) / N;
+            Road.Quad(V(East, YA), V(West, YA), V(West, YB), V(East, YB));
+            Road.Quad(V(East, YB), V(West, YB), V(West, YA), V(East, YA));
+        }
+        for (int S : {-1, 1})
+        {
+            const double X = S > 0 ? East : West;
+            const FVector Side(S, 0, 0);
+            auto P = [&](double Y, double Z) { return Stone.Vert({X, Y, Z}, Side); };
+            Stone.Quad(P(Y0, -30), P(Y0, Top), P(Foot, -4), P(Foot, -30));
+            Stone.Quad(P(Foot, -30), P(Foot, -4), P(Y0, Top), P(Y0, -30));
+            Face({X, Y0}, {X, Foot}, FVector2D(S, 0), 46, [&](double T) { return Height(Y0 - T) - 16; });
+            for (int32 I = 0; I < 34; ++I)      // coping, stone by stone down the slope
+            {
+                const double YA = Y0 - Run * I / 34;
+                Stone.Tube({X - S * 8., YA - 1, Height(YA) + 4}, {X - S * 8., YA - 149, Height(YA - 149) + 4}, 17, 17, 4, true);
+            }
+        }
+        Road.Box({(-15235 + East) / 2, Foot - 430, -14}, {(East + 15235) / 2, 440, 12.5}, Slush);
+    }
+
+    // Twenty-six granite steps between cheek walls, facing the flight that climbs to the roof pad.
+    constexpr double SX = -14200, Lowest = -16340;
+    for (int32 I = 0; I < 26; ++I)
+    {
+        const double Z = -6 + (I + 1) * 443. / 26, Y = Lowest - 30 * I - 15;
+        Stone.Box({SX, Y, (Z - 24) / 2}, {240, 15, (Z + 24) / 2});
+        Stone.Box({SX, Y + 1.5, Z - 2.5}, {240, 16.5, 2.4});
+        for (int S : {-1, 1}) Stone.Box({SX + S * 258., Y, (Z - 8) / 2}, {18, 15, (Z + 40) / 2});
+    }
+
+    // Rails: deck edges, landing, ramp and stair.
+    auto Guard = [&](const FVector& P, const FVector& Q)
+    {
+        const FVector Up(0, 0, 1);
+        const double Len = FVector::Dist(P, Q);
+        const int32 N = FMath::Max(1, FMath::RoundToInt32(Len / 250));
+        for (double H : {30., 66., 104.}) Rail.Tube(P + Up * H, Q + Up * H, H > 100 ? 5 : 2.6, H > 100 ? 5 : 2.6, 10, true);
+        for (int32 I = 0; I <= N; ++I) Rail.Box(FMath::Lerp(P, Q, double(I) / N) + Up * 50, {4, 4, 55});
+    };
+    for (int S : {-1, 1}) Guard({CambridgeBank, Mid + S * 1078., 456}, {West, Mid + S * 1078., 456});
+    Guard({East - 12, Y1 - 10, Top}, {East - 12, Y0, Top});
+    Guard({West, Y1 - 12, Top}, {SX - 262, Y1 - 12, Top});
+    Guard({SX + 262, Y1 - 12, Top}, {East - 12, Y1 - 12, Top});
+    for (double X : {West + 8, East - 8}) Guard({X, Y0, Top + 6}, {X, Foot, 2});
+    for (int S : {-1, 1}) Guard({SX + S * 258., Y1 - 5, Top + 12}, {SX + S * 258., Lowest - 10, 20});
+
+    // Lane paint carried over from the bridge, and the edge lines of the ramp.
+    for (int S : {-1, 1})
+    {
+        for (double X = CambridgeBank + 200; X < West - 100; X += 660) Lines.Box({X, Mid + S * 380., 437.6}, {148, 6, .5});
+        Lines.Box({(CambridgeBank + West) / 2, Mid + S * 12., 437.6}, {(West - CambridgeBank) / 2, 5, .5});
+    }
+    auto* Worn = UMaterialInstanceDynamic::Create(Mat(TEXT("M_RoadPaint")), A);
+    Worn->SetVectorParameterValue(TEXT("Color"), FLinearColor(.5f, .47f, .4f));
+    Emit(A, Road, Mat(TEXT("M_WetRoad")), true)->ComponentTags.Add("WetRoad");
+    Emit(A, Walk, Mat(TEXT("MI_Ground")), true);
+    Emit(A, Stone, Mat(TEXT("MI_Granite")), true);
+    Emit(A, Joint, Paint(A, {.03f, .028f, .025f}, 0, 1), false);
+    // Bridge green, long overdue for the painters: chalked, streaked and coming off in scabs.
+    auto* Chalk = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Interior")), A);
+    if (Chalk)
+    {
+        Chalk->SetVectorParameterValue(TEXT("Tint"), FLinearColor(.075f, .1f, .088f));
+        for (const auto& P : {TPair<const TCHAR*, float>(TEXT("Desaturate"), 1), {TEXT("Metallic"), .1f}, {TEXT("RoughnessScale"), 1.1f}, {TEXT("TileSize"), 120},
+                {TEXT("NormalStrength"), .8f}, {TEXT("GrimeStrength"), 1}, {TEXT("GrimeTile"), 170}, {TEXT("GrimeBlur"), 1}, {TEXT("KickStrength"), 0}})
+            Chalk->SetScalarParameterValue(P.Key, P.Value);
+    }
+    Emit(A, Steel, Chalk, false);
+    Emit(A, Rust, Mat(TEXT("MI_RustyMetal")), false);
+    Emit(A, Rail, Paint(A, {.03f, .032f, .035f}, .6f, .4f), true);
+    Emit(A, Lines, Worn, false);
+    for (int S : {-1, 1}) Sign(A, {(-17490. + West) / 2, Mid + S * 1096., 388}, S > 0 ? 90 : -90, TEXT("CLEARANCE   11'-0\""), 34);
 }
 
 // ------------------------------------------------------------------ the grounds between the buildings and the river
@@ -1309,6 +1528,8 @@ void Grounds(UWorld* W)
     {
         if (Paved(X, Y) < Room) return false;
         for (const FBox2D& B : Holes) if (B.ExpandBy(Room).IsInside(FVector2D(X, Y))) return false;
+        // The bridge landing, its stair and the slip ramp.
+        if (FBox2D({-14860, -25300}, {-13640, -16300}).ExpandBy(Room).IsInside(FVector2D(X, Y))) return false;
         return FMath::Abs(Y + 18200) > 1500 || X > -14600;
     };
     for (double Y = -28000; Y < 31000; Y += 1150)
@@ -1435,6 +1656,40 @@ void Drive(UWorld* W)
     }
     for (int32 K = 0; K < 9; ++K)
         Place(W, Tire, {K % 2 ? -15390. : -17200., -26000 + K * 6100 + R.FRandRange(-900, 900), -12}, FRotator(0, R.FRandRange(0, 360), 0), true);
+    // --- Under the bridge: the only dry ground on the drive, and somebody's address until it was not.
+    {
+        FRandomStream U(1890);
+        UStaticMesh* Pallet = Mega(TEXT("industrial_junkyard_storage_pallet_wood_tarp_xiwcfassc"));
+        UStaticMesh* Ash = Mega(TEXT("burnt_firewood_ti2laacqx"));
+        Place(W, Pallet, {-14975, -18750, -6}, FRotator(0, 92, 0), true);
+        Place(W, Pallet, {-14990, -18420, -6}, FRotator(0, 86, 0), true);
+        for (int32 K = 0; K < 13; ++K)
+        {
+            UStaticMesh* M = K % 5 == 0 ? Case : K % 2 ? Carton : Bag;
+            Place(W, M, {U.FRandRange(-15130, -14880), -18200 + K * 74. + U.FRandRange(-25, 25), -6}, FRotator(0, U.FRandRange(0, 360), 0), false, U.FRandRange(.8f, 1.05f));
+        }
+        Place(W, Drum, {-15560, -18060, -12}, FRotator(0, 75, 0), true);
+        Place(W, Drum, {-15590, -18900, -12}, FRotator(0, 20, 88), true);
+        for (int32 K = 0; K < 3; ++K) Place(W, Ash, {-15470 + K * 34., -18480 + K * 21., -12}, FRotator(0, K * 77., 0), false, 1.5f);
+        Place(W, Tire, {-15540, -18560, -12}, FRotator(0, 10, 0), true);
+        Place(W, Tire, {-15400, -18380, -12}, FRotator(0, 60, 0), true);
+        Sign(A, {-14834, -18300, 205}, 180, TEXT("9 OF US\nKNOCK TWICE"), 44, FColor(92, 88, 78));
+        Sign(A, {-14834, -18960, 170}, 180, TEXT("DONT KNOCK"), 58, FColor(88, 12, 8));
+        Stamp(W, TEXT("blood_stain_shdvfihc"), {-15000, -18640, 90}, {1, 0, 0}, 62, 15);
+        Stamp(W, TEXT("blood_stain_sg3bdgoc"), {-15080, -18600, 60}, FVector::DownVector, 95, 60);
+        const TCHAR* Wet[] = {TEXT("leakage_tcumebvc"), TEXT("industrial_decal_leak_02_tdlodebc"), TEXT("subtle_leakage_tdiledyc")};
+        for (int32 K = 0; K < 11; ++K)
+        {
+            const double Y = -19200 + K * 200. + U.FRandRange(-40, 40);
+            Stamp(W, Wet[K % 3], {-15300, Y, 285}, {1, 0, 0}, U.FRandRange(55, 100), 0);
+            Stamp(W, Wet[(K + 1) % 3], {-17000, Y, 250}, {-1, 0, 0}, U.FRandRange(55, 100), 0);
+            Stamp(W, Wet[(K + 2) % 3], {-19300, Y, 250}, {1, 0, 0}, U.FRandRange(55, 100), 0);
+        }
+        for (int32 K = 0; K < 24; ++K)
+            Stamp(W, Wet[K % 3], {-15600, -19500 - K * 170., FMath::Max(60., 330 - K * 14.)}, {1, 0, 0}, U.FRandRange(45, 80), 0);
+        for (int32 K = 0; K < 4; ++K)
+            Stamp(W, TEXT("moss_patch_tjxpndh"), {K % 2 ? -17000. : -19300., -19000 + K * 480., 30}, {K % 2 ? -1. : 1., 0, 0}, 70, 0);
+    }
     // A plane came down across the river lanes in the storms.
     Place(W, DeadTree, {-17180, 8700, -12}, FRotator(0, 68, 0), true, 1.3f);
 
@@ -1667,7 +1922,7 @@ void Annexes(UWorld* W)
         Stamp(W, TEXT("moss_patch_tjxpndh"), {C.X + 700, C.Y + S * 1500, 40}, {0, -double(S), 0}, 60, 0);
     }
     Stamp(W, TEXT("blood_stain_shdvfihc"), {-14470, 13500, 118}, {0, -1, 0}, 42, 25);
-    Stamp(W, TEXT("concrete_crack_sfelnxg"), {-15600, -13350, 120}, {1, 0, 0}, 120, 0);
+    Stamp(W, TEXT("concrete_crack_sfelnxg"), {-15600, -13030, 150}, {1, 0, 0}, 80, 0);
     // Ivy up the blind wall and round its corner; weeds and leaves where wall meets ground.
     TArray<FTransform> Vines[4], Weeds[4], Leaves[3];
     for (int32 K = 0; K < 620; ++K)

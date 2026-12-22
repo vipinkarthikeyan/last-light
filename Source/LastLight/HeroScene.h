@@ -52,7 +52,7 @@ namespace Hero
     void Apocalypse(UWorld* World, TArray<UPointLightComponent*>& Flicker);
     // Rest a mesh on the ground at Base (its lowest point touches Base.Z), optionally with a box collider.
     AActor* Place(UWorld* World, UStaticMesh* Mesh, const FVector& Base, const FRotator& Rotation, bool bCollide, float Scale = 1.f);
-    void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size);
+    void Sign(AActor* Owner, FVector At, float Yaw, const FString& Text, float Size, FColor Paint = FColor(249, 235, 191));
     void Stations(UWorld* W);
     void Classroom(UWorld* W);
     void Lab(UWorld* W);            // B2: the voice's recorder, his cot and what he wrote on the wall (Lab.cpp)
@@ -61,6 +61,10 @@ namespace Hero
     void Grounds(UWorld* World);    // lawns, walks, trees and planting along Memorial Drive
     void Sharpen();                 // full resolution for every scan mapped in world space
     void Annexes(UWorld* World);    // brick, steel, ivy and weather on the Field School and the evacuation deck
+    float RunWidth(const TCHAR* Leak);
+    UMaterialInterface* RunMat(UObject* Outer, const TCHAR* Leak);
+    void ClearStamps();
+    void LayStamps(UWorld* World);  // the decals queued while building, once walls can be traced
     void Drive(UWorld* World);      // castings, gutters, roadblocks and what the evacuation dropped
     void Skyline(UWorld* World);
     // Lit windows on the city and skyline facades: scaled from a faint glimpse by day (Dark=0) to full at night.

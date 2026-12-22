@@ -360,6 +360,11 @@ void ACampusGameMode::PlaceWrecks()
             Y += FMath::Lerp(1900.0, 560.0, Near) * R.FRandRange(.8f, 1.25f);
         }
     }
+    // Beyond the underpass the queue goes on, thinner, out of sight of anyone who might have helped.
+    FRandomStream Past(1892);
+    for (int32 Lane : {-760, 255, 740})
+        for (double Y = -19900 - Past.FRandRange(0.f, 700.f); Y > -29000; Y -= Past.FRandRange(620.f, 1700.f))
+            Car(W, Past, FVector(Road + Lane + Past.FRandRange(-40.f, 40.f), Y, Z), 90.f + Past.FRandRange(-12.f, 12.f), Kind(Past.FRand() * .95f), 0);
     // The Harvard Bridge: the jam reaches halfway across, then the cars just stop.
     for (double X = -21500; X > -46000; X -= R.FRandRange(650.f, 1300.f))
         for (int32 Lane : {-560, -300, 300, 560})       // the centre stays walkable
