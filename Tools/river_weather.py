@@ -232,15 +232,19 @@ return float4(1-turf,turf*(1-dirt-litter),turf*dirt,turf*litter);
 float3 turf=B.rgb*float3(.47,.55,.38);
 float g=dot(B.rgb,float3(.3,.59,.11));
 turf=lerp(turf,(.35+1.3*g)*g*float3(.33,.40,.10),Lush);
-return (W.x*A.rgb*lerp(float3(1.45,1.72,1.95),float3(1.5,1.55,1.5),Lush)+W.y*turf+W.z*C.rgb*.86+W.w*D.rgb*.76)*(1-.28*Storm);
+float3 mix=W.x*A.rgb*float3(1.45,1.72,1.95)+W.y*turf+W.z*C.rgb*.86+W.w*D.rgb*.76;
+float under=dot(W.x*A.rgb+W.y*B.rgb+W.z*C.rgb+W.w*D.rgb,float3(.3,.59,.11));      // no bald ground on a lawn somebody mows
+mix=lerp(mix,(.3+1.4*under)*float3(.040,.056,.014),.88*Lush);
+return mix*(1-.28*Storm);
 """,Lush=lush)
     n = blend("Relief",1,"""
 float2 xy=(W.x*A.xy+W.y*B.xy+W.z*C.xy+W.w*D.xy)*2-1;
 return normalize(N+float3(xy*1.15,0));
 """)
     orm = blend("Surface",2,"return W.x*A.rgb+W.y*B.rgb+W.z*C.rgb+W.w*D.rgb;")
-    rough = g.custom("Dampness","return clamp(G.g-.24*Storm,.29,.95);",hero.F1,G=orm,Storm=rain)
-    return dict(BASE_COLOR=col,NORMAL=n,ROUGHNESS=rough)
+    rough = g.custom("Dampness","return lerp(clamp(G.g-.24*Storm,.29,.95),1,Lush*(1-Storm));",hero.F1,G=orm,Storm=rain,Lush=lush)
+    dry = g.custom("Sheen","return lerp(.5,.06,Lush);",hero.F1,Lush=lush)       # a dry lawn does not mirror the sky
+    return dict(BASE_COLOR=col,NORMAL=n,ROUGHNESS=rough,SPECULAR=dry)
 
 
 def drops(g,m,p,t,rain):

@@ -24,9 +24,28 @@ public:
     virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
 };
 
+// The face rides on the body's neck and head and takes its expression from curves: a mood loop, blinks and a gaze.
+struct FFaceMotion
+{
+    UAnimSequence* Mood = nullptr;
+    float Weight = .5f, Time = 0, Phase = 0;
+    FVector2f Gaze = FVector2f::ZeroVector;     // -1..1: the person's own left, and up
+};
+
+UCLASS(Transient)
+class UFaceAnim : public UAnimInstance
+{
+    GENERATED_BODY()
+public:
+    FFaceMotion Motion;
+    UPROPERTY() TObjectPtr<UAnimSequence> Mood;
+    virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+    virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
+};
+
 namespace Hero
 {
     // Name is a MetaHuman under /Game/MetaHumans/People/Build. Returns null when it is not installed.
-    AActor* Person(UWorld* World, const TCHAR* Name, const FVector& Ground, float Yaw, EPose Pose, const FRotator& Look, float Height, FLinearColor Shirt, FLinearColor Legs);
+    AActor* Person(UWorld* World, const TCHAR* Name, const FVector& Ground, float Yaw, EPose Pose, const FRotator& Look, FVector2f Gaze, float Smile, float Height, FLinearColor Shirt, FLinearColor Legs, FLinearColor Shoes);
     void Students(UWorld* World);
 }

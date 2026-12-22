@@ -610,7 +610,10 @@ A shepherd's bite takes an infected down.
   - it fetches texture sources (Epic cloud);
   - it assembles it with the optimized pipeline.
 - **The living:** the same script builds the people of Day One: set `MHI_DEST=People`, `MHI_CAST=Celeste,Mateo` and
-  `MHI_QUALITY=HIGH`. `People.cpp` sits them down and poses them in code.
+  `MHI_QUALITY=HIGH`. `People.cpp` sits them down, poses them in code and moves their faces and eyes.
+- **Their clothes:** the presets come barefoot in a T-shirt and shorts. `Tools/people_wear.py` (numpy, scipy, OpenCV) cuts
+  jeans, a knitted top, socks and laced trainers from each body, and `Tools/import_wear.py` dumps the bodies (`WEAR=dump`)
+  and skins the result (`WEAR=build`, run with `-AllowCommandletRendering`). The meshes stay in `Content/MetaHumans`.
 - **Status:** rigging and texture download work from a commandlet. The bake needs a full editor session for the Texture Graph engine.
 - **Remaining work:**
   - retarget the infected animations to the MetaHuman skeleton;

@@ -29,7 +29,7 @@ that there was no bus. Nobody is a villain.
 
 ## The people
 
-- **You.** The announcer in the campus communications office. You never speak in the game, until the last line of it. A staff
+- **You.** The announcer in the campus communications office, a man with a calm, kind voice. You never speak in the game, until the last line of it. A staff
   lanyard on Day One is the only early clue.
 - **Nina.** Student researcher in B2. Yellow coat. Patient zero.
 - **Jo.** Her best friend. Sensible, funny, counts things when she is frightened.
