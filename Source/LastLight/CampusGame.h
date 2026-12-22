@@ -245,6 +245,7 @@ public:
     float Bite = 12.f;
     float Blood = 0.f;
     bool bAware = true;
+    TArray<FVector> Way;            // corners to walk round before going straight for the player
     bool bFeeder = false;
     bool bWatcher = false;        // stands and stares; never attacks unless approached (Story.cpp)
     bool bCorpse = false;

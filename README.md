@@ -287,6 +287,11 @@ or `-ExecutePythonScript=<file>` where noted):
 Review capture (waits for shaders, then saves 1920×1080):
 `UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode -game -RenderOffscreen -benchmark -HeroShot=<folder>/shot.png [-ShotX= -ShotY= -ShotZ= -ShotYaw= -ShotPitch=] [-ShotWeapon=4] [-ShotCombat]`
 
+Add `-DayOne -Explore -HourOffset=150 -Weather=1` for the campus as it was on Day One, before any of it: autumn
+trees, a mown lawn, whole windows and two students (`HeroScene.cpp`, `People.cpp`). `-ShotFov=` sets the lens.
+It is a look test so far, not part of the campaign. The leaves need `Tools/autumn_leaves.py` (cut from the Megascans
+maple decal) and the students need the MetaHumans below; without them the trees stay bare and nobody is there.
+
 Use `-ShotDuel` for a single close attacker or `-ShotLure` to throw a flare after
 the camera settles. Run `-game -VerifyInfected -benchmark -nullrhi` on the same
 map for a short encounter test. Search the game log for `Infected checks PASSED`.
@@ -604,6 +609,8 @@ A shepherd's bite takes an infected down.
   - it rigs it (Epic cloud);
   - it fetches texture sources (Epic cloud);
   - it assembles it with the optimized pipeline.
+- **The living:** the same script builds the people of Day One: set `MHI_DEST=People`, `MHI_CAST=Celeste,Mateo` and
+  `MHI_QUALITY=HIGH`. `People.cpp` sits them down and poses them in code.
 - **Status:** rigging and texture download work from a commandlet. The bake needs a full editor session for the Texture Graph engine.
 - **Remaining work:**
   - retarget the infected animations to the MetaHuman skeleton;

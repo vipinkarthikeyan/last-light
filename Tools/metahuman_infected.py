@@ -17,7 +17,7 @@ import unreal as u
 import os
 PROBE = os.environ.get("MHI_PROBE") == "1"
 SRC = "/MetaHumanCharacter/Optional/Presets"
-DEST = "/Game/MetaHumans/Infected"
+DEST = "/Game/MetaHumans/" + os.environ.get("MHI_DEST", "Infected")      # MHI_DEST=People for the living
 BUILD = DEST + "/Build"
 from pathlib import Path
 import unreal
@@ -33,6 +33,8 @@ def log(m):
 
 # A cross-section of Boston: men and women, young to old.
 CAST = ["Walter", "Etta", "Sook-ja", "Isaiah", "Grace", "Jorge", "Zuri", "Bruce", "Aoi", "Omari", "Vivian", "Mateo"]
+if os.environ.get("MHI_CAST"):      # comma-separated preset names
+    CAST = os.environ["MHI_CAST"].split(",")
 if PROBE:
     CAST = CAST[:1]
 
@@ -98,7 +100,7 @@ for name in CAST:
             log(f"texture request failed for {name}: {e}")
         params = u.MetaHumanCharacterEditorBuildParameters()
         params.pipeline_type = u.MetaHumanDefaultPipelineType.OPTIMIZED
-        params.pipeline_quality = u.MetaHumanQualityLevel.MEDIUM
+        params.pipeline_quality = getattr(u.MetaHumanQualityLevel, os.environ.get("MHI_QUALITY", "MEDIUM"))
         params.absolute_build_path = f"{BUILD}/{name}"
         params.common_folder_path = f"{BUILD}/Common"
         params.enable_wardrobe_item_validation = False
@@ -110,6 +112,8 @@ for name in CAST:
         if sub.is_object_added_for_editing(ch):
             sub.remove_object_to_edit(ch)
     eal.save_loaded_asset(ch, False)
+    # A complaint from the shared face rig is raised after the assembly is done; the result is still good. Keep it.
+    log(f"saved {name}: {eal.save_directory(BUILD, False, True)}")
 
 for a in eal.list_assets(BUILD, recursive=True)[:200]:
     log(f"built asset {a}")

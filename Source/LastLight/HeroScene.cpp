@@ -356,6 +356,8 @@ void Atmosphere(UWorld* W)
     S.bOverride_LumenSceneLightingQuality = true; S.LumenSceneLightingQuality = Lumen;
 }
 
+bool bDayOne = false;
+
 // ------------------------------------------------------------------ court terrain
 void Ground(UWorld* W)
 {
@@ -396,7 +398,7 @@ void Ground(UWorld* W)
             H[IX * NY + IY] = Z;
             const double Drift = .28 + .5*Noise(X/715,Y/640) + .22*Noise(X/183,Y/158)
                 + .31*FMath::Exp(-FMath::Square((FMath::Abs(Y)-1730)/610));
-            Cover[IX * NY + IY] = FLinearColor(1-Path, FMath::Max(Trail,.2+.33*Noise(X/413,Y/344)),
+            Cover[IX * NY + IY] = bDayOne ? FLinearColor(1-Path, .1, .12, 1) : FLinearColor(1-Path, FMath::Max(Trail,.2+.33*Noise(X/413,Y/344)),
                                                 FMath::Clamp(Drift,0.,1.),1);
         }
     FMeshData M;
@@ -421,6 +423,8 @@ void Ground(UWorld* W)
     auto* Surface=Emit(Court, M, Mat(TEXT("M_CourtGround")), true);
     Surface->ComponentTags.Add("WetRoad");
     Surface->SetTextureForceResidentFlag(true);
+    if (bDayOne)
+        if (auto* Lawn = Surface->CreateDynamicMaterialInstance(0)) Lawn->SetScalarParameterValue(TEXT("Lush"), 1);
 }
 
 // ------------------------------------------------------------------ trees
@@ -430,6 +434,7 @@ struct FTreeBuilder
 {
     FMeshData& M;
     FRandomStream& R;
+    TArray<FVector>* Twigs = nullptr;      // where a spray of leaves hangs, if the tree is in leaf
 
     void Branch(const FVector& Start, const FVector& Dir, float Len, float Rad, int32 Depth, bool bTrunk)
     {
@@ -466,6 +471,8 @@ struct FTreeBuilder
                     M.Quad(Prev + J, Prev + (J + 1) % Sides, First + (J + 1) % Sides, First + J);
             Prev = First;
         }
+        if (Twigs && Depth <= 2)
+            for (int32 K = 1; K < Pts.Num(); ++K) Twigs->Add(Pts[K]);
         if (Depth == 0) return;
         const int32 Kids = Depth >= 5 ? R.RandRange(3, 4) : R.RandRange(2, 3);
         for (int32 Kid = 0; Kid < Kids; ++Kid)
@@ -491,15 +498,53 @@ struct FTreeBuilder
 
 namespace
 {
+// October: every twig carries sprays of scanned maple leaves, each tree turning in its own colour.
+void Leaf(UWorld* W, AActor* Tree, const TArray<FVector>& Twigs, const FVector& Site)
+{
+    FRandomStream R(int32(Site.X * 7 + Site.Y * 13));
+    const TCHAR* Dir = TEXT("/Game/Megascans/Derived/Maple");
+    auto* Base = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("%s/M_MapleLeaf.M_MapleLeaf"), Dir), nullptr, LOAD_Quiet | LOAD_NoWarn);
+    if (!Base) return;
+    // gold, orange, scarlet, and one still half green
+    const FLinearColor Turn[][2] = {{{1.75f, 1.35f, .6f}, {1.7f, 1.05f, .4f}}, {{1.8f, .95f, .4f}, {1.7f, .62f, .3f}},
+                                    {{1.65f, .5f, .32f}, {1.45f, .3f, .25f}}, {{1.6f, 1.3f, .55f}, {1.f, 1.25f, .5f}}};
+    const auto& T = Turn[R.RandRange(0, 3)];
+    auto* M = UMaterialInstanceDynamic::Create(Base, Tree);
+    M->SetVectorParameterValue(TEXT("TintA"), T[0]);
+    M->SetVectorParameterValue(TEXT("TintB"), T[1]);
+    M->SetScalarParameterValue(TEXT("Translucency"), 1.7f);
+    TArray<FTransform> Sprays[3];
+    for (const FVector& P : Twigs)
+        if (P.Z > 330) Sprays[R.RandRange(0, 2)].Emplace(FRotator(R.FRandRange(-18, 18), R.FRandRange(0, 360), R.FRandRange(-18, 18)),
+            P + R.GetUnitVector() * R.FRandRange(0, 18), FVector(R.FRandRange(.85f, 1.35f)));
+    const TCHAR* Kind[] = {TEXT("A"), TEXT("B"), TEXT("C")};
+    for (int32 K = 0; K < 3; ++K)
+    {
+        auto* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/SM_MapleSprig_%s.SM_MapleSprig_%s"), Dir, Kind[K], Kind[K]), nullptr, LOAD_Quiet | LOAD_NoWarn);
+        if (!Mesh || Sprays[K].IsEmpty()) continue;
+        auto* I = NewObject<UInstancedStaticMeshComponent>(Tree);
+        I->SetMobility(EComponentMobility::Movable);
+        I->SetupAttachment(Tree->GetRootComponent());
+        I->SetStaticMesh(Mesh);
+        I->SetMaterial(0, M);
+        I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        I->RegisterComponent();
+        I->AddInstances(Sprays[K], false, false);
+    }
+    UE_LOG(LogTemp, Verbose, TEXT("Tree in leaf: %d sprays"), Twigs.Num());
+}
+
 void GrowTree(UWorld* W, const FVector& Site, FRandomStream& Rand, int32 Depth, float Scale, UMaterialInterface* Bark)
 {
     AActor* Tree = NewActor(W, Site);
     FMeshData M;
-    FTreeBuilder Builder{M, Rand};
+    TArray<FVector> Twigs;
+    FTreeBuilder Builder{M, Rand, bDayOne ? &Twigs : nullptr};
     const float Girth = Rand.FRandRange(22.f, 31.f) * Scale;
     Builder.Branch(FVector(0, 0, -15), FVector(Rand.FRandRange(-.05f, .05f), Rand.FRandRange(-.05f, .05f), 1),
                    Rand.FRandRange(430.f, 520.f) * Scale, Girth, Depth, true);
     Emit(Tree, M, Bark, false);
+    if (Twigs.Num()) Leaf(W, Tree, Twigs, Site);
     auto* Trunk = NewObject<UCapsuleComponent>(Tree);
     Trunk->SetMobility(EComponentMobility::Movable);
     Trunk->SetupAttachment(Tree->GetRootComponent());
@@ -653,7 +698,7 @@ void Props(UWorld* W, TArray<UPointLightComponent*>& Flicker)
         for (double X = -9400; X <= -400; X += 3000)
         {
             // Some benches were dragged into barricades and left on their sides.
-            const bool bTipped = Power.FRand() < .4f;
+            const bool bTipped = Power.FRand() < .4f && !bDayOne;
             SpawnProp(W, Bench, FTransform(FRotator(0, (Side > 0 ? 180.f : 0.f) + Power.FRandRange(-25.f, 25.f), bTipped ? 88.f : 0.f),
                                            FVector(X, Side * 1890, bTipped ? 20.f : -10.f)), false);
         }
@@ -977,6 +1022,42 @@ void Apocalypse(UWorld* W, TArray<UPointLightComponent*>& Flicker)
     for (int32 K = 0; K < 30; ++K)
         Stamp(W, TEXT("moss_patch_tjxpndh"), FVector(R.FRandRange(-11500.f, 1900.f), 0, R.FRandRange(10.f, 90.f)),
               FVector(0, K % 2 ? 1 : -1, 0), R.FRandRange(80.f, 170.f), R.FRandRange(0.f, 360.f), 30.f);
+}
+
+// ------------------------------------------------------------------ the last good day
+void DayOne(UWorld* W)
+{
+    FRandomStream R(1);
+    const TCHAR* Vars[] = {TEXT("VarA"), TEXT("VarB"), TEXT("VarC")};
+    // A lawn somebody mows: short, even, and thickest where the light is best.
+    TArray<FTransform> Grass[3], Leaves[3];
+    for (int32 K = 0; K < 270000; ++K)
+    {
+        const FVector P(R.FRandRange(-12600.f, 1350.f), (K < 150000 ? R.FRandRange(-2100.f, 2100.f) : (K & 1 ? 1 : -1) * R.FRandRange(2100.f, 5250.f)), -10);
+        if (OnPath(P)) continue;
+        const float S = R.FRandRange(.5f, .8f);
+        Grass[K % 3].Emplace(FRotator(0, R.FRandRange(0, 360), 0), P, FVector(S * 1.15f, S * 1.15f, S * R.FRandRange(.34f, .52f)));
+    }
+    for (int32 V = 0; V < 3; ++V)
+        if (auto* Turf = Scatter(W, Mega(TEXT("grass_clumps_qmbr2"), Vars[V]), Grass[V], 7000.f, false))
+            if (auto* Green = Turf->CreateDynamicMaterialInstance(0))
+            {
+                Green->SetVectorParameterValue(TEXT("Dry"), FLinearColor(0, 0, 0));
+                Green->SetVectorParameterValue(TEXT("Tint"), FLinearColor(3.9f, 3.3f, .8f));
+            }
+    // Leaves lie deepest under the trees and thin out over the lawn; the walks have been swept this morning.
+    auto* Litter = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Megascans/Derived/Maple/SM_MapleSprig_Litter.SM_MapleSprig_Litter"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+    TArray<FTransform> Drift;
+    for (int32 K = 0; K < 2600; ++K)
+    {
+        const bool bUnder = K % 5 != 0;
+        const float Side = R.RandBool() ? 1.f : -1.f;
+        const FVector P(R.FRandRange(-12400.f, 1300.f), Side * (bUnder ? R.FRandRange(820.f, 2100.f) : R.FRandRange(0.f, 900.f)), -9.5);
+        if (OnPath(P) && K % 11) continue;
+        const float S = R.FRandRange(.8f, 1.5f);
+        Drift.Emplace(FRotator(0, R.FRandRange(0, 360), 0), P, FVector(S, S, 1));
+    }
+    Scatter(W, Litter, Drift, 9000.f, false);
 }
 
 // ------------------------------------------------------------------ Memorial Drive, the Charles, Harvard Bridge

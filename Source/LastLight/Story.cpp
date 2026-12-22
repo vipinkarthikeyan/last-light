@@ -31,7 +31,6 @@ namespace
         {TEXT("k08"), TEXT("VOICE ON FOUR"), TEXT("I'm not alone.|Not completely.")},
         {TEXT("k09"), TEXT("VOICE ON FOUR"), TEXT("They hear them first. Every time.")},
         {TEXT("k10"), TEXT("HIS RECORDER"), TEXT("They don't sleep. They wait.|They're in the walls... I can hear them breathing.")},
-        {TEXT("k12"), TEXT("VOICE ON FOUR"), TEXT("At night... they come up out of the river.")},
         {TEXT("k13"), TEXT("HIS RECORDER"), TEXT("There's too many... there's too many of them!")},
         {TEXT("k14"), TEXT("HIS RECORDER"), TEXT("RUN!")},
         {TEXT("k15"), TEXT("HIS LAST TAPE"), TEXT("I've done the math... I'm not going to make it.")},
@@ -389,19 +388,26 @@ void ACampusGameMode::StoryBeats(const FVector& P)
     }
 }
 
-// The dock is a trap: the water breaks on both sides of the float and they haul themselves out.
+// The dock is a trap: something falls over in the dark of the open boat bay, and they come out along its gangplank.
 void ACampusGameMode::SpringDock()
 {
     CutVoice();
-    Say(TEXT("k12"), .4f);
     Score(TEXT("CueScare"), .8f);
-    const FVector Out[] = {{-21250, 26950, 0}, {-21230, 27750, 0}, {-21240, 25250, 0}};
-    for (const FVector& At : Out)
+    const FVector Door(-20960, 27683, -60), Float(-21235, 27683, -60);
+    Sound(TEXT("Impact"), Door, 1.f, .5f);
+    for (auto* D : Dogs) if (IsValid(D)) Sound(TEXT("DogGrowl"), D->GetActorLocation(), .8f, D->IsHusky() ? 1.1f : .92f);
+    const double Depth[] = {-20850, -20720, -20590};
+    for (int32 K = 0; K < 3; ++K)
     {
-        FHitResult Deck;
-        for (int S : {-1, 1}) Splash({-21060, At.Y + S * 45, 0}, 1.5f);      // the slot between the bays and the float
-        if (!GetWorld()->LineTraceSingleByChannel(Deck, {At.X, At.Y, 200}, {At.X, At.Y, -400}, ECC_Pawn) || Deck.ImpactPoint.Z < -180) continue;
-        SpawnZombie(Deck.ImpactPoint + FVector(0, 0, 100), EZombieKind::Crawler, EStrain::Drifter);
+        FHitResult Floor;
+        const FVector At(Depth[K], 27672 + 22 * (K - 1), -20);
+        if (!GetWorld()->LineTraceSingleByChannel(Floor, At, At - FVector(0, 0, 260), ECC_Pawn)) continue;
+        const int32 Before = Zombies.Num();
+        SpawnZombie(Floor.ImpactPoint + FVector(0, 0, 100), K ? EZombieKind::Crawler : EZombieKind::Walker, EStrain::Drifter);
+        if (Zombies.Num() == Before) continue;
+        Zombies.Last()->Way = {Door, Float};
+        Zombies.Last()->SetActorRotation(FRotator(0, 180, 0));
+        Zombies.Last()->Alert(K == 0);
     }
 }
 
@@ -481,6 +487,9 @@ void ACampusGameMode::TickDome(float Dt, AStudentCharacter* Player)
         Score(TEXT("CueScare"), 1);
         Announce(TEXT("THE ENGINE HAS DIED"), 3);
         SpawnTimer = 0;
+        // Most people reach this moment with an empty gun, and the crowd is already on the steps.
+        Player->Ammo += 48;
+        Notify(TEXT("THE LAST MAGAZINES    +48 ROUNDS"));
     }
     if (EngineLoop) EngineLoop->SetPitchMultiplier(FMath::Lerp(1.12f, .8f, Spool / SpoolTime));
     PowerDome(1 - Spool / SpoolTime);

@@ -39,6 +39,10 @@ namespace Hero
     // Static-mesh prop with a box collider sized from the mesh bounds; returns the collider (physics body).
     UBoxComponent* SpawnProp(UWorld* World, UStaticMesh* Mesh, const FTransform& Transform, bool bPhysics);
 
+    // Before: the campus on the last good day. Set once, before the world is built.
+    extern bool bDayOne;
+    void DayOne(UWorld* World);     // mown lawn, fallen leaves, books and coffee cups; no barricades
+
     void Atmosphere(UWorld* World);
     void Floodlights(UWorld* World);  // warm architectural uplighting: Dome, Building 10 facade, wings, Lobby 10
     void Ground(UWorld* World);

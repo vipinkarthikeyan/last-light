@@ -224,12 +224,16 @@ float dirt=smoothstep(.15,.86,V.g+noise);
 float litter=smoothstep(.23,.79,V.b-noise)*(1-dirt);
 return float4(1-turf,turf*(1-dirt-litter),turf*dirt,turf*litter);
 """,hero.F4,V=vc,G=layers[1][0],L=layers[3][0])
-    def blend(label,i,expr):
+    lush = g.scalar("Lush", 0.0)      # 1: October, watered and mown (Day One); 0: six weeks untended
+    def blend(label,i,expr,**more):
         a,b,c,d = [s[i] for s in layers]
-        return g.custom(label,expr,hero.F3,W=mask,A=a,B=b,C=c,D=d,N=vn,Storm=rain)
+        return g.custom(label,expr,hero.F3,W=mask,A=a,B=b,C=c,D=d,N=vn,Storm=rain,**more)
     col = blend("Turf",0,"""
-return (W.x*A.rgb*float3(1.45,1.72,1.95)+W.y*B.rgb*float3(.47,.55,.38)+W.z*C.rgb*.86+W.w*D.rgb*.76)*(1-.28*Storm);
-""")
+float3 turf=B.rgb*float3(.47,.55,.38);
+float g=dot(B.rgb,float3(.3,.59,.11));
+turf=lerp(turf,(.35+1.3*g)*g*float3(.33,.40,.10),Lush);
+return (W.x*A.rgb*lerp(float3(1.45,1.72,1.95),float3(1.5,1.55,1.5),Lush)+W.y*turf+W.z*C.rgb*.86+W.w*D.rgb*.76)*(1-.28*Storm);
+""",Lush=lush)
     n = blend("Relief",1,"""
 float2 xy=(W.x*A.xy+W.y*B.xy+W.z*C.xy+W.w*D.xy)*2-1;
 return normalize(N+float3(xy*1.15,0));

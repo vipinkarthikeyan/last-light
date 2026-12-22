@@ -192,7 +192,8 @@ int32 NearBuildings(UWorld* World, TArray<UMaterialInstanceDynamic*>& Glazing)
                             for (int32 J = 0; J < 3; ++J)
                             {
                                 const double Y = FMath::Lerp(S + 25, FMath::Min(Top, S + 230) - 25, J / 2.) + R.FRandRange(-9.f, 9.f);
-                                Block(Wood, W, A0 - R.FRandRange(4.f, 16.f), A1 + R.FRandRange(4.f, 16.f), Y - 10, Y + 10, -1, 2.4 + J * .5);
+                                const double Past = R.FRandRange(4.f, 16.f), Short = R.FRandRange(4.f, 16.f);
+                                if (!bDayOne) Block(Wood, W, A0 - Short, A1 + Past, Y - 10, Y + 10, -1, 2.4 + J * .5);
                             }
                     }
                     if (Style != Curtain)

@@ -123,6 +123,14 @@ void ACharlesWeather::Tick(float Dt)
         Post->Settings.VignetteIntensity=FMath::Lerp(.22f,.42f,Night);
         Post->Settings.LocalExposureShadowContrastScale=FMath::Lerp(.72f,1.f,Night);
     }
+    if (Post && Hero::bDayOne)
+    {
+        Post->Settings.AutoExposureBias=.75f;
+        Post->Settings.LocalExposureShadowContrastScale=.45f;
+        Post->Settings.VignetteIntensity=.12f;
+        Post->Settings.FilmGrainIntensity=.03f;
+        Post->Settings.ColorSaturation=FVector4(1.06f,1.05f,1.03f,1);
+    }
     Daylight=Day*(1-.45f*Storm);
     const float WaterDistance=FMath::Max(0.,FMath::Max(Eye.X+20000.,-73500.-Eye.X));
     const float Shore=1-FMath::SmoothStep(300.f,3600.f,WaterDistance);
@@ -173,14 +181,16 @@ void ACharlesWeather::Tick(float Dt)
         const float Haze=FMath::Clamp(.48f+.43f*FMath::PerlinNoise1D(Clock*.056f)+.18f*Gust,0.f,1.f);
         if (Sun)
         {
-            Sun->SetWorldRotation(FRotator(-4-26*Day, -54+Clock*.4,0));
+            // Day One is held a little after noon in October: high enough to be warm, low enough for long leaf shadows.
+            Sun->SetWorldRotation(Hero::bDayOne ? FRotator(-37,52,0) : FRotator(-4-26*Day, -54+Clock*.4,0));
             Sun->SetIntensity(Day*(26-21*Storm));
             // Fog, glass and water take one directional light: whichever is up.
             Sun->SetForwardShadingPriority(Day>.03f ? 1 : 0);
             if (Moon) Moon->SetForwardShadingPriority(Day>.03f ? 0 : 1);
             Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(1,.47f,.2f),FLinearColor(1,.88f,.74f),FMath::SmoothStep(.1f,.6f,Day)),FLinearColor(.68f,.78f,.96f),Storm));
         }
-        if (Sky) Sky->SetIntensity((.65f+2.3f*Day)*SkyBoost);
+        if (Sky) Sky->SetIntensity((.65f+2.3f*Day)*SkyBoost*(Hero::bDayOne ? 1.9f : 1.f));
+        if (Sky && Hero::bDayOne) Sky->SetLightColor(FLinearColor(1,.9f,.74f));   // light bounced back off the stone and the leaves
         if (Cloud) Cloud->SetLayerBottomAltitude(2.35f-Storm*1.65f);
         if (Fog)
         {

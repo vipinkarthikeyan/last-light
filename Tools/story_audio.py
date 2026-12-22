@@ -10,7 +10,7 @@ OUT = ROOT / "Saved/StoryAudio"
 LOOPS = {"Generator"}
 # clip: narration lines joined with a pause (seconds)
 KEEPER = {"k01": ("d01", "d02"), "k03": ("d03", "d04"), "k05": ("d05", "d06"), "k07": ("d07",), "k08": ("d08",),
-          "k09": ("d09",), "k10": ("d10", "d11"), "k12": ("d12",), "k13": ("d13",), "k14": ("d14",),
+          "k09": ("d09",), "k10": ("d10", "d11"), "k13": ("d13",), "k14": ("d14",),
           "k15": ("d15",), "k16": ("d16", "d17")}
 # clip: voice, speed, [phrases]; phrases are spoken separately so the pauses are real
 KOKORO = {

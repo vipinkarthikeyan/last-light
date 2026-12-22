@@ -551,7 +551,8 @@ void AStudentCharacter::Tick(float Dt)
     }
     // Hip vs aim-down-sights, walk bob, look sway and recoil kick.
     AimAlpha = FMath::FInterpTo(AimAlpha, bAiming && S.bRanged && Reloading <= 0 ? 1.f : 0.f, Dt, 12.f);
-    Camera->SetFieldOfView(FMath::Lerp(88.f, 62.f, AimAlpha));
+    static const float ShotFov = [] { float F = 0; FParse::Value(FCommandLine::Get(), TEXT("ShotFov="), F); return F; }();
+    Camera->SetFieldOfView(ShotFov > 0 ? ShotFov : FMath::Lerp(88.f, 62.f, AimAlpha));
     const float SpeedFactor = FMath::Clamp(GetVelocity().Size2D() / 470.f, 0.f, 1.5f);
     BobTime += Dt * (2.f + SpeedFactor * 7.f);
     Sway = FMath::Vector2DInterpTo(Sway, FVector2D::ZeroVector, Dt, 6.f);
@@ -1292,6 +1293,12 @@ void ACampusZombie::Tick(float Dt)
     const bool bLured = DistractImmunity <= 0 && GM->FlareTime > 0 && GM->bLanded && Distance > 220 && State == EState::Chasing
         && FVector::Dist2D(GetActorLocation(), GM->FlareAt) < 2500;
     if (bLured) Delta = GM->FlareAt - GetActorLocation();
+    else if (Way.Num())
+    {
+        if (Distance < 260) Way.Reset();
+        else if (FVector::Dist2D(GetActorLocation(), Way[0]) < 80) Way.RemoveAt(0);
+        if (Way.Num()) Delta = Way[0] - GetActorLocation();
+    }
     const FVector Direction = Delta.GetSafeNormal2D();
     if (Strain==EStrain::Sleeper && !bAware)
     {
@@ -1665,6 +1672,7 @@ bool ACampusGameMode::Frozen() const { return (bCapture && !bCaptureLive) || (Ru
 void ACampusGameMode::BuildCampus()
 {
     UWorld* W = GetWorld();
+    Hero::bDayOne = FParse::Param(FCommandLine::Get(), TEXT("DayOne"));
     const FLinearColor SnowColor(.72f, .81f, .92f), Stone(.55f, .52f, .44f);
     // Base plate beneath the sculpted snow; the terrain mesh sits just above it.
     // City ground (streets, lots) under the whole campus; the court's sculpted ground sits on top.
@@ -1940,6 +1948,7 @@ void ACampusGameMode::BuildCampus()
             const double A = 2 * PI * (K + DomeRand.FRandRange(-.3f, .3f)) / 56;
             const FVector Out(FMath::Cos(A), FMath::Sin(A), 0);
             const TCHAR* Name = Streaks[DomeRand.RandRange(0, 2)];
+            if (Hero::bDayOne && K % 4) continue;      // a century of weather, but somebody cleans it
             auto* M = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Megascans/Decals/%s/MI_%s.MI_%s"), Name, Name, Name));
             if (!M) continue;
             const double R = bUpper ? 1565 : 1780, Top = bUpper ? 905 : 400;
@@ -2053,7 +2062,7 @@ void ACampusGameMode::BuildCampus()
                 {
                     M.Box(C, FVector(FMath::Abs(Along.X) * W + FMath::Abs(Out.X) * D, FMath::Abs(Along.Y) * W + FMath::Abs(Out.Y) * D, H));
                 };
-                const bool bBoarded = !bLobby && Z < 300 && WinRand.FRand() < .4f;
+                const bool bBoarded = !bLobby && Z < 300 && WinRand.FRand() < .4f && !Hero::bDayOne;
                 const bool bLit = bLobby || (!bBoarded && WinRand.FRand() < .15f);
                 if (bBoarded && PlankMesh)
                 {
@@ -2122,7 +2131,7 @@ void ACampusGameMode::BuildCampus()
                     const float Hit = FMath::PerlinNoise2D(FVector2D(C.Y * .0062 + 3.1, C.Z * .0071 + 8.4));
                     const float Bank = FMath::SmoothStep(-.25f, .3f, FMath::PerlinNoise2D(FVector2D(C.Y * .0021 + 5.7, C.Z * .0017 + 1.3)));
                     const float Roll = Damage.FRand();
-                    if (Hit > .3f ? Roll < .7f : Roll < .012f) { Void.Box(C + FVector(1, 0, 0), FVector(1, 29, 36)); continue; }   // smashed out
+                    if (!Hero::bDayOne && (Hit > .3f ? Roll < .7f : Roll < .012f)) { Void.Box(C + FVector(1, 0, 0), FVector(1, 29, 36)); continue; }   // smashed out
                     Lobby.Box(C, FVector(1, 29, 36));
                     for (int32 K = Lobby.C.Num() - 24; K < Lobby.C.Num(); ++K)
                         Lobby.C[K] = FLinearColor(Lit * FMath::Lerp(.4f, 1.f, Bank) * (.93f + .07f * Roll), 0, 0, 1);
@@ -2184,6 +2193,7 @@ void ACampusGameMode::BuildCampus()
     Hero::Emit(Architecture, Bronze, Hero::Paint(Architecture, FLinearColor(.075f, .055f, .038f), .85f, .42f), true);
     Hero::Emit(Architecture, Void, Hero::Paint(Architecture, FLinearColor(.004f, .004f, .004f), 0.f, 1.f), false);
     // Spray paint on the piers (road flares burn at the checkpoint lane below: Blast.cpp).
+    if (!Hero::bDayOne)
     {
         auto Daub = [&](const FVector& At, const FString& Text, float Size, float Roll, FColor Color)
         {
@@ -2210,7 +2220,7 @@ void ACampusGameMode::BuildCampus()
                     FVector(2945, (K - 1.5) * 260.0, 140 + 40 * (K % 2)), FRotator(0, 0, K * 70.f), 0.f);
     }
     // Weeds rooted in the cornices: nobody has cleared the ledges since the outbreak.
-    if (UStaticMesh* Tuft = Hero::Mega(TEXT("grass_clumps_qmbr2"), TEXT("VarA")))
+    if (UStaticMesh* Tuft = Hero::bDayOne ? nullptr : Hero::Mega(TEXT("grass_clumps_qmbr2"), TEXT("VarA")))
     {
         auto* Weeds = NewObject<UInstancedStaticMeshComponent>(Architecture);
         Weeds->SetMobility(EComponentMobility::Movable);
@@ -2265,7 +2275,7 @@ void ACampusGameMode::BuildCampus()
         int32 Count = 0;
         for (const FSill& S : Sills)
         {
-            if (WinRand.FRand() > .6f) continue;
+            if (WinRand.FRand() > .6f || Hero::bDayOne) continue;
             const int32 Which = WinRand.RandRange(0, 2);
             UMaterialInterface* M = StreakMats[Which];
             if (!M) continue;
@@ -2282,7 +2292,7 @@ void ACampusGameMode::BuildCampus()
         UE_LOG(LogTemp, Display, TEXT("Facade weathering: %d sill streaks (%d candidate sills, %d windows)"), Count, Sills.Num(), WindowCount);
     }
     Hero::Emit(Architecture, Sash, Hero::Paint(Architecture, FLinearColor(.02f, .022f, .025f), .4f, .45f), false);
-    if (PlankMesh && Boards.Num())
+    if (PlankMesh && Boards.Num() && !Hero::bDayOne)
     {
         auto* Planks = NewObject<UInstancedStaticMeshComponent>(Architecture);
         Planks->SetMobility(EComponentMobility::Movable);
@@ -2299,10 +2309,14 @@ void ACampusGameMode::BuildCampus()
     Hero::Portico(W);
     Hero::Trees(W);
     Hero::Props(W, FlickerLights);
-    Hero::Apocalypse(W, FlickerLights);
-    PlaceFuelDrums();
-    PlaceFlares();
-    PlaceWrecks();
+    if (Hero::bDayOne) Hero::DayOne(W);
+    else
+    {
+        Hero::Apocalypse(W, FlickerLights);
+        PlaceFuelDrums();
+        PlaceFlares();
+        PlaceWrecks();
+    }
     for (UPointLightComponent* L : FlickerLights) FlickerBase.Add(L ? L->Intensity : 0.f);
     Hero::River(W);
     Hero::Grounds(W);
@@ -2317,7 +2331,7 @@ void ACampusGameMode::BuildCampus()
 
     // The waterfront and bridge now provide continuous walkable routes.
     // The student's abandoned suitcase: a Chaos rigid body (11 kg).
-    if (auto* Body = Hero::SpawnProp(W, Hero::Prop(TEXT("vintage_suitcase")),
+    if (auto* Body = Hero::bDayOne ? nullptr : Hero::SpawnProp(W, Hero::Prop(TEXT("vintage_suitcase")),
         FTransform(FRotator(0, 18, 0), FVector(-2700, 300, 60)), true))   // dropped in the queue beside its owner
     {
         Body->SetMassOverrideInKg(NAME_None, 11.f);

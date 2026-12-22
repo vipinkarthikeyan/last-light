@@ -7,6 +7,7 @@
 // or lifted. Run with -AuditGrounding to log what was found before and after (Saved/Logs/Grounding.txt).
 #include "CampusGame.h"
 #include "Fire.h"
+#include "People.h"
 #include "HeroScene.h"
 #include "EngineUtils.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -162,6 +163,7 @@ void ACampusGameMode::TickGrounding()
     if (bAudit) SettleProps(false, Report, TEXT("before"));
     SettleProps(true, Report, TEXT("settle"));
     Hero::LayStamps(GetWorld());
+    Hero::Students(GetWorld());
     if (bAudit)
     {
         const int32 Left = SettleProps(false, Report, TEXT("after"));
