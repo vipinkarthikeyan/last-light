@@ -626,12 +626,17 @@ A shepherd's bite takes an infected down.
 - **The living:** the same script builds the people of Day One: set `MHI_DEST=People`, `MHI_CAST=Celeste,Mateo` and
   `MHI_QUALITY=HIGH`. `People.cpp` sits them down, poses them in code and moves their faces and eyes.
 - **Their clothes:** the presets come barefoot in a T-shirt and shorts. `Tools/people_wear.py` (numpy, scipy, OpenCV) cuts
-  jeans, a knitted top, socks and laced trainers from each body, and `Tools/import_wear.py` dumps the bodies (`WEAR=dump`)
+  jeans, slim jeans, chinos or cargo trousers, one of seven tops (tee, jumper, hoodie, coat, flannel shirt, rolled flannel,
+  open jacket), socks and laced trainers from each body, and `Tools/import_wear.py` dumps the bodies (`WEAR=dump`)
   and skins the result (`WEAR=build`, run with `-AllowCommandletRendering`). The meshes stay in `Content/MetaHumans`.
+  The shader (`DYE` in `import_wear.py`) adds tartan, hoops, argyle, knitted yokes, tweed, corduroy, camouflage, buttons,
+  pockets and stitching; `Tools/wear_prints.py` draws the chest prints, all invented. `WEAR_SET=B` builds a second outfit.
+- **Portraits:** `-DayOne -Explore -Portrait=Mateo -Dist=80 -Side=25` with `-HeroShot` keeps the camera on one face.
 - **The infected:** ten of the Day One people come back infected, men and women, young to old (`Source/LastLight/Turned.cpp`).
   - The old CC0 model still does the walking, hit boxes and ragdoll, unseen; each frame its pose is carried over to the person.
   - `Tools/turned_materials.py` builds their skin, eyes and clothes: pallor, veins, bites, blood round the mouth, rips and
-    dirt, with wounds where the blows land. They snarl with their own faces.
+    dirt, with wounds where the blows land. They snarl with their own faces. About half have cloth torn right off, a sleeve
+    or a trouser leg in ribbons (`M_TurnedTorn`; `-Rags` tears everybody's).
   - Without the MetaHumans the game falls back to the old model; `-OldInfected` forces it.
   - To look at them: `-Waves -Lineup=5 -Away=330 -Apart=95 -Turned=0 -ShotTorch`, and `-Face=<0-9>` for one face.
 - **Licence:** generated MetaHuman content stays in `Content/MetaHumans` (git-ignored; Unreal Engine use only).

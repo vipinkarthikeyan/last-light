@@ -3,6 +3,10 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimSequence.h"
 #include "AnimNodes/AnimNode_CopyPoseFromMesh.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -93,6 +97,22 @@ namespace
             const FVector X = FVector::XAxisVector, Z = FVector::ZAxisVector;
             struct FLimb { const TCHAR* Bone; const TCHAR* Child; FVector Dir; };
             auto Limbs = [&](std::initializer_list<FLimb> L) { for (const FLimb& B : L) Aim(Pose, B.Bone, B.Child, B.Dir); };
+            // A leg bends only at the knee's own hinge. The thigh and the shin are each turned so that their front faces the way
+            // the bend demands; then the foot, which hangs on the shin, already points nearly where it should.
+            auto Leg = [&](const TCHAR* S, float Lean, const FVector& ThighDir, const FVector& CalfDir, const FVector& FootDir)
+            {
+                const FName Thigh(*FString::Printf(TEXT("thigh_%s"), S)), Calf(*FString::Printf(TEXT("calf_%s"), S)), Foot(*FString::Printf(TEXT("foot_%s"), S)), Ball(*FString::Printf(TEXT("ball_%s"), S));
+                if (!Find(Pose, Thigh).IsValid() || !Find(Pose, Foot).IsValid() || !Find(Pose, Ball).IsValid()) return;
+                auto Way = [&](FName A, FName B) { return (InMesh(Pose, Find(Pose, B)).GetLocation() - InMesh(Pose, Find(Pose, A)).GetLocation()).GetSafeNormal(); };
+                auto Frame = [](const FVector& Along, const FVector& Front) { return FRotationMatrix::MakeFromXY(Along, Front).ToQuat(); };
+                const FVector D = ThighDir.GetSafeNormal(), C = CalfDir.GetSafeNormal();
+                FVector Front = About(X, Lean).RotateVector(FVector::YAxisVector);
+                const FQuat One = Frame(D, D * FVector::DotProduct(C, D) - C) * Frame(Way(Thigh, Calf), Front).Inverse();
+                Turn(Pose, Thigh, One);
+                Front = One.RotateVector(Front);
+                Turn(Pose, Calf, Frame(C, D - C * FVector::DotProduct(C, D)) * Frame(Way(Calf, Foot), Front).Inverse());
+                Aim(Pose, Foot, Ball, FootDir);
+            };
             const auto Pelvis = Find(Pose, TEXT("pelvis"));
             auto Seat = [&](float Height, float Lean)
             {
@@ -109,9 +129,9 @@ namespace
                 Seat(13.5, 16);
                 Turn(Pose, TEXT("spine_02"), About(X, -7));
                 Turn(Pose, TEXT("spine_04"), About(X, -9));
-                Limbs({{TEXT("thigh_l"), TEXT("calf_l"), {.16, .80, .58}}, {TEXT("calf_l"), TEXT("foot_l"), {-.04, .66, -.7}}, {TEXT("foot_l"), TEXT("ball_l"), {.08, .9, -.42}},
-                       {TEXT("thigh_r"), TEXT("calf_r"), {-.42, .9, .06}}, {TEXT("calf_r"), TEXT("foot_r"), {.2, .96, -.12}}, {TEXT("foot_r"), TEXT("ball_r"), {-.4, .45, .72}},
-                       {TEXT("upperarm_l"), TEXT("lowerarm_l"), {.42, -.42, -.8}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {.12, -.3, -.95}}, {TEXT("hand_l"), TEXT("middle_01_l"), {.5, -.75, -.3}},
+                Leg(TEXT("l"), 16, {.16, .80, .58}, {-.04, .66, -.7}, {.08, .9, -.42});
+                Leg(TEXT("r"), 16, {-.34, .93, .1}, {-.22, .95, -.2}, {-.32, .45, .8});
+                Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.42, -.42, -.8}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {.12, -.3, -.95}}, {TEXT("hand_l"), TEXT("middle_01_l"), {.5, -.75, -.3}},
                        {TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.25, .3, -.9}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {-.05, .85, -.5}}, {TEXT("hand_r"), TEXT("middle_01_r"), {.05, .95, -.2}}});
                 Rest(Pose, false, 9);
                 break;
@@ -119,9 +139,9 @@ namespace
                 Seat(12, -2);
                 Turn(Pose, TEXT("spine_02"), About(X, -11));
                 Turn(Pose, TEXT("spine_04"), About(X, -13));
-                Limbs({{TEXT("thigh_l"), TEXT("calf_l"), {.72, .68, .1}}, {TEXT("calf_l"), TEXT("foot_l"), {-.93, .1, -.2}}, {TEXT("foot_l"), TEXT("ball_l"), {-.75, .6, -.2}},
-                       {TEXT("thigh_r"), TEXT("calf_r"), {-.72, .68, .1}}, {TEXT("calf_r"), TEXT("foot_r"), {.9, .4, -.16}}, {TEXT("foot_r"), TEXT("ball_r"), {.75, .6, -.2}},
-                       {TEXT("upperarm_l"), TEXT("lowerarm_l"), {.3, .25, -.92}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {-.05, .8, -.58}}, {TEXT("hand_l"), TEXT("middle_01_l"), {-.15, .95, -.2}},
+                Leg(TEXT("l"), -2, {.72, .68, .1}, {-.93, .1, -.2}, {-.72, .68, -.12});
+                Leg(TEXT("r"), -2, {-.72, .68, .1}, {.9, .4, -.16}, {.62, .77, -.12});
+                Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.3, .25, -.92}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {-.05, .8, -.58}}, {TEXT("hand_l"), TEXT("middle_01_l"), {-.15, .95, -.2}},
                        {TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.3, .25, -.92}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {.05, .8, -.58}}, {TEXT("hand_r"), TEXT("middle_01_r"), {.15, .95, -.2}}});
                 Rest(Pose, true, 9);
                 Rest(Pose, false, 12);
@@ -129,9 +149,9 @@ namespace
             case EPose::Bench:          // on a seat, hands on the knees
                 Seat(56, 6);
                 Turn(Pose, TEXT("spine_02"), About(X, -5));
-                Limbs({{TEXT("thigh_l"), TEXT("calf_l"), {.2, .97, -.04}}, {TEXT("calf_l"), TEXT("foot_l"), {.02, .16, -.98}}, {TEXT("foot_l"), TEXT("ball_l"), {.15, .9, -.42}},
-                       {TEXT("thigh_r"), TEXT("calf_r"), {-.2, .97, -.04}}, {TEXT("calf_r"), TEXT("foot_r"), {-.02, -.06, -.99}}, {TEXT("foot_r"), TEXT("ball_r"), {-.15, .9, -.42}},
-                       {TEXT("upperarm_l"), TEXT("lowerarm_l"), {.22, .22, -.95}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {-.1, .9, -.42}}, {TEXT("hand_l"), TEXT("middle_01_l"), {-.1, .95, -.25}},
+                Leg(TEXT("l"), 6, {.2, .97, -.04}, {.02, .16, -.98}, {.15, .9, -.42});
+                Leg(TEXT("r"), 6, {-.2, .97, -.04}, {-.02, -.06, -.99}, {-.15, .9, -.42});
+                Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.22, .22, -.95}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {-.1, .9, -.42}}, {TEXT("hand_l"), TEXT("middle_01_l"), {-.1, .95, -.25}},
                        {TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.22, .22, -.95}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {.1, .9, -.42}}, {TEXT("hand_r"), TEXT("middle_01_r"), {.1, .95, -.25}}});
                 Rest(Pose, true, 14);
                 Rest(Pose, false, 14);
@@ -257,6 +277,20 @@ void UPersonAnim::DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) { delete s
 FAnimInstanceProxy* UFaceAnim::CreateAnimInstanceProxy() { return new FFaceProxy(this); }
 void UFaceAnim::DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) { delete static_cast<FFaceProxy*>(Proxy); }
 
+void UCloseUp::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Function)
+{
+    Super::TickComponent(Dt, Type, Function);
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !PC->PlayerCameraManager || !GetOwner()) return;
+    // A long lens brings people nearer. The step back is a little later than the step forward, so nobody flickers between two.
+    const float Far = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), GetOwner()->GetActorLocation()) * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * .5f));
+    const int32 Now = Far < (Level == 0 ? 1000 : 850) ? 0 : Far < (Level == 1 ? 2300 : 2000) ? 1 : 2;
+    if (Now == Level) return;
+    Level = Now;
+    if (auto* Sync = GetOwner()->FindComponentByClass<ULODSyncComponent>()) Sync->ForcedLOD = Level == 0 ? 0 : Level == 1 ? 1 : -1;
+    for (auto* G : TInlineComponentArray<UGroomComponent*>(GetOwner())) G->SetForcedLOD(Level == 0 || (Level == 1 && G->GetName().StartsWith(TEXT("Hair"))) ? 0 : -1);
+}
+
 void UStroll::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Function)
 {
     Super::TickComponent(Dt, Type, Function);
@@ -299,6 +333,7 @@ AActor* Person(UWorld* W, const FPersonSpec& Who)
     P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     AActor* A = W->SpawnActor<AActor>(Class, FTransform(FRotator(0, Who.Yaw - 90, 0), At, FVector(Who.Height)), P);
     if (!A) return nullptr;
+    A->Tags.Add(Name);
     // Clothes cut for this body by Tools/people_wear.py: trousers, trainers and, for some, a knitted top.
     auto* Wear = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/People/Wear/SKM_%s_Wear.SKM_%s_Wear"), Name, Name), nullptr, LOAD_Quiet | LOAD_NoWarn);
     auto* Mood = LoadObject<UAnimSequence>(nullptr, TEXT("/MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyA/mhc_mh002_fmn_f_facialloop_happy_f_s001.mhc_mh002_fmn_f_facialloop_happy_f_s001"), nullptr, LOAD_Quiet | LOAD_NoWarn);
@@ -322,21 +357,19 @@ AActor* Person(UWorld* W, const FPersonSpec& Who)
         for (int32 K = 0; K < Cuts.Num(); ++K)
         {
             const FString Cut = Cuts[K].ToString();
-            bKnit |= Cut == TEXT("Knit");
-            if (Cut == TEXT("Knit") || Cut == TEXT("Denim") || Cut == TEXT("Canvas"))
-                if (auto* Cloth = Worn->CreateDynamicMaterialInstance(K))
-                {
-                    const FLinearColor Dye = Cut == TEXT("Knit") ? Who.Wear.Top : Cut == TEXT("Denim") ? Who.Wear.Legs : Who.Wear.Shoes;
-                    Cloth->SetVectorParameterValue(TEXT("Tint"), Dye);
-                    if (Cut != TEXT("Canvas")) Cloth->SetScalarParameterValue(TEXT("Kind"), float(Cut == TEXT("Knit") ? Who.Wear.TopCloth : Who.Wear.LegCloth));
-                    Cloth->SetVectorParameterValue(TEXT("Pale"), FMath::Lerp(Dye, FLinearColor(.24f, .28f, .34f), .22f));
-                }
+            bKnit |= IsTop(Cut);
+            if (Cut == TEXT("Rubber") || Cut == TEXT("Lace") || Cut == TEXT("Sock")) continue;
+            if (auto* Cloth = Worn->CreateDynamicMaterialInstance(K))
+            {
+                const FLinearColor Dye = IsTop(Cut) ? Who.Wear.Top : Cut == TEXT("Canvas") ? Who.Wear.Shoes : Who.Wear.Legs;
+                Dress(Cloth, Cut, Dye, GetTypeHash(FString(Name)), Who.Wear.Pattern, Who.Wear.Print);
+            }
         }
     }
     for (auto* C : Parts)
     {
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        if (Who.Way.IsEmpty() && Who.Pose != EPose::Stand) C->SetForcedLOD(1);
+        C->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;   // or the head is left where the body was
         const TArray<FName> Slots = C->GetMaterialSlotNames();
         for (int32 K = 0; K < Slots.Num(); ++K)
         {
@@ -376,16 +409,14 @@ AActor* Person(UWorld* W, const FPersonSpec& Who)
             Anim->Motion.Phase = Phase;
         }
     }
-    // Hair. The nearest people keep real strands. Further off the engine draws cards, which catch far too much
-    // sky and go grey, so their colour is deepened to match the strands they stand in for.
-    const bool bNear = Who.Way.IsEmpty() && Who.Pose != EPose::Stand && Who.Pose != EPose::Bench;
-    if (bNear)
-        if (auto* Sync = A->FindComponentByClass<ULODSyncComponent>()) Sync->ForcedLOD = 0;
+    // Up close everybody has all there is: the full face and hair strand by strand. Further off the engine draws hair as cards,
+    // which catch far too much sky and go grey, so their colour is deepened to match the strands they stand in for.
+    auto* Care = NewObject<UCloseUp>(A);
+    Care->RegisterComponent();
     TInlineComponentArray<UGroomComponent*> Grooms(A);
     for (auto* G : Grooms)
     {
         if (!G->GetName().StartsWith(TEXT("Hair"))) continue;
-        if (bNear) { G->SetForcedLOD(0); continue; }
         const TArray<FName> Slots = G->GetMaterialSlotNames();
         for (int32 K = 0; K < Slots.Num(); ++K)
             if (UMaterialInterface* M = G->GetMaterial(K); M && (M->GetName().EndsWith(TEXT("Cards")) || M->GetName().EndsWith(TEXT("Helmet"))))
@@ -417,32 +448,125 @@ AActor* Person(UWorld* W, const FPersonSpec& Who)
     return A;
 }
 
+void Portrait(UWorld* W)
+{
+    static const FName Who = [] { FString N; FParse::Value(FCommandLine::Get(), TEXT("Portrait="), N); return FName(*N); }();
+    if (Who.IsNone()) return;
+    static TWeakObjectPtr<ACameraActor> Lens;
+    for (TActorIterator<AActor> It(W); It; ++It)
+    {
+        if (!It->ActorHasTag(Who)) continue;
+        for (auto* C : TInlineComponentArray<USkeletalMeshComponent*>(*It))
+        {
+            if (C->GetName() != TEXT("Body")) continue;
+            float Dist = 80, Side = 25, Drop = 0;
+            FParse::Value(FCommandLine::Get(), TEXT("Dist="), Dist);
+            FParse::Value(FCommandLine::Get(), TEXT("Side="), Side);
+            FParse::Value(FCommandLine::Get(), TEXT("Drop="), Drop);
+            const FVector Head = C->GetBoneLocation(TEXT("head")) + FVector(0, 0, 6 - Drop);
+            const FVector From = Head + FRotator(0, It->GetActorRotation().Yaw + 90 + Side, 0).Vector() * Dist + FVector(0, 0, 4 + Drop * .3f);
+            if (!Lens.IsValid())
+            {
+                Lens = W->SpawnActor<ACameraActor>(From, FRotator::ZeroRotator);
+                float Fov = 32;
+                FParse::Value(FCommandLine::Get(), TEXT("ShotFov="), Fov);
+                Lens->GetCameraComponent()->SetFieldOfView(Fov);
+                Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+            }
+            Lens->SetActorLocationAndRotation(From, (Head - From).Rotation());
+            if (auto* PC = W->GetFirstPlayerController()) if (PC->GetViewTarget() != Lens.Get()) PC->SetViewTarget(Lens.Get());
+        }
+    }
+}
+
+bool IsTop(const FString& Cut)
+{
+    for (const TCHAR* T : {TEXT("Knit"), TEXT("Tee"), TEXT("Hoodie"), TEXT("Coat"), TEXT("Flannel"), TEXT("Jacket")}) if (Cut == T) return true;
+    return false;
+}
+
+// The pattern numbers are those of DYE in Tools/import_wear.py.
+void Dress(UMaterialInstanceDynamic* D, const FString& Cut, const FLinearColor& Dye, int32 Seed, int32 Pattern, int32 Print)
+{
+    enum { Plain, Tartan, Hoops, Argyle, Printed, Sleeves, Tweed, Band, Yoke, Cord, Camouflage };
+    FRandomStream R(Seed * 7 + GetTypeHash(Cut));
+    auto Of = [&](std::initializer_list<int32> L) { return *(L.begin() + R.RandRange(0, int32(L.size()) - 1)); };
+    const bool bTop = IsTop(Cut), bLegs = Cut == TEXT("Denim") || Cut == TEXT("Chino") || Cut == TEXT("Cargo");
+    const float Bright = Dye.GetLuminance();
+    FLinearColor Main = Dye;
+    // Something that sits well against it: cream on dark, ink on light.
+    const FLinearColor Creams[] = {{.36f, .32f, .24f}, {.3f, .31f, .3f}, {.34f, .22f, .07f}, {.26f, .3f, .33f}}, Inks[] = {{.016f, .02f, .038f}, {.12f, .014f, .012f}, {.014f, .035f, .024f}, {.02f, .018f, .018f}};
+    FLinearColor Two = Bright < .13f ? Creams[R.RandRange(0, 3)] : Inks[R.RandRange(0, 3)], Three = Bright < .13f ? FLinearColor(.2f, .035f, .02f) : FLinearColor(.3f, .28f, .23f);
+    int32 Kind = 2, Sewn = 0, P = Plain;
+    float Size = 1, Marl = 0;
+    if (Cut == TEXT("Denim")) { Kind = 0; Sewn = 1; }
+    else if (Cut == TEXT("Chino")) { Sewn = 1; P = Of({Plain, Plain, Cord, Tweed}); }
+    else if (Cut == TEXT("Cargo")) { Sewn = 1; P = Of({Plain, Plain, Camouflage}); }
+    else if (Cut == TEXT("Knit")) { Kind = 1; P = Of({Hoops, Argyle, Band, Yoke, Yoke, Plain}); Marl = R.FRandRange(0.f, .5f); }
+    else if (Cut == TEXT("Tee")) P = Of({Printed, Printed, Printed, Hoops, Sleeves});
+    else if (Cut == TEXT("Hoodie")) { Sewn = 5; P = Of({Printed, Printed, Printed, Sleeves, Plain}); Marl = R.FRandRange(.1f, .7f); }
+    else if (Cut == TEXT("Coat")) { Sewn = 3; P = Of({Tweed, Tweed, Plain}); }
+    else if (Cut == TEXT("Jacket")) { Sewn = 4; P = Of({Sleeves, Plain, Plain, Camouflage}); }
+    else if (Cut == TEXT("Flannel")) { Sewn = 2; P = Tartan; }
+    if (Pattern >= 0 && bTop) P = Pattern;
+    if (P == Tartan)
+    {
+        const FLinearColor Setts[][3] = {{{.21f, .018f, .014f}, {.016f, .015f, .017f}, {.32f, .29f, .22f}}, {{.028f, .075f, .042f}, {.014f, .02f, .042f}, {.33f, .24f, .05f}}, {{.075f, .115f, .19f}, {.3f, .3f, .28f}, {.02f, .025f, .05f}},
+                                         {{.2f, .1f, .035f}, {.05f, .025f, .015f}, {.33f, .28f, .19f}}, {{.055f, .055f, .06f}, {.16f, .018f, .014f}, {.3f, .3f, .29f}}, {{.32f, .27f, .17f}, {.05f, .07f, .045f}, {.18f, .025f, .018f}}};
+        const auto& S = Setts[R.RandRange(0, 5)];
+        Main = S[0]; Two = S[1]; Three = S[2];
+        Size = R.FRandRange(.65f, 1.25f);
+        Kind = 2;
+    }
+    if (P == Tweed) Two = Dye * .5f;
+    if (P == Camouflage) { Main = {.11f, .1f, .06f}; Two = {.04f, .055f, .028f}; Three = {.035f, .024f, .016f}; }
+    if (P == Hoops) Size = R.FRandRange(.55f, 1.6f);
+    FLinearColor Button = Bright < .1f ? FLinearColor(.3f, .27f, .22f) : FLinearColor(.03f, .022f, .016f);
+    if (Sewn == 4)                              // what is under the open jacket, and its print
+    {
+        const FLinearColor Under[] = {{.36f, .35f, .32f}, {.018f, .018f, .02f}, {.17f, .03f, .025f}, {.2f, .21f, .22f}};
+        if (P != Camouflage) Three = Under[R.RandRange(0, 3)];
+        Button = Three.GetLuminance() < .1f ? FLinearColor(.34f, .32f, .27f) : FLinearColor(.03f, .035f, .06f);
+    }
+    D->SetScalarParameterValue(TEXT("Kind"), Cut == TEXT("Canvas") ? 2.f : float(Kind));
+    D->SetScalarParameterValue(TEXT("Cut"), float(Sewn));
+    D->SetScalarParameterValue(TEXT("Pattern"), bTop || bLegs ? float(P) : 0.f);
+    D->SetScalarParameterValue(TEXT("Print"), float(Print >= 0 ? Print : R.RandRange(0, 7)));
+    D->SetScalarParameterValue(TEXT("Size"), Size);
+    D->SetScalarParameterValue(TEXT("Marl"), Marl);
+    D->SetVectorParameterValue(TEXT("Tint"), Main);
+    D->SetVectorParameterValue(TEXT("Dye2"), Two);
+    D->SetVectorParameterValue(TEXT("Dye3"), Three);
+    D->SetVectorParameterValue(TEXT("Button"), Button);
+    D->SetVectorParameterValue(TEXT("Thread"), Cut == TEXT("Denim") ? FLinearColor(.42f, .22f, .07f) : FMath::Lerp(Main, FLinearColor(.4f, .38f, .33f), .35f));
+    D->SetVectorParameterValue(TEXT("Pale"), FMath::Lerp(Main, FLinearColor(.24f, .28f, .34f), .22f));
+}
+
 // The court at lunchtime. Everybody here is somebody: no face, outfit or height twice (Docs/Story.md, Casting).
 void Students(UWorld* W)
 {
     if (!bDayOne) return;
     const FLinearColor Indigo(.014f, .019f, .032f), Blue1(.026f, .036f, .058f), Faded(.075f, .095f, .13f), Black(.012f, .012f, .014f), Khaki(.2f, .14f, .075f), Slate(.04f, .045f, .05f);
     const FLinearColor White(.45f, .43f, .38f), Navy(.03f, .035f, .045f), Brown(.07f, .035f, .018f), Scarlet(.28f, .02f, .015f);
-    using enum ECloth;
     const FPersonSpec Cast[] = {
-        {TEXT("Celeste"), {-4590, 330, 0}, 178, EPose::Lounge, {-3, -52, 3}, {.35f, -.03f}, .55f, .96f, 0, {{.42f, .2f, .035f}, Indigo, White}},
-        {TEXT("Mateo"), {-4560, 470, 0}, 214, EPose::CrossLegged, {-9, 22, 0}, {.2f, -.3f}, .35f, 1.03f, 0, {{.05f, .11f, .085f}, Blue1, Navy, Woven}},
+        {TEXT("Celeste"), {-4590, 330, 0}, 178, EPose::Lounge, {-3, -52, 3}, {.35f, -.03f}, .55f, .96f, 0, {{.42f, .2f, .035f}, Indigo, White, 8}},
+        {TEXT("Mateo"), {-4560, 470, 0}, 214, EPose::CrossLegged, {-9, 22, 0}, {.2f, -.3f}, .35f, 1.03f, 0, {{.05f, .11f, .085f}, Blue1, Navy, 1}},
         // Nina, Jo and Eli, under the biggest tree.
-        {TEXT("Aera"), {-4500, 1010, 0}, 200, EPose::Lounge, {-6, -20, 5}, {.3f, -.15f}, .2f, .95f, 0, {{.55f, .33f, .02f}, Black, White, Woven}},
-        {TEXT("Zuri"), {-4610, 1130, 0}, 262, EPose::CrossLegged, {-2, 14, 0}, {-.2f, 0}, .5f, .99f, .3f, {{.17f, .018f, .025f}, Faded, White}},
-        {TEXT("Orlando"), {-4720, 1000, 0}, 20, EPose::CrossLegged, {-1, -6, 0}, {0, 0}, .6f, 1.05f, .8f, {{.12f, .125f, .13f}, Slate, Scarlet, Woven, Woven}},
+        {TEXT("Aera"), {-4500, 1010, 0}, 200, EPose::Lounge, {-6, -20, 5}, {.3f, -.15f}, .2f, .95f, 0, {{.55f, .33f, .02f}, Black, White, 0}},
+        {TEXT("Zuri"), {-4610, 1130, 0}, 262, EPose::CrossLegged, {-2, 14, 0}, {-.2f, 0}, .5f, .99f, .3f, {{.17f, .018f, .025f}, Faded, White, 2}},
+        {TEXT("Orlando"), {-4720, 1000, 0}, 20, EPose::CrossLegged, {-1, -6, 0}, {0, 0}, .6f, 1.05f, .8f, {{.12f, .125f, .13f}, Slate, Scarlet, 4, 5}},
         // Walter, off shift, on the bench.
-        {TEXT("Walter"), {-3400, 1890, 0}, 180, EPose::Bench, {0, 24, 0}, {-.2f, 0}, .2f, 1.02f, 0, {{.02f, .035f, .075f}, Khaki, Brown, Knit, Woven}},
-        {TEXT("Grace"), {-6400, 1890, 0}, 180, EPose::Bench, {0, 22, 0}, {-.3f, 0}, .5f, .92f, 0, {{.2f, .13f, .24f}, Slate, Brown, Knit, Woven}},
-        {TEXT("Bruce"), {-6400, 1890, 0}, 180, EPose::Bench, {-2, -18, 0}, {.3f, 0}, .4f, 1.0f, 0, {{.03f, .05f, .032f}, Khaki, Brown, Woven, Woven}},
+        {TEXT("Walter"), {-3400, 1890, 0}, 180, EPose::Bench, {0, 24, 0}, {-.2f, 0}, .2f, 1.02f, 0, {{.02f, .035f, .075f}, Khaki, Brown, 0}},
+        {TEXT("Grace"), {-6400, 1890, 0}, 180, EPose::Bench, {0, 22, 0}, {-.3f, 0}, .5f, .92f, 0, {{.2f, .13f, .24f}, Slate, Brown, 3}},
+        {TEXT("Bruce"), {-6400, 1890, 0}, 180, EPose::Bench, {-2, -18, 0}, {.3f, 0}, .4f, 1.0f, 0, {{.03f, .05f, .032f}, Khaki, Brown, 6}},
         // On their way somewhere.
-        {TEXT("Kelvin"), {-6900, 1660, 0}, 0, EPose::Walk, {0, 0, 0}, {0, 0}, .25f, 1.06f, 0, {{.24f, .02f, .018f}, Black, White, Woven}, {{800, 1650, 0}, {800, 1720, 0}, {-9800, 1720, 0}, {-9800, 1650, 0}}},
-        {TEXT("Mikel"), {-1500, 1735, 0}, 180, EPose::Walk, {-14, 6, 0}, {0, -.3f}, .3f, 1.09f, 0, {{.5f, .47f, .4f}, Blue1, Black, Woven}, {{-10400, 1735, 0}, {-10400, 1640, 0}, {300, 1640, 0}, {300, 1735, 0}}},
-        {TEXT("Vivian"), {-2900, 40, 0}, 180, EPose::Walk, {0, 16, 0}, {-.3f, 0}, .5f, 1.0f, 0, {{.26f, .15f, .065f}, Indigo, Brown, Woven}, {{-9000, 40, 0}, {-9000, 260, 0}, {900, 260, 0}, {900, 40, 0}}},
-        {TEXT("Sunita"), {-2890, -45, 0}, 180, EPose::Walk, {0, -16, 0}, {.3f, 0}, .5f, .93f, 0, {{.015f, .12f, .13f}, Slate, White, Knit, Woven}, {{-9080, -45, 0}, {-9080, 345, 0}, {980, 345, 0}, {980, -45, 0}}},
+        {TEXT("Kelvin"), {-6900, 1660, 0}, 0, EPose::Walk, {0, 0, 0}, {0, 0}, .25f, 1.06f, 0, {{.24f, .02f, .018f}, Black, White, 4, 1}, {{800, 1650, 0}, {800, 1720, 0}, {-9800, 1720, 0}, {-9800, 1650, 0}}},
+        {TEXT("Mikel"), {-1500, 1735, 0}, 180, EPose::Walk, {-14, 6, 0}, {0, -.3f}, .3f, 1.09f, 0, {{.5f, .47f, .4f}, Blue1, Black, 4, 3}, {{-10400, 1735, 0}, {-10400, 1640, 0}, {300, 1640, 0}, {300, 1735, 0}}},
+        {TEXT("Vivian"), {-2900, 40, 0}, 180, EPose::Walk, {0, 16, 0}, {-.3f, 0}, .5f, 1.0f, 0, {{.26f, .15f, .065f}, Indigo, Brown, 0}, {{-9000, 40, 0}, {-9000, 260, 0}, {900, 260, 0}, {900, 40, 0}}},
+        {TEXT("Sunita"), {-2890, -45, 0}, 180, EPose::Walk, {0, -16, 0}, {.3f, 0}, .5f, .93f, 0, {{.015f, .12f, .13f}, Slate, White, 7}, {{-9080, -45, 0}, {-9080, 345, 0}, {980, 345, 0}, {980, -45, 0}}},
         // A lecturer and a student who caught her on the way out.
-        {TEXT("Sook-ja"), {-3650, -230, 0}, 62, EPose::Stand, {-2, 0, 0}, {0, .05f}, .35f, .91f, .3f, {{.025f, .03f, .06f}, Slate, Black, Woven, Woven}},
-        {TEXT("Tuya"), {-3600, -130, 0}, 242, EPose::Stand, {-6, 0, 0}, {0, -.1f}, .5f, 1.01f, 1, {{.3f, .085f, .025f}, Faded, Navy}},
+        {TEXT("Sook-ja"), {-3650, -230, 0}, 62, EPose::Stand, {-2, 0, 0}, {0, .05f}, .35f, .91f, .3f, {{.025f, .03f, .06f}, Slate, Black, 6}},
+        {TEXT("Tuya"), {-3600, -130, 0}, 242, EPose::Stand, {-6, 0, 0}, {0, -.1f}, .5f, 1.01f, 1, {{.3f, .085f, .025f}, Faded, Navy, 5, 2}},
     };
     TArray<const AActor*> Seats;
     for (TActorIterator<AActor> It(W); It; ++It)

@@ -9,6 +9,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 #include "HeroScene.h"
+#include "People.h"
 #include "CharlesWeather.h"
 #include "CharlesWaves.h"
 #include "AIController.h"
@@ -2870,6 +2871,7 @@ void ACampusGameMode::TickCapture(float Dt)
                 else Z->TakeHit(1, From, Z->GetMesh()->GetBoneLocation(TEXT("Spine1")) + FVector(0, 0, 10), true, false, false);
             }
     }
+    Hero::Portrait(GetWorld());
     if (ShotPhase == 0 && ShotSettle > ShotTime)
     {
         IStreamingManager::Get().StreamAllResources(8.f);

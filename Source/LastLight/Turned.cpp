@@ -229,6 +229,7 @@ void ACampusZombie::Turn(int32 Seed)
     auto* SkinMat = bOld ? nullptr : TurnedMat(TEXT("M_TurnedSkin"));
     auto* EyeMat = bOld ? nullptr : TurnedMat(TEXT("M_TurnedEye"));
     auto* WearMat = bOld ? nullptr : TurnedMat(TEXT("M_TurnedWear"));
+    auto* TornMat = bOld ? nullptr : TurnedMat(TEXT("M_TurnedTorn"));
     auto* ShirtMat = bOld ? nullptr : TurnedMat(TEXT("M_TurnedShirt"));
     if (!SkinMat || !EyeMat || !WearMat || !ShirtMat || !GetMesh()->GetSkeletalMeshAsset()) return;
 
@@ -303,7 +304,14 @@ void ACampusZombie::Turn(int32 Seed)
     const FVector Torn = Bites[R.RandRange(0, UE_ARRAY_COUNT(Bites) - 1)];
     const float Feed = bCorpse ? 0.f : R.FRand() < .72f ? R.FRandRange(.25f, .95f) : R.FRandRange(0.f, .15f);
     const float Seeded = R.FRandRange(0.f, 40.f), Pallor = bCorpse ? .3f : R.FRandRange(.62f, 1.f), Veins = bCorpse ? 0.f : R.FRandRange(.45f, 1.f);
-    const float Grime = R.FRandRange(.3f, .85f), Tear = bCorpse ? .15f : R.FRandRange(.2f, .8f);
+    const float Grime = R.FRandRange(.3f, .85f), Tear = bCorpse ? .15f : FMath::Square(R.FRand()) * .85f;
+    // Some have been through worse than the rest: a sleeve gone, a trouser leg in ribbons, holes to the skin.
+    static const bool bAllRags = FParse::Param(FCommandLine::Get(), TEXT("Rags"));
+    const bool bRags = TornMat && !bCorpse && (R.FRand() < .45f || bAllRags);
+    auto Left = [&](float Odds, float Low, float High) { return R.FRand() < Odds ? R.FRandRange(Low, High) : 999.f; };
+    const FLinearColor Off(Left(.5f, 24, 52), Left(.45f, 24, 52), Left(.5f, 58, 84), Left(.45f, 58, 84));
+    const bool bDark = N == TEXT("Kelvin") || N == TEXT("Mikel"), bBrown = N == TEXT("Sunita") || N == TEXT("Mateo");
+    const FLinearColor Bare = bDark ? FLinearColor(.04f, .026f, .018f) : bBrown ? FLinearColor(.095f, .062f, .042f) : FLinearColor(.15f, .115f, .088f);
     if (!bCorpse) Blood = R.FRandRange(.08f, .4f);
     auto Common = [&](UMaterialInstanceDynamic* D)
     {
@@ -330,7 +338,12 @@ void ACampusZombie::Turn(int32 Seed)
 
     bool bKnit = false;
     USkeletalMeshComponent* Worn = nullptr;
-    if (auto* Wear = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/People/Wear/SKM_%s_Wear.SKM_%s_Wear"), *N, *N), nullptr, LOAD_Quiet | LOAD_NoWarn))
+    // Two outfits each: what they wore that first day, and something else from the wardrobe.
+    auto Outfit = [&](const TCHAR* Which) { return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/People/Wear/SKM_%s_Wear%s.SKM_%s_Wear%s"), *N, Which, *N, Which), nullptr, LOAD_Quiet | LOAD_NoWarn); };
+    USkeletalMesh* Wear = R.FRand() < .5f ? Outfit(TEXT("B")) : nullptr;
+    if (!Wear) Wear = Outfit(TEXT(""));
+    const int32 Wardrobe = R.RandRange(0, 1 << 20);
+    if (Wear)
     {
         const float Near[] = {1.f, .5f, .22f, .09f};
         for (int32 K = 0; K < Wear->GetLODNum() && K < 4; ++K) Wear->GetLODInfo(K)->ScreenSize = Near[K];
@@ -344,14 +357,20 @@ void ACampusZombie::Turn(int32 Seed)
         for (int32 K = 0; K < Cuts.Num(); ++K)
         {
             const FString Cut = Cuts[K].ToString();
-            bKnit |= Cut == TEXT("Knit");
-            auto* D = Worn->CreateDynamicMaterialInstance(K, WearMat);
+            const bool bTop = Hero::IsTop(Cut), bLegs = Cut == TEXT("Denim") || Cut == TEXT("Chino") || Cut == TEXT("Cargo"), bShoe = !bTop && !bLegs;
+            bKnit |= bTop;
+            auto* D = Worn->CreateDynamicMaterialInstance(K, bRags && !bShoe ? TornMat : WearMat);
             Common(D);
-            const FLinearColor Dye = Cut == TEXT("Knit") ? Top : Cut == TEXT("Denim") ? Leg : Cut == TEXT("Canvas") ? Foot : Cut == TEXT("Rubber") ? FLinearColor(.13f, .125f, .11f) : FLinearColor(.1f, .095f, .085f);
-            const bool bShoe = Cut != TEXT("Knit") && Cut != TEXT("Denim");
-            D->SetScalarParameterValue(TEXT("Kind"), Cut == TEXT("Denim") ? 0 : Cut == TEXT("Knit") ? 1 : Cut == TEXT("Canvas") ? 2 : Cut == TEXT("Rubber") ? 3 : 4);
-            D->SetVectorParameterValue(TEXT("Tint"), Dye);
-            D->SetVectorParameterValue(TEXT("Pale"), FMath::Lerp(Dye, FLinearColor(.24f, .28f, .34f), .22f));
+            const FLinearColor Dye = bTop ? Top : bLegs ? Leg : Cut == TEXT("Canvas") ? Foot : Cut == TEXT("Rubber") ? FLinearColor(.13f, .125f, .11f) : FLinearColor(.1f, .095f, .085f);
+            if (!bShoe) Hero::Dress(D, Cut, Dye, Wardrobe);
+            else
+            {
+                D->SetScalarParameterValue(TEXT("Kind"), Cut == TEXT("Canvas") ? 2 : Cut == TEXT("Rubber") ? 3 : 4);
+                D->SetVectorParameterValue(TEXT("Tint"), Dye);
+            }
+            D->SetVectorParameterValue(TEXT("Bare"), Bare);
+            D->SetVectorParameterValue(TEXT("Off"), Off);
+            if (bRags) D->SetScalarParameterValue(TEXT("Tear"), FMath::Max(Tear, .55f));
             if (bShoe || Cut == TEXT("Rubber")) D->SetScalarParameterValue(TEXT("Crease"), 0);
             if (bShoe) { D->SetScalarParameterValue(TEXT("Tear"), 0); D->SetScalarParameterValue(TEXT("Grime"), 1); }
             if (Cut == TEXT("Rubber")) D->SetScalarParameterValue(TEXT("Rough"), .55f);

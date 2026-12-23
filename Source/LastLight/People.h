@@ -55,19 +55,29 @@ class UStroll : public UActorComponent
 {
     GENERATED_BODY()
 public:
-    UStroll() { PrimaryComponentTick.bCanEverTick = true; }
+    UStroll() { PrimaryComponentTick.bCanEverTick = true; PrimaryComponentTick.TickGroup = TG_PrePhysics; }
     TArray<FVector> Corners;
     float Speed = 140;
     int32 Next = 0;
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Function) override;
 };
 
-// What somebody has on. The cut comes from Tools/people_wear.py; this is the cloth and the colour.
-enum class ECloth : uint8 { Denim, Knit, Woven };
+// Gives a person their full face and real hair when the player is near enough to see it.
+UCLASS()
+class UCloseUp : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    UCloseUp() { PrimaryComponentTick.bCanEverTick = true; PrimaryComponentTick.TickInterval = .15f; }
+    int32 Level = -1;
+    virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Function) override;
+};
+
+// What somebody has on. The cut comes from Tools/people_wear.py; this is the colour and the pattern.
 struct FWear
 {
     FLinearColor Top = FLinearColor::White, Legs = FLinearColor::Black, Shoes = FLinearColor::Black;
-    ECloth TopCloth = ECloth::Knit, LegCloth = ECloth::Denim;
+    int32 Pattern = -1, Print = -1;             // -1: whatever suits the cut
 };
 
 struct FPersonSpec
@@ -88,4 +98,9 @@ namespace Hero
     // Returns null when that MetaHuman is not installed.
     AActor* Person(UWorld* World, const FPersonSpec& Who);
     void Students(UWorld* World);
+    // -Portrait=<name> -Dist=<cm> -Side=<degrees>: the review camera stays on that person's face.
+    void Portrait(UWorld* World);
+    // Cloth, pattern, print, buttons and pockets for one piece of a garment; the seed decides what is left open.
+    bool IsTop(const FString& Cut);
+    void Dress(class UMaterialInstanceDynamic* Cloth, const FString& Cut, const FLinearColor& Dye, int32 Seed, int32 Pattern = -1, int32 Print = -1);
 }

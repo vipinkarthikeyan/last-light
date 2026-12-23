@@ -67,7 +67,7 @@ for(int k=0;k<5;++k){
  float drop=-d.z/w; float lane=n.v(float3(P.x*1.3,P.y*1.3,P.z*.07)+S);
  blood=max(blood,step(0,drop)*(1-smoothstep(.45,.75,length(d.xy)/w+ragged*.5))*smoothstep(drop/4.2,drop/4.2+.15,lane));
 }
-float spat=n.f(P*.34+S*2)*.62+n.v(P*2.6+S)*.38;
+float spat=n.f(P*.30+S*2)*.76+n.v(P*2.2+S)*.24;
 blood=max(blood,smoothstep(.70-.17*Blood,.75-.17*Blood,spat)*saturate(Blood*3));
 blood=saturate(blood);
 return float4(blood,raw,saturate(n.f(P*.4+S+9)*1.7-.35),torn);
@@ -187,17 +187,24 @@ return c*.62;
     finish(m, g, MP_BASE_COLOR=c, MP_ROUGHNESS=g.scalar("Rough", .09), MP_SPECULAR=g.scalar("Specular", .55))
 
 
-def cloth(name, shirt):
-    m, g = start(name, SM.MSM_CLOTH, tangent_space_normal=False)
+def cloth(name, shirt, torn=False):
+    m, g = start(name, SM.MSM_CLOTH, tangent_space_normal=False, two_sided=torn, blend_mode=u.BlendMode.BLEND_MASKED if torn else u.BlendMode.BLEND_OPAQUE)
     P, N = rest(g), g.node(u.MaterialExpressionVertexNormalWS)
     if shirt:       # no cut of ours underneath: take the cloth's own coordinates from the resting body
         uv0, uv1, uv2 = (g.custom(n, f"return {c};", u.CustomMaterialOutputType.CMOT_FLOAT2, P=P) for n, c in (("a", "P.xz"), ("b", "float2(P.y,9)"), ("c", "float2(99,99)")))
-        v = g.custom("v", "return float3(1,0,.35);", hero.F3, P=P)
+        v, al = g.custom("v", "return float3(1,0,.35);", hero.F3, P=P), g.scalar("Whole", .5)
     else:
         uv0, uv1, uv2 = (g.node(u.MaterialExpressionTextureCoordinate, coordinate_index=k) for k in range(3))
         v = g.node(u.MaterialExpressionVertexColor)
+        al = (v, "A")
     kind = g.scalar("Kind", 2 if shirt else 0)
     fab = g.custom("Fabric", wear.FABRIC, hero.F3, UV0=uv0, UV1=uv1, UV2=uv2, V=v, Kind=kind)
+    cut = g.scalar("Cut", 0)
+    page = g.node(u.MaterialExpressionTextureSampleParameter2D, parameter_name="Prints", texture=wear.prints(), sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    L.connect_material_expressions(g.custom("On the chest", wear.PRINT, u.CustomMaterialOutputType.CMOT_FLOAT2, UV0=uv0, UV2=uv2, A=al, Cut=cut, Print=g.scalar("Print", 0)), "", page, "UVs")
+    dye = g.custom("Dye", wear.DYE, hero.F4, UV0=uv0, UV1=uv1, UV2=uv2, V=v, A=al, Cut=cut, Ink=(page, "R"), Tint=vector4(g, "Tint", (.05, .08, .15, 1)),
+                   Pattern=g.scalar("Pattern", 0), Size=g.scalar("Size", 1), Marl=g.scalar("Marl", 0), ThreadOn=g.scalar("ThreadOn", 1), Dye2=vector4(g, "Dye2", (.2, .03, .02, 1)),
+                   Dye3=vector4(g, "Dye3", (.2, .18, .13, 1)), Button=vector4(g, "Button", (.12, .11, .09, 1)), Thread=vector4(g, "Thread", (.42, .22, .07, 1)))
     G = gore(g, P)
     seed = g.scalar("Seed", 1)
     # Rips: long ones where it caught on something, round ones where somebody took hold; the edge is left in threads.
@@ -219,20 +226,35 @@ bare=lerp(bare,lerp(float3(.085,.009,.007),float3(.03,.003,.003),n.f(P*2.6+S)),s
 c=lerp(c,float3(.008,.007,.006),smoothstep(0,.35,Rip)*.9);
 c=lerp(c,bare,smoothstep(.55,.8,Rip));
 return lerp(c,lerp(c*float3(.4,.06,.05),lerp(dry,wet*.8,G.z)*lerp(F.y,1,Rip),smoothstep(.15,.7,cover)),saturate(cover*1.35)*(1-.6*G.y));
-""", hero.F3, P=P, F=fab, V=v, G=G, Seed=seed, Kind=kind, Tint=vector4(g, "Tint", (.05, .08, .15, 1)), Pale=vector4(g, "Pale", (.2, .26, .36, 1)),
+""", hero.F3, P=P, F=fab, V=v, G=G, Seed=seed, Kind=kind, Tint=dye, Pale=vector4(g, "Pale", (.2, .26, .36, 1)),
                    Thread=vector4(g, "Thread", (.42, .22, .07, 1)), Grime=g.scalar("Grime", .5), Char=g.scalar("Char", 1.0), Rip=keep, Skin=vector4(g, "Bare", (.16, .12, .09, 1)))
     # The cloth hangs in creases, pulled across at the joints, and a rip stands a little proud of the skin.
     H = g.custom("h", NOISE + """
 float3 q=P+(n.f(P*.09+S)-.5)*14;
 float f=1-abs(n.v(q*float3(.13,.13,.26)+S)*2-1), k=1-abs(n.v(q*float3(.30,.30,.17)+S+8)*2-1);
-return F.x*(1-Rip)+Crease*(f*f*.85+k*k*.35)-.16*Rip;
-""", hero.F1, F=fab, P=P, Seed=seed, Rip=keep, Crease=g.scalar("Crease", 1.))
+return (F.x+D.w)*(1-Rip)+Crease*(f*f*.85+k*k*.35)-.16*Rip;
+""", hero.F1, F=fab, D=dye, P=P, Seed=seed, Rip=keep, Crease=g.scalar("Crease", 1.))
     bump = g.custom("Bump", wear.BUMP, hero.F3, Pw=g.node(u.MaterialExpressionWorldPosition), N=N, H=H, Gain=g.scalar("Gain", .8))
     rough = g.custom("Soaked", "return lerp(R,.38,G.x*G.z*.8);", hero.F1, R=g.scalar("Rough", .88), G=G)
-    fuzz = g.custom("Fuzz", "return Tint.rgb*1.3*(1-G.x)+.01;", hero.F3, Tint=vector4(g, "Tint", (.05, .08, .15, 1)), G=G)
+    fuzz = g.custom("Fuzz", "return Tint.rgb*1.3*(1-G.x)+.01;", hero.F3, Tint=dye, G=G)
     ao = g.custom("ao", "return lerp(.45,1,V.x);", hero.F1, V=v)
     soft = g.custom("soft", "return K*(1-G.x);", hero.F1, K=g.scalar("Cloth", .35), G=G)
-    finish(m, g, MP_BASE_COLOR=col, MP_NORMAL=bump, MP_ROUGHNESS=rough, MP_SPECULAR=g.scalar("Specular", .25),
+    more = {}
+    if torn:
+        # Cloth that is really gone, where there is skin below it: a sleeve or a trouser leg ripped off, ragged, hanging in
+        # threads, and holes below the elbow and the knee. Off: how far down each is left, for the left and the right.
+        more["MP_OPACITY_MASK"] = g.custom("Gone", NOISE + """
+bool leg=Cut>.5&&Cut<1.5, arm=A<.25; if(!leg&&!arm) return 1;
+float down=arm?UV2.y:100-P.z; float end=arm?(P.x>0?Off.x:Off.y):(P.x>0?Off.z:Off.w); float first=arm?28:56;
+float a=arm?UV2.x:atan2(P.x-sign(P.x)*9,P.y)*7;
+float rag=(n.f(float3(a*.16,down*.05,P.x>0?2:9)+S)-.5)*17+(n.v(float3(a*1.7,down*.12,4)+S)-.5)*3.2;
+float thread=pow(n.v(float3(a*7,3,down*.05)+S),7)*9;
+if(down>max(end+rag,first)+thread) return 0;
+float hole=smoothstep(first,first+4,down)*step(.62,Rip); float strand=step(.76,n.v(float3(a*.5,1,down*4.2)+S));
+return hole>.5&&strand<.5?0:1;
+""", hero.F1, P=P, UV2=uv2, A=al, Cut=cut, Rip=keep, Seed=seed, Off=vector4(g, "Off", (999, 999, 999, 999)))
+        col = g.custom("Inside", "return c*(F>0?1:.3);", hero.F3, c=col, F=g.node(u.MaterialExpressionTwoSidedSign))
+    finish(m, g, **more, MP_BASE_COLOR=col, MP_NORMAL=bump, MP_ROUGHNESS=rough, MP_SPECULAR=g.scalar("Specular", .25),
            MP_SUBSURFACE_COLOR=fuzz, MP_CUSTOM_DATA0=soft, MP_AMBIENT_OCCLUSION=ao)
 
 
@@ -240,4 +262,5 @@ skin()
 eye()
 cloth("M_TurnedWear", False)
 cloth("M_TurnedShirt", True)
+cloth("M_TurnedTorn", False, True)
 u.log("TURNED complete")

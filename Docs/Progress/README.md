@@ -80,3 +80,8 @@ The two dogs with strand fur grown on their scanned skins, on the lawn of Day On
 Ten different people from Day One, turned: the same faces, in the torch, on the same lawn.
 
 ![](18_infected_cast.jpg)
+
+### 19. The wardrobe
+Tartan, prints, jackets and jumpers, two outfits for each of the infected, some of them in rags.
+
+![](19_wardrobe.jpg)

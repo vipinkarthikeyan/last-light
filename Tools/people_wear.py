@@ -6,7 +6,9 @@ measured from the wearer, so it fits any preset.
 
   1. editor:   -run=pythonscript -script=Tools/import_wear.py    with WEAR=dump   (bodies  -> Saved/Cloth)
   2. python Tools/people_wear.py Celeste:sweater Mateo:tee Aera:coat Kelvin:hoodie:lite   (garments -> Saved/Cloth)
-     tee, sweater, hoodie or coat; "lite" is a coarser cut for the crowd
+     tops: tee, sweater, hoodie, coat, flannel, rolled (a flannel with the sleeves turned up), jacket (open over a tee)
+     "lite" is a coarser cut for the crowd; a fourth word cuts the trousers: jeans, slim, chino or cargo
+     a fifth names a second outfit for the same person: Mateo:hoodie:lite:cargo:B -> Mateo_wearB_*
   3. editor:   the same script with WEAR=build                                    (skinned meshes, git-ignored)
 """
 import sys
@@ -17,7 +19,8 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 
 OUT = Path(__file__).resolve().parent.parent / "Saved/Cloth"
-DENIM, KNIT, CANVAS, RUBBER, LACE, SOCK = range(6)
+DENIM, KNIT, CANVAS, RUBBER, LACE, SOCK, TEE, HOODIE, COAT, FLANNEL, JACKET, CHINO, CARGO = range(13)
+CLOTH = dict(tee=TEE, sweater=KNIT, hoodie=HOODIE, coat=COAT, flannel=FLANNEL, rolled=FLANNEL, jacket=JACKET, jeans=DENIM, slim=DENIM, chino=CHINO, cargo=CARGO)
 
 
 def load(who, tag):
@@ -152,7 +155,7 @@ def smooth(a, b, x):
     return x * x * (3 - 2 * x)
 
 
-def trousers(who, body, outfit, h=.5):
+def trousers(who, body, outfit, h=.5, kind="jeans"):
     bv, bt, _ = body
     ov, ot, om = outfit
     legs = bt[bv[bt][..., 2].max(1) < 90]
@@ -169,15 +172,22 @@ def trousers(who, body, outfit, h=.5):
     seat_ = g.solid(ov, shorts)
     waist = int(np.searchsorted(z, top - 10.5))
     seat_[waist:] = seat_[waist]
-    d_short = g.dist(seat_) + .35 * smooth(top - 7, top - 5, z)[:, None, None]
+    under = ov[ot[om == 0]][..., 2].min() + 5        # from here up the shirt hangs over it
+    d_short = g.dist(seat_) + 1.1 * smooth(under - 1, under + 4, z)[:, None, None]
     Z = z[:, None, None]
     # Cut: close at the thigh, straight below the knee, breaking over the shoe.
-    ease = .8 + 1.3 * smooth(62, 12, Z) + .5 * smooth(14, 6, Z)
+    wide = dict(jeans=1., slim=.25, chino=1.25, cargo=1.9)[kind]
+    ease = .8 + .35 * (kind == "cargo") + 1.3 * wide * smooth(62, 12, Z) + .5 * min(wide, 1) * smooth(14, 6, Z)
     leg = nd.gaussian_filter(d_leg, 2.4) - ease
     seat = nd.gaussian_filter(d_short, 1.2) + 1.6 * smooth(82, 68, Z)
     k = 3.
     blend = np.clip(.5 + .5 * (leg - seat) / k, 0, 1)
     d = leg * (1 - blend) + seat * blend - k * blend * (1 - blend)
+    if kind == "cargo":                              # a bellows pocket on the outside of each thigh, with a flap
+        kz = bv[legs][..., 2].max() * .62 + 13
+        ax_ = np.abs(x)[None, None, :]
+        box = np.maximum(np.abs(Z - kz) - 9, np.abs(y[None, :, None] - 0) - 7.5) * smooth(4, 9, ax_) + 9 * smooth(9, 4, ax_)
+        d = d - (.85 + .35 * smooth(kz + 3.2, kz + 3.8, Z)) * smooth(.5, -.5, box) * smooth(6, 9, ax_)
     d = np.maximum(np.maximum(d, 4.4 + 2.6 * smooth(0, 8, y)[None, :, None] - Z), Z - (top - .8))
     v, t = g.skin(d)
     t = outward(v, t)
@@ -190,11 +200,13 @@ def trousers(who, body, outfit, h=.5):
     stack = smooth(26, 9, H)
     bend = np.exp(-((H - knee) / 9) ** 2) * (.45 + .55 * smooth(3, -4, v[:, 1] - 2))
     hip = np.exp(-((H - 80) / 8) ** 2)
+    hip = hip * smooth(under + 3, under - 3, H)
     q = warp(np.c_[v[:, 0] * .085 + side, v[:, 1] * .085, H * .21 + .09 * np.abs(v[:, 0]) + .07 * v[:, 1]], 40)
     f = creases(q, 3) - .6
     fine = creases(q * 1.9 + 7, 5) - .55
-    v = v + n * ((stack * .85 + bend * .65 + hip * .45 + .1) * f + .26 * (stack + bend + .5 * hip + .15) * fine)[:, None]
-    dirt = np.clip(.85 + .55 * f * (stack + bend + hip + .2), .3, 1)
+    loose = dict(jeans=1.25, slim=.85, chino=1.15, cargo=1.45)[kind]
+    v = v + n * ((stack * .95 + bend * .75 + hip * .5 + .16) * loose * f + .3 * loose * (stack + bend + .5 * hip + .2) * fine)[:, None]
+    dirt = np.clip(.85 + .6 * f * (stack + bend + hip + .3), .3, 1)
     # Worn pale on the thigh and knee; seams down the sides; a turned hem.
     fade = np.exp(-((H - knee - 12) / 17) ** 2) * smooth(0, 5, v[:, 1] - 2)
     hem = smooth(1.9, 1.5, H - 4.4 - 2.6 * smooth(0, 8, v[:, 1]))
@@ -203,8 +215,9 @@ def trousers(who, body, outfit, h=.5):
     middle = nd.gaussian_filter1d(np.array([np.average(y, weights=(d[i] < 0).sum(1) + 1e-6) for i in range(len(z))]), 6)
     crotch = z[np.argmax((d[:, :, np.argmin(np.abs(x))] < 0).any(1))]
     pocket = np.c_[np.abs(v[:, 0]) - 8.6, H - (crotch + 13)]
-    pocket[v[:, 1] > middle[row]] = 99
-    return v, t, np.full(len(t), DENIM), np.c_[dirt * (1 - .25 * hem), fade, v[:, 1] - middle[row], pocket]
+    front = v[:, 1] > middle[row]                    # in front: measured from the fly, 200 apart so the shader can tell
+    pocket[front] = np.c_[v[:, 0] + 200, H - (crotch + 13)][front]
+    return v, t, np.full(len(t), CLOTH[kind]), np.c_[dirt * (1 - .25 * hem), fade, v[:, 1] - middle[row], pocket, .5 + .5 * front]
 
 
 def top(who, body, outfit, kind="sweater", h=.62):
@@ -216,9 +229,10 @@ def top(who, body, outfit, kind="sweater", h=.62):
     wrist = {}
     hi = ov[shirt][..., 2].max()
     lo = ov[shirt][..., 2].min()
-    coat, hood, tee = kind == "coat", kind == "hoodie", kind == "tee"
-    hem = lo - 16 if coat else lo + (6 if hood else 7.5)     # clear of the lap, or it clings when they sit
-    g = Grid([-60, -24, hem - 3], [60, 34, hi + (9 if hood or coat else 2.5)], h)
+    coat, hood, tee, jacket = kind == "coat", kind == "hoodie", kind == "tee", kind == "jacket"
+    rolled, shirt_ = kind == "rolled", kind in ("flannel", "rolled")
+    hem = lo - 16 if coat else lo + (6 if hood else 3.5 if shirt_ else 5 if jacket else 7.5)     # clear of the lap, or it clings when they sit
+    g = Grid([-60, -24, hem - 3], [60, 34, hi + (9 if hood or coat or shirt_ or jacket else 2.5)], h)
     x, y, z = g.axes()
     Z, Y, X = np.meshgrid(z, y, x, indexing="ij", sparse=True)
     d_arm = nd.gaussian_filter(g.dist(g.solid(bv, arms)), 2.)
@@ -231,9 +245,9 @@ def top(who, body, outfit, kind="sweater", h=.62):
     along = (tip - root) / np.linalg.norm(tip - root)
     reach = np.linalg.norm(tip - root)
     s = (np.abs(X) - root[0]) * along[0] + (Y - root[1]) * along[1] + (Z - root[2]) * along[2]
-    end = 15. if tee else reach - (16.5 if coat else 17.5)
-    thick = dict(tee=.35, sweater=.45, hoodie=.8, coat=1.5)[kind]
-    sleeve = np.maximum(d_arm - thick - (1.9 if tee else .55 + (0 if coat else .7) * smooth(end - 16, end - 7, s) * smooth(end - 2.5, end - 5.5, s)), s - end)
+    end = 15. if tee else reach * .47 if rolled else reach - (16.5 if coat else 17.5)
+    thick = dict(tee=.35, sweater=.45, hoodie=.8, coat=1.5, flannel=.75, rolled=.75, jacket=1.45)[kind]
+    sleeve = np.maximum(d_arm - thick - (1.9 if tee else .55 + (0 if coat else .7) * smooth(end - 16, end - 7, s) * smooth(end - 2.5, end - 5.5, s)) - (.5 * smooth(end - 5.6, end - 5.2, s) if rolled else 0), s - end)
     k = 3.
     a, b = d_shirt - thick, sleeve
     if coat:                                        # carried on down over the hips, a little flared
@@ -248,13 +262,31 @@ def top(who, body, outfit, kind="sweater", h=.62):
     if hood:                                        # lying folded on the shoulders, open at the throat
         roll = np.sqrt((np.abs(collar + .4) - 0) ** 2 + ((Z - hi + .2 + 1.2 * smooth(4, -7, Y)) * .5) ** 2) - (1.0 + 1.5 * smooth(5, -5, Y))
         d = np.minimum(np.maximum(d, Z - (hi - .4)), np.where(Y > 9.5, 9, roll))
+    elif shirt_:                                    # a collar that stands and folds back over itself
+        gap = -9 + 18 * (np.abs(X) < .5 + .5 * np.clip(hi + 2 - Z, 0, 6) * .35) * (Y > 3)
+        stand = np.maximum(np.abs(collar - .2) - .38, np.maximum(Z - (hi + 2.1 - 1.2 * smooth(2, 9, Y)), hi - 3 - Z))
+        drop = hi - 1.2 - 2.4 * smooth(3, 10, Y)    # the points hang lower in front
+        leaf = np.maximum(np.abs(collar - 1.15 - .22 * np.clip(hi + 1.8 - Z, 0, 6)) - .4, np.maximum(Z - (hi + 2.2 - 1.2 * smooth(2, 9, Y)), drop - Z))
+        d = np.minimum(np.maximum(d, Z - (hi - .4)), np.maximum(np.minimum(stand, leaf), gap))
+    elif jacket:                                    # a ribbed band, standing open
+        stand = np.maximum(np.abs(collar - .7) - .5, np.maximum(Z - (hi + 2. - 1.6 * smooth(2, 9, Y)), hi - 4 - Z))
+        d = np.minimum(np.maximum(d, Z - (hi - .4)), stand)
     elif coat:                                      # a stand collar
         stand = np.maximum(np.abs(collar - .3) - .45, np.maximum(Z - (hi + 3.2 - 2.4 * smooth(3, 9, Y)), hi - 4 - Z))
         d = np.minimum(np.maximum(d, Z - (hi - .4)), stand)
     else:
         d = np.maximum(d, Z - (hi - .4))
-    d = np.maximum(d, hem - Z)
+    # A shirt is cut higher at the sides than in front.
+    d = np.maximum(d, hem + (3.2 * smooth(7, 17, np.abs(X)) * smooth(26, 19, np.abs(X)) if shirt_ else 0) - Z)
     lo = hem
+    span = lambda z_: 3.4 + 3.6 * smooth(hi - 2, lo + 6, z_)         # how far the open front has fallen apart, each side
+    if jacket:
+        d = d + 1.05 * smooth(.35, -.35, np.abs(X) - span(Z)) * (Y > 2)
+    if shirt_:                                      # the placket, and a pocket on the chest
+        d = d - .16 * smooth(1.75, 1.45, np.abs(X)) * (Y > 2) * (Z < hi - 1) - .14 * smooth(.2, -.2, np.maximum(np.abs(X - 8.4) - 5, np.abs(Z - hi + 23) - 5.6)) * (Y > 2)
+    if hood:                                        # the pouch
+        slope = 11.5 - 5 * smooth(lo + 11, lo + 21, Z)
+        d = d - .55 * smooth(.3, -.3, np.maximum(np.abs(X) - slope, np.abs(Z - lo - 13.5) - 8)) * (Y > 2)
     front = np.sign(Y - 2) > 0
     if coat:                                        # the front edge laps over
         d = d - .28 * smooth(1.2, .8, X - 1) * smooth(-9, -8.6, X - 1 + 6) * front * (Z < hi - 1)
@@ -272,11 +304,31 @@ def top(who, body, outfit, kind="sweater", h=.62):
                  np.c_[v[:, 0] * .09 + 5, v[:, 1] * .09, v[:, 2] * .13 + .04 * v[:, 0]])
     q = warp(q, 60)
     f = creases(q, 11) - .55
-    v = v + n * ((elbow * .75 + gather * .8 + waist * .5 + pit * .5 + .1) * f)[:, None]
+    loose = dict(tee=.9, sweater=1., hoodie=1.25, coat=1.1, flannel=1.35, rolled=1.35, jacket=1.35)[kind]
+    fine = creases(q * 2.1 + 5, 13) - .55
+    v = v + n * (loose * ((elbow * .8 + gather * .85 + waist * .6 + pit * .55 + .16) * f + .2 * (elbow + gather + waist + pit + .3) * fine))[:, None]
     # Ribbed bands at the cuff, the hem and the neck.
-    rib = np.maximum.reduce([0 * s if tee or coat else smooth(end - 5.2, end - 4.8, s) * arm, 0 * s if tee or coat else smooth(lo + 5.4, lo + 5, v[:, 2]) * (1 - arm),
-                             0 * s if hood or coat else smooth(hi - 2.2, hi - 1.8, v[:, 2])])
-    return v, t, np.full(len(t), KNIT), np.c_[np.clip(.88 + .45 * f * (elbow + gather + waist + pit + .15), .35, 1), rib]
+    bare = tee or coat or shirt_
+    rib = np.maximum.reduce([0 * s if bare else smooth(end - 5.2, end - 4.8, s) * arm, 0 * s if bare else smooth(lo + 5.4, lo + 5, v[:, 2]) * (1 - arm),
+                             0 * s if hood or coat or shirt_ else smooth(hi - 2.2, hi - 1.8, v[:, 2])])
+    # Where each point sits on the cloth as it lay on the table: round the body from the front, or round the sleeve from
+    # the top, and down from the neck. Patterns are woven in these, so a stripe follows the sleeve.
+    w = np.c_[np.abs(v[:, 0]) - root[0], v[:, 1] - root[1], v[:, 2] - root[2]]
+    off = w - s[:, None] * along
+    sleeve_ = (s > 3.5) & (np.abs(v[:, 0]) > root[0] + 3.5) & (np.linalg.norm(off, axis=1) < 13)
+    chest = v[~sleeve_ & (v[:, 2] > lo + 8) & (v[:, 2] < hi - 22)]
+    yc = np.median(chest[:, 1])
+    ra, rb = np.percentile(np.abs(chest[:, 0]), 97), np.percentile(np.abs(chest[:, 1] - yc), 97)
+    u_ = np.linspace(0, np.pi, 400)
+    arc = np.r_[0, np.cumsum(np.hypot(ra * np.diff(np.sin(u_)), rb * np.diff(np.cos(u_))))]
+    round_ = np.interp(np.arctan2(np.abs(v[:, 0]) / ra, (v[:, 1] - yc) / rb), u_, arc)
+    up = np.array([0, 0, 1.]) - along * along[2]
+    up /= np.linalg.norm(up)
+    round_ = np.where(sleeve_, np.abs(np.arctan2(off @ np.cross(along, up), off @ up)) * 6.5, round_)
+    down = np.where(sleeve_, s + 12, hi - v[:, 2])
+    part = np.where(sleeve_, 0, np.where(v[:, 1] > yc, 1., .5))
+    open_ = np.where((part == 1) & jacket, np.abs(v[:, 0]) - span(v[:, 2]), 99.)
+    return v, t, np.full(len(t), CLOTH[kind]), np.c_[np.clip(.88 + .5 * f * (elbow + gather + waist + pit + .25), .35, 1), rib, open_, round_, down, part]
 
 
 def tube(path, r, sides=8):
@@ -394,30 +446,30 @@ def shoe(who, body, sign, h=.24):
 def join(parts):
     V, T, M, C, n = [], [], [], [], 0
     for v, t, m, c in parts:
-        if c.shape[1] < 5:
-            c = np.c_[c, np.full((len(c), 5 - c.shape[1]), 99.)]
+        if c.shape[1] < 6:
+            c = np.c_[c, np.full((len(c), 6 - c.shape[1]), 99.)]
         V.append(v); T.append(t + n); M.append(m); C.append(c); n += len(v)
     return np.concatenate(V), np.concatenate(T), np.concatenate(M), np.concatenate(C)
 
 
-def make(who, wear, cut=""):
+def make(who, wear, cut="", legs="", second=""):
     body, outfit = load(who, "body"), load(who, "outfit")
     lite = cut == "lite"
-    parts = [trousers(who, body, outfit, .8 if lite else .5)]
+    parts = [trousers(who, body, outfit, .7 if lite else .5, legs or "jeans")]
     for sign in 1, -1:
         parts += shoe(who, body, sign, .36 if lite else .24)
-    parts.append(top(who, body, outfit, wear, .85 if lite else .62))
+    parts.append(top(who, body, outfit, wear, .75 if lite else .62))
     v, t, m, c = join(parts)
     N = np.concatenate([normals(p[0], p[1]) for p in parts])
     for tag, a, ty in ("v", v, "f8"), ("n", N, "f8"), ("c", c, "f8"), ("t", t, "i4"), ("m", m, "i4"):
-        a.astype(ty).tofile(OUT / f"{who}_wear_{tag}.bin")
+        a.astype(ty).tofile(OUT / f"{who}_wear{second}_{tag}.bin")
     print(who, wear, len(v), "vertices", len(t), "triangles")
     return v, t, m
 
 
 def picture(made):
     """A quick look before the slow part: every triangle splatted as points into a depth buffer."""
-    tone = np.array([[70, 90, 140], [200, 160, 60], [60, 90, 70], [230, 228, 220], [250, 250, 250], [180, 180, 185]])
+    tone = np.array([[70, 90, 140], [200, 160, 60], [60, 90, 70], [230, 228, 220], [250, 250, 250], [180, 180, 185], [210, 210, 200], [120, 60, 60], [70, 70, 90], [150, 60, 50], [60, 80, 60], [170, 140, 90], [90, 95, 70]])
     sheets = []
     W, H = 620, 760
     bary = np.array([[a, b, 1 - a - b] for a in np.linspace(.05, .9, 5) for b in np.linspace(.05, .9, 5) if a + b < 1])
@@ -445,6 +497,6 @@ def picture(made):
 if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
     jobs = [a.split(":") for a in sys.argv[1:]] or [["Celeste", "sweater"], ["Mateo", "tee"]]
-    with ProcessPoolExecutor(4) as pool:
-        made = list(pool.map(make, *zip(*[(j + [""])[:3] for j in jobs])))
+    with ProcessPoolExecutor(8) as pool:
+        made = list(pool.map(make, *zip(*[(j + [""] * 4)[:5] for j in jobs])))
     picture(made)
