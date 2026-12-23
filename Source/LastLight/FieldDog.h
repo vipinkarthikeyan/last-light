@@ -74,4 +74,6 @@ private:
     FVector ConfrontAt = FVector::ZeroVector;
     float Crouch = 0;
     UPROPERTY() class UMaterialInstanceDynamic* Coat = nullptr;
+    UPROPERTY() class UGroomComponent* Fur = nullptr;
+    UPROPERTY() class UMaterialInstanceDynamic* FurLook = nullptr;
 };

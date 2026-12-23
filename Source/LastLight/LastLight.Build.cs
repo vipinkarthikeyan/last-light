@@ -5,6 +5,6 @@ public class LastLight : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "AIModule", "AnimationCore", "AnimGraphRuntime", "ProceduralMeshComponent", "HairStrandsCore", "Slate", "SlateCore", "RHI", "RenderCore" });
-        if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription", "AssetRegistry", "UnrealEd" });
+        if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription", "AssetRegistry", "UnrealEd", "HairStrandsEditor" });
     }
 }

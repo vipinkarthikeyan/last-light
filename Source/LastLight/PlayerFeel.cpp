@@ -94,7 +94,7 @@ void AStudentCharacter::TickFeel(float Dt)
             if (Range < D && FVector::DotProduct(To / FMath::Max(Range, 1.f), Way) > Inside) D = FMath::Max(Range - 30, 60.f);
         };
         for (const auto* Z : GM->Zombies) if (IsValid(Z) && !Z->bSinking) Near(Z, .82f);
-        for (const auto* Dog : GM->Dogs) if (IsValid(Dog)) Near(Dog, .96f);
+        for (const auto* Dog : GM->Dogs) if (IsValid(Dog)) Near(Dog, .9f);
         TorchReach = FMath::FInterpTo(TorchReach, D, Dt, D < TorchReach ? 18.f : 4.f);
     }
     Flashlight->SetOuterConeAngle(FMath::GetMappedRangeValueClamped(FVector2f(120.f, 900.f), FVector2f(38.f, 26.f), TorchReach));

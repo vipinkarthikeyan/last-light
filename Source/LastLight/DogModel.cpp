@@ -1,6 +1,8 @@
 #include "FieldDog.h"
 #include "Camera/CameraComponent.h"
-#include "CampusGame.h"
+#include "GroomComponent.h"
+#include "GroomAsset.h"
+#include "GroomBindingAsset.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "CampusGame.h"
@@ -163,8 +165,36 @@ void AFieldDog::BuildModel()
     if (Coat)
     {
         Coat->SetScalarParameterValue(TEXT("Saturation"),bHusky ? .88f : .7f);
-        Coat->SetScalarParameterValue(TEXT("Dirt"),bHusky ? .55f : .4f);
+        Coat->SetScalarParameterValue(TEXT("Dirt"),bHusky ? .25f : .12f);
         Coat->SetScalarParameterValue(TEXT("Wet"),0.f);
+    }
+    // The coat itself: hair by hair, grown on this skin by Tools/dog_fur.py.
+    const FString Hair=bHusky ? TEXT("GR_HuskyFur") : TEXT("GR_ShepherdFur");
+    static const bool bBald=FParse::Param(FCommandLine::Get(),TEXT("NoFur"));
+    const FString Kennel=TEXT("/Game/Characters/Dogs/");
+    auto* Groom=bBald ? nullptr : LoadObject<UGroomAsset>(nullptr,*(Kennel+Hair+TEXT(".")+Hair),nullptr,LOAD_Quiet|LOAD_NoWarn);
+    auto* Bound=Groom ? LoadObject<UGroomBindingAsset>(nullptr,*(Kennel+Hair+TEXT("_Binding.")+Hair+TEXT("_Binding")),nullptr,LOAD_Quiet|LOAD_NoWarn) : nullptr;
+    if (Groom && Bound)
+    {
+        Fur=NewObject<UGroomComponent>(this);
+        Fur->SetupAttachment(Body);
+        Fur->SetGroomAsset(Groom,Bound);
+        Fur->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Fur->SetBoundsScale(1.45f);
+        Fur->RegisterComponent();
+        FurLook=Fur->CreateDynamicMaterialInstance(0,Groom->GetHairGroupsMaterials()[0].Material);
+        float Dust=bHusky ? .55f : .4f;
+        FParse::Value(FCommandLine::Get(),TEXT("FurDirt="),Dust);
+        if (FurLook)
+        {
+            FurLook->SetScalarParameterValue(TEXT("Dirt"),Dust);
+            FurLook->SetScalarParameterValue(TEXT("Curve"),bHusky ? 3.f : 1.9f);
+        }
+        for (const TCHAR* Knob : {TEXT("Ink"),TEXT("Curve")})
+        {
+            float V=0;
+            if (FurLook && FParse::Value(FCommandLine::Get(),*FString::Printf(TEXT("Fur%s="),Knob),V)) FurLook->SetScalarParameterValue(Knob,V);
+        }
     }
     Stride=bHusky ? .2f : 0.f;
     LastYaw=GetActorRotation().Yaw;
@@ -290,12 +320,34 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float Staged)
     const double WagAmp=((bHusky ? 2 : 3)+(bHusky ? 10 : 15)*Happy)*(1-.8*Alert);
     const double WagRate=4.7+2.8*Happy-2*Alert;
     FVector Base=OnHips(At(Tail[0]));
+    // The recorded dog holds its tail level and Tesla's hangs, so only the swing away from standing carries over.
+    static const TArray<FQuat> Level=[&]
+    {
+        TArray<FQuat> Mean;
+        for (int32 I=0; I<3; ++I)
+        {
+            FQuat Sum(0,0,0,0);
+            const FQuat First=Moment(Clips[0],0.).Turn[10+I];
+            for (int32 K=0; K<16; ++K)
+            {
+                FQuat One=Moment(Clips[0],K/16.).Turn[10+I];
+                One.EnforceShortestArcWith(First);
+                Sum+=One;
+            }
+            Mean.Add(Sum.GetNormalized());
+        }
+        return Mean;
+    }();
+    // Side to side is about the line across the tail: upright for a level tail, nearly fore and aft for a hanging one.
+    const FVector Hang=((At(Tail[2])-At(Tail[0]))*FVector(1,0,1)).GetSafeNormal();
+    const FVector Across=bHusky ? FVector::UpVector : FVector::CrossProduct(FVector::RightVector,Hang);
     for (int I=0; I<3; ++I)
     {
         const double Wag=WagAmp*(1+.38*I)*FMath::Sin(Time*WagRate-I*.62)+26*ShakeRoll(.2+.06*I);
         const double Carry=Alert*(bHusky ? 8 : 16)-(bHusky ? 10 : 34)*S-(bHusky ? 8 : 26)*L+(bHusky ? 0 : 5*Gait);
-        const FQuat Swing=FQuat::Slerp(FQuat::Identity,Now.Turn[10+I],(bHusky ? .3 : .6)*(1-Low));
-        const FQuat Bend=Lean*FRotator(Carry,Wag-Curve*(.5+.4*I),bHusky ? Wag*.6 : 0).Quaternion()*Swing;
+        const FQuat Swing=FQuat::Slerp(FQuat::Identity,Now.Turn[10+I]*Level[I].Inverse(),(bHusky ? .3 : .6)*(1-Low));
+        const FQuat Bend=Lean*FRotator(Carry,0,bHusky ? Wag*.6 : 0).Quaternion()
+            *FQuat(Across,FMath::DegreesToRadians(Wag-Curve*(.5+.4*I)))*Swing;
         Set(Tail[I],Base,Bend);
         if (I<2) Base+=Bend.RotateVector(At(Tail[I+1])-At(Tail[I]));
     }
@@ -368,6 +420,8 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float Staged)
     auto* Shown=Cast<UDogAnim>(Body->GetAnimInstance());
     if (!Shown) return;
     const auto& Bones=Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+    static const bool bRest=FParse::Param(FCommandLine::Get(),TEXT("DogRest"));   // the shape the coat was grown on
+    if (bRest) Pose=Rest;
     Shown->Local.SetNum(Pose.Num());
     for (int32 I=0; I<Pose.Num(); ++I)
         Shown->Local[I]=I ? Pose[I].GetRelativeTransform(Pose[Bones.GetParentIndex(I)]) : Pose[I];
@@ -379,22 +433,31 @@ void AFieldDog::Lineup(AStudentCharacter* Player)
     float Fov=0;
     if (FParse::Value(FCommandLine::Get(),TEXT("DogFov="),Fov)) Player->Camera->SetFieldOfView(Fov);
     const float Speeds[]={0,95,150,235,340,520,650,0,0};
+    // -DogNear=<speed> instead stands one of each a few steps from the camera.
+    float Near=-1, Face=0;
+    FParse::Value(FCommandLine::Get(),TEXT("DogTurn="),Face);
+    FParse::Value(FCommandLine::Get(),TEXT("DogNear="),Near);
     for (int32 I=0; I<18; ++I)
     {
+        if (Near>=0 && I%9!=0) continue;
         auto* Dog=Player->GetWorld()->SpawnActor<AFieldDog>(Player->GetActorLocation(),FRotator(0,90,0));
         if (!Dog) continue;
         const int32 K=I%9;
         Dog->Join(Player,I>=9);
+        if (auto* Rules=Player->GetWorld()->GetAuthGameMode<ACampusGameMode>()) Rules->Dogs.Add(Dog);   // the torch eases off them as in play
         Dog->SetActorEnableCollision(false);
         Dog->GetCharacterMovement()->DisableMovement();
-        Dog->StageSpeed=Speeds[K];
+        Dog->StageSpeed=Near>=0 ? Near : Speeds[K];
         Dog->Sit=K>=7 ? 1.f : 0.f;
         Dog->Lie=K==8 ? 1.f : 0.f;
         Dog->Stride=.13f+.31f*(I%5);
         Dog->MotionTime=I*1.7f;
+        if (FParse::Param(FCommandLine::Get(),TEXT("DogWet")))
+            for (UMaterialInstanceDynamic* Look : {Dog->Coat,Dog->FurLook}) if (Look) Look->SetScalarParameterValue(TEXT("Wet"),1.f);
         FVector Spot=Player->GetActorLocation()+FVector(I>=9 ? 640.f : 900.f,(K-4)*(I>=9 ? 140.f : 195.f),0);
+        if (Near>=0) Spot=Player->GetActorLocation()+FVector(260,I>=9 ? 85.f : -85.f,0);
         FHitResult Hit;
         if (Player->GetWorld()->LineTraceSingleByChannel(Hit,Spot+FVector(0,0,150),Spot-FVector(0,0,400),ECC_WorldStatic)) Spot=Hit.ImpactPoint;
-        Dog->SetActorLocationAndRotation(Spot+FVector(0,0,44),FRotator(0,90,0),false,nullptr,ETeleportType::TeleportPhysics);
+        Dog->SetActorLocationAndRotation(Spot+FVector(0,0,44),FRotator(0,90+Face,0),false,nullptr,ETeleportType::TeleportPhysics);
     }
 }

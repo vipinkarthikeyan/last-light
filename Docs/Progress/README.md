@@ -70,3 +70,8 @@ and the Dome at night.
 ![](14_film_dogs.jpg)
 ![](15_film_horde.jpg)
 ![](16_film_dome_floods.jpg)
+
+### 17. Fur
+The two dogs with strand fur grown on their scanned skins, on the lawn of Day One.
+
+![](17_dog_fur.jpg)

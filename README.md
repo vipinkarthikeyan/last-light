@@ -203,6 +203,8 @@ To rebuild the assets, place the original `german-shepherd.glb` and `husky-dog.g
 in `Saved`. Run `Tools/rig_dogs.py` once (Python 3.13, bpy 5.3.1) for the texture maps, then `Tools/dog_rig.py`
 with Python, NumPy, SciPy and OpenCV.
 Then run `Tools/import_dog_rig.py` with Unreal's PythonScript commandlet.
+For the fur, run `Tools/dog_fur.py`, then `Tools/import_dog_fur.py` the same way with `-AllowCommandletRendering`.
+Do both every time the skin changes, because the hairs are bound to it.
 For the strides, extract `raw_bvh_data.zip` from the
 [recorded dog](https://doi.org/10.6084/m9.figshare.24968946) (Lei Han et al., CC BY 4.0) into
 `Saved/DogMocap/raw`. Run `Tools/dog_mocap.py cache`, then `Tools/dog_motion.py`.
@@ -431,6 +433,10 @@ Behaviour (`FieldDog.cpp`, Mood):
   and bark at them;
 - they growl when they attack and pant audibly after a run;
 - out of the river they stop and shake from head to tail, throwing water.
+
+The fur is about 200,000 separate hairs a dog, grown along the skin from the nose back (`Tools/dog_fur.py`).
+It darkens and slicks down after a swim, and thins with distance. In the court at 1440p it costs about 3 ms a frame.
+`-NoFur` leaves it off; `-DogStage -DogNear=0 -DogTurn=60` stands one of each in front of the camera, `-DogWet` wets them.
 
 Coats (`Tools/dog_coat.py`, run through the Python commandlet with `-AllowCommandletRendering`):
 - the scans are desaturated and dusty, with mud on the legs and belly;

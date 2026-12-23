@@ -429,6 +429,7 @@ void AFieldDog::Mood(float Dt, ACampusGameMode* Rules, AStudentCharacter* Player
     }
     Wetness=FMath::Max(0.f,Wetness-Dt/150.f);
     if (Coat) Coat->SetScalarParameterValue(TEXT("Wet"),Wetness);
+    if (FurLook) FurLook->SetScalarParameterValue(TEXT("Wet"),Wetness);
 }
 
 void AFieldDog::TakePosition(float Seconds,float Dt)
