@@ -221,7 +221,7 @@ HOLDS THEM / THEY STOP AND LOOK / KEEP IT LIT [in]**.
 *Story so far: It began here. Nina, Jo's friend, pricked herself with an infected needle. Walter saw, and kept quiet. He found
 out that a steady light stops them.*
 
-## 7. The nine (new)
+## 7. The nine (built)
 
 **UNDER THE BRIDGE. Look for survivors.**
 

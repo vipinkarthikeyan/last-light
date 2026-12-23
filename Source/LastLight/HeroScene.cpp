@@ -1744,12 +1744,14 @@ void Drive(UWorld* W)
         FRandomStream U(1890);
         UStaticMesh* Pallet = Mega(TEXT("industrial_junkyard_storage_pallet_wood_tarp_xiwcfassc"));
         UStaticMesh* Ash = Mega(TEXT("burnt_firewood_ti2laacqx"));
-        Place(W, Pallet, {-14975, -18750, -6}, FRotator(0, 92, 0), true);
-        Place(W, Pallet, {-14990, -18420, -6}, FRotator(0, 86, 0), true);
+        Place(W, Pallet, {-14960, -17430, -6}, FRotator(0, 92, 0), true);
+        Place(W, Pallet, {-14970, -17770, -6}, FRotator(0, 86, 0), true);
         for (int32 K = 0; K < 13; ++K)
         {
             UStaticMesh* M = K % 5 == 0 ? Case : K % 2 ? Carton : Bag;
-            Place(W, M, {U.FRandRange(-15130, -14880), -18200 + K * 74. + U.FRandRange(-25, 25), -6}, FRotator(0, U.FRandRange(0, 360), 0), false, U.FRandRange(.8f, 1.05f));
+            const double X = U.FRandRange(-15130, -14880), Y = -18170 + K * 72. + U.FRandRange(-25, 25), Turn = U.FRandRange(0, 360);
+            const float Size = U.FRandRange(.8f, 1.05f);
+            if (FMath::Abs(Y + 17430) > 125 && FMath::Abs(Y + 17770) > 125) Place(W, M, {X, Y, -6}, FRotator(0, Turn, 0), false, Size);
         }
         Place(W, Drum, {-15560, -18060, -12}, FRotator(0, 75, 0), true);
         Place(W, Drum, {-15590, -18900, -12}, FRotator(0, 20, 88), true);

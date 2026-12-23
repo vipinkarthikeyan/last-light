@@ -98,7 +98,7 @@ The world is generated when Play starts (the editor viewport is initially empty)
 The story starts on Day One, forty-four days before the rest of it. Switching modes resets your run.
 
 - **F1** starts the story. **Day One** first: walk to work across the court at noon in October, and then run
-  (`Source/LastLight/DayOne.cpp`; nothing to fight with, R tries the run again, `?Night` skips it). Then seven chapters from sundown to the dead of night, fully voiced and subtitled.
+  (`Source/LastLight/DayOne.cpp`; nothing to fight with, R tries the run again, `?Night` skips it). Then eight chapters from sundown to the dead of night, fully voiced and subtitled.
   Follow the voice on channel four to the sailing dock, restore the drive's power, decide what to do about
   the two students behind a closet door, search his lab in B2, call for help from Harvard Bridge, hold the
   rooftop pad, and finish at the Dome (`Source/LastLight/Story.cpp`).

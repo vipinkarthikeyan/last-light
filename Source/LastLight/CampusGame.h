@@ -40,7 +40,7 @@ const FWeaponSpec& WeaponSpec(EWeapon Weapon);
 DECLARE_DELEGATE_OneParam(FWeaponSlotDelegate, int32);
 
 // The campaign in playing order. Chapters are compared by position, so keep them in sequence.
-enum EChapter : int32 { ChDock, ChPower, ChRoomFour, ChLab, ChBridge, ChPad, ChDome, ChCount };
+enum EChapter : int32 { ChDock, ChPower, ChRoomFour, ChLab, ChNine, ChBridge, ChPad, ChDome, ChCount };
 struct FChapterInfo
 {
     FVector At;
@@ -362,6 +362,13 @@ public:
     const TCHAR* Task() const;
     static const FChapterInfo& Chapter(int32 Index);
     bool AtTask(const FVector& P) const;
+    FVector TaskAt() const;                     // the lab has three tapes; everywhere else has one thing to do
+    const TCHAR* TaskPrompt() const;
+    void Recall(int32 Finished);                // "the story so far", after a chapter and after a death
+    void SpringNine();
+    int32 Tape = 0;
+    float RecapTime = 0, NineTrap = 0;
+    FString Recap;
     void Advance(AStudentCharacter* Player, bool Skip=false);
     void ChangeMode(ERun Next);
     void BeginStory(AStudentCharacter* Player);

@@ -24,6 +24,35 @@ namespace
     // '|' separates subtitle cards; each card holds the screen in proportion to its length.
     struct FLine { const TCHAR* Clip; const TCHAR* Speaker; const TCHAR* Text; };
     const FLine Script[] = {
+        {TEXT("jo07"), TEXT("JO"), TEXT("You can press the button, you know.|If you can hear me.|Okay. Just come.")},
+        {TEXT("jo23"), TEXT("JO, BEHIND THE DOOR"), TEXT("And if you see a girl in a yellow coat...|Don't tell me.")},
+        {TEXT("w03"), TEXT("TAPE, DAY 1"), TEXT("I saw her do it. The needle.|She asked me not to write it down.|And I looked at her, and she was so tired.")},
+        {TEXT("w04"), TEXT("TAPE, DAY 1"), TEXT("It was one form.|It would have taken me five minutes.")},
+        {TEXT("w05"), TEXT("TAPE, DAY 20"), TEXT("They come to noise.|But a light... one light, that doesn't move... they stop.|I stood next to one for half an hour.|So I need a bigger light.")},
+        {TEXT("m01"), TEXT("SAM, ON A TAPE"), TEXT("It's just a scratch.|I'm not going to scare everybody over a scratch.")},
+        {TEXT("eli04"), TEXT("ELI"), TEXT("That was Sam. He was my roommate.|He could have said.")},
+        {TEXT("pi04"), TEXT("GUARD TWO SIX"), TEXT("...Say again?|I know that voice. I flew you out of there.|Why would you go back?")},
+        {TEXT("jo10"), TEXT("JO"), TEXT("That was you. Just now. On the radio.")},
+        {TEXT("jo11"), TEXT("JO"), TEXT("I know your voice. Everybody knows your voice.|Every ten minutes, for three days.")},
+        {TEXT("jo12"), TEXT("JO, AND THE LOUDSPEAKER"), TEXT("Please wait where you are.")},
+        {TEXT("jo13"), TEXT("JO"), TEXT("We waited. We waited because you said.")},
+        {TEXT("eli05"), TEXT("ELI, VERY QUIETLY"), TEXT("Please wait where you are...|Somebody is coming for you.")},
+        {TEXT("jo14"), TEXT("JO"), TEXT("I don't know what I think about you.|He kept it lit every night. It went dark when he did.")},
+        {TEXT("jo15"), TEXT("JO"), TEXT("So go and turn it back on.")},
+        {TEXT("w06"), TEXT("WALTER"), TEXT("Go on. Find somebody.|Good girl.")},
+        {TEXT("c01"), TEXT("CHILD"), TEXT("Is it coming?")},
+        {TEXT("c02"), TEXT("MOTHER"), TEXT("They said it's coming.")},
+        {TEXT("a04"), TEXT("ANNOUNCEMENT"), TEXT("Attention, please. The six...|There isn't one. Keep them calm.")},
+        {TEXT("a05"), TEXT("ANNOUNCEMENT"), TEXT("The six-ten bus is on its way.|Please wait where you are.")},
+        {TEXT("a03"), TEXT("ANNOUNCEMENT"), TEXT("Somebody is coming for you.")},
+        {TEXT("pi06"), TEXT("GUARD TWO SIX"), TEXT("I've got room, and I've got about a minute.|That light stays on as long as somebody feeds it.")},
+        {TEXT("pi07"), TEXT("GUARD TWO SIX"), TEXT("Anybody else down there?")},
+        {TEXT("x01"), TEXT("A STRANGER"), TEXT("Hello?|We can see a light.")},
+        {TEXT("x02"), TEXT("A CHILD"), TEXT("Mum, it's on.")},
+        {TEXT("jo16"), TEXT("JO, ON THE RADIO"), TEXT("Did you see her?")},
+        {TEXT("jo17"), TEXT("JO, ON THE RADIO"), TEXT("Okay.|Every night?")},
+        {TEXT("jo18"), TEXT("JO, ON THE RADIO"), TEXT("Then I'll listen.")},
+        {TEXT("y01"), TEXT("YOU"), TEXT("Day forty-five.|There is no bus. There is a light.|If anyone's out there... answer me.")},
         {TEXT("s01"), TEXT("STUDENT"), TEXT("I have an exam at two.|I have opened the book.")},
         {TEXT("s02"), TEXT("FRIEND"), TEXT("Which page?")},
         {TEXT("s01b"), TEXT("STUDENT"), TEXT("I said I'd opened it.")},
@@ -80,6 +109,7 @@ namespace
     const FBeat StoryScript[] = {
         {ChDock, {-20600, 26000, 0}, 500, TEXT("k09")},
         {ChPower, {-19300, 22500, 0}, 2600, TEXT("k05")},
+        {ChRoomFour, {-15700, 14500, 0}, 1100, TEXT("jo07")},
         {ChRoomFour, {-14200, 13300, 0}, 700, TEXT("eli01")},
         {ChLab, {-14200, -3300, -200}, 700, TEXT("k10")},
         {ChBridge, {-16400, -12500, 0}, 2600, TEXT("k07")},
@@ -150,6 +180,9 @@ void ACampusGameMode::TickVoices(float RealDt)
     if (USoundWave* W = LoadClip(VoiceNow))
     {
         VoiceLength = W->Duration;
+        // The loudspeaker is still going, a long way off, and she says it along with it.
+        if (VoiceNow == TEXT("jo12") || VoiceNow == TEXT("eli05"))
+            if (USoundWave* Horn = LoadClip(TEXT("a01"))) UGameplayStatics::PlaySound2D(this, Horn, .22f, 1.f, 3.6f);
         AActor* From = Somebody(VoiceWho);
         VoiceOut = From && !InCinematic() ? UGameplayStatics::SpawnSoundAttached(W, From->GetRootComponent(), NAME_None, FVector(0, 0, 140), EAttachLocation::KeepRelativeOffset, false, 1.f, 1.f, 0.f, Falloff)
             : UGameplayStatics::SpawnSound2D(this, W, 1.f);
@@ -188,7 +221,7 @@ void ACampusGameMode::BuildStorySet()
     StorySet.Reset();
     Floods.Reset();
     FloodPower.Reset();
-    if (Run != ERun::Story) return;
+    if (Run != ERun::Story && !(Run == ERun::Explore && FParse::Param(FCommandLine::Get(), TEXT("StorySet")))) return;     // the flag is for stills
     UWorld* W = GetWorld();
     auto Glow = [](AActor* A, const FVector& At, FLinearColor Color, float Power, float Radius)
     {
@@ -336,6 +369,74 @@ void ACampusGameMode::BuildStorySet()
             StorySet.Add(Man);
         }
     }
+    // Under the bridge: nine beds along the abutment, nine cups, nine names on strips of tape. Seven are crossed out.
+    {
+        AActor* A = Hero::NewActor(W, {-14834, -18230, -6});
+        StorySet.Add(A);
+        FRandomStream R(9);
+        const TCHAR* Names[] = {TEXT("SAM"), TEXT("PRIYA"), TEXT("MARCUS"), TEXT("LENA"), TEXT("JO"), TEXT("ELI"), TEXT("TOMAS"), TEXT("DEV"), TEXT("ANA")};
+        Hero::FMeshData Mat, Wool[3], Cup, Strip, Ink, Gauze;
+        for (int32 I = 0; I < 9; ++I)
+        {
+            const double Y = -50 - 108. * I, Turn = R.FRandRange(-5, 5);
+            Mat.Box({-112 + Turn, Y, 3}, {96, 33, 3});
+            // A blanket thrown back, in soft ridges.
+            auto& B = Wool[I % 3];
+            constexpr int32 Nx = 26, Ny = 14;
+            const double X0 = -190 + R.FRandRange(-10, 10), Long = R.FRandRange(92, 150), Seed = R.FRandRange(0, 90);
+            auto High = [&](double U, double V) { return 7.5 + 5.5 * FMath::Abs(FMath::PerlinNoise2D(FVector2D(U * 5 + Seed, V * 3))) + 7 * FMath::Exp(-FMath::Square((U - .93) / .07)) - 6 * FMath::Square(FMath::Square(2 * V - 1)); };
+            const int32 Base = B.V.Num();
+            for (int32 P = 0; P <= Nx; ++P)
+                for (int32 Q = 0; Q <= Ny; ++Q)
+                {
+                    const double U = double(P) / Nx, V = double(Q) / Ny, E = .02;
+                    B.Vert({X0 + U * Long, Y - 38 + V * 76, High(U, V)}, FVector(-(High(U + E, V) - High(U - E, V)) / (2 * E * Long), -(High(U, V + E) - High(U, V - E)) / (2 * E * 76), 1).GetSafeNormal());
+                }
+            for (int32 P = 0; P < Nx; ++P)
+                for (int32 Q = 0; Q < Ny; ++Q)
+                {
+                    const int32 K = Base + P * (Ny + 1) + Q;
+                    B.Quad(K, K + Ny + 1, K + Ny + 2, K + 1);
+                    B.Quad(K + 1, K + Ny + 2, K + Ny + 1, K);
+                }
+            const FVector2D Mug[] = {{0, 0}, {3.9, 0}, {4.1, .5}, {4.1, 9}, {3.7, 9}, {3.5, 1}, {0, 1}};
+            Cup.Lathe({-26. + R.FRandRange(-5, 5), Y + 44, 0}, Mug, 24);
+            // The tape on the stone, and the name.
+            Strip.Box({-10.6, Y, 96}, {.3, 27, 6});
+            Hero::Sign(A, {-11.6, Y, 96}, 180, Names[I], 10, FColor(14, 14, 18));
+            if (I != 4 && I != 5) Ink.Box({-11.9, Y, 96}, {.15, 22, .7});
+        }
+        Gauze.Box({-34, -62, 8}, {9, 5, 1.6});               // what Sam kept under the pillow
+        Gauze.Tube({-46, -48, 7.5}, {-46, -40, 7.5}, 3.2f, 3.2f, 18, true);
+        Hero::Emit(A, Mat, Hero::Paint(A, {.03f, .045f, .06f}, 0, .9f), false);
+        const FLinearColor Dye[] = {{.075f, .07f, .06f}, {.06f, .034f, .029f}, {.035f, .05f, .045f}};
+        for (int32 I = 0; I < 3; ++I) Hero::Emit(A, Wool[I], Hero::Paint(A, Dye[I], 0, .97f), false);
+        Hero::Emit(A, Cup, Hero::Paint(A, {.35f, .34f, .31f}, 0, .4f), false);
+        Hero::Emit(A, Strip, Hero::Paint(A, {.42f, .38f, .26f}, 0, .75f), false);
+        Hero::Emit(A, Ink, Hero::Paint(A, {.2f, .01f, .008f}, 0, .7f), false);
+        Hero::Emit(A, Gauze, Hero::Paint(A, {.3f, .16f, .11f}, 0, .95f), false);
+        // One torch left standing on its end, nearly flat.
+        Glow(A, {-150, -20, 40}, {1, .66f, .34f}, 5, 420);
+    }
+    // His first two tapes, where he left them in B2.
+    {
+        AActor* A = Hero::NewActor(W, {-14200, -5400, -460});
+        StorySet.Add(A);
+        Hero::FMeshData Case, Face, Reel;
+        for (int32 I = 0; I < 2; ++I)
+        {
+            const FVector T = I ? FVector(-300, 220, 109) : FVector(250, 712, 71);
+            if (!I) { Case.Box({250, 712, 68}, {24, 20, 2}); for (int J : {-1, 1}) for (int K : {-1, 1}) Case.Box({250 + J * 20., 712 + K * 16., 33}, {2, 2, 33}); }      // a stool to put it on
+            Case.Box(T + FVector(0, 0, 3), {9, 13, 3});
+            Face.Box(T + FVector(I ? 2 : -2, 0, 6.2), {4, 9, .2});
+            for (int J : {-1, 1}) Reel.Tube(T + FVector(I ? 2 : -2, J * 4., 6.3), T + FVector(I ? 2 : -2, J * 4., 6.6), 1.6f, 1.6f, 16, true);
+            Hero::Sign(A, T + FVector(I ? 9.4 : -9.4, 0, 3), I ? 0 : 180, I ? TEXT("DAY 20") : TEXT("DAY 1"), 4.4f, FColor(230, 220, 190));
+            Glow(A, T + FVector(0, 0, 26), {1, .5f, .18f}, 1.6f, 130);
+        }
+        Hero::Emit(A, Case, Hero::Paint(A, {.03f, .031f, .033f}, .2f, .5f), false);
+        Hero::Emit(A, Face, Hero::Paint(A, {.4f, .36f, .25f}, 0, .6f), false);
+        Hero::Emit(A, Reel, Hero::Paint(A, {.02f, .02f, .02f}, 0, .5f), false);
+    }
     BuildFloods();
 }
 
@@ -429,6 +530,22 @@ void ACampusGameMode::SpringDock()
         Zombies.Last()->SetActorRotation(FRotator(0, 180, 0));
         Zombies.Last()->Alert(K == 0);
     }
+}
+
+// Nine beds, and the ones who had them. They were lying at the dark end the whole time.
+void ACampusGameMode::SpringNine()
+{
+    Score(TEXT("CueScare"), .9f);
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const FVector At(-15010 - 90 * (I % 2), -19950 - 150 * I, 60);
+        FHitResult Floor;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor, At, At - FVector(0, 0, 200), ECC_Pawn)) continue;
+        const int32 Before = Zombies.Num();
+        SpawnZombie(Floor.ImpactPoint + FVector(0, 0, 100), I == 1 ? EZombieKind::Runner : I == 3 ? EZombieKind::Crawler : EZombieKind::Walker, EStrain::Drifter);
+        if (Zombies.Num() > Before) Zombies.Last()->Alert(I == 0);
+    }
+    Sound(TEXT("Rasp"), {-15050, -19950, 90}, 1.f, .8f);
 }
 
 // The recorder ends on one word, and the lab goes dark.

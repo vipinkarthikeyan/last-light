@@ -2497,7 +2497,8 @@ void ACampusGameMode::ResetRound()
     Stall = -1;
     LastHealth = 100;
     DreadTimer = 14;
-    BeatMask = DreadStep = 0;
+    BeatMask = DreadStep = Tape = 0;
+    RecapTime = NineTrap = 0;
     bTorchFace = false;
     Watcher.Reset();
     if (Weather) Weather->DayNow = -1;
@@ -3780,11 +3781,21 @@ void ACampusHUD::DrawHUD()
             }
             else if (FVector::Dist2D(P,FVector(300,0,0))>2600) Label(TEXT("RETURN TO THE GENERATOR"),W/2,M+46*S,FLinearColor(1,.25f,.12f),1.2f*S,true);
         }
+        if (GM->RecapTime>0 && !GM->Recap.IsEmpty())
+        {
+            const float A=FMath::Clamp(FMath::Min(GM->RecapTime,(12-GM->RecapTime)*1.5f),0.f,1.f);
+            TArray<FString> Rows;
+            GM->Recap.ParseIntoArray(Rows,TEXT("|"));
+            const float Y=H*.15f;
+            DrawRect({0,0,0,.34f*A},W/2-430*S,Y-14*S,860*S,(50+30*Rows.Num())*S);
+            Label(TEXT("THE STORY SO FAR"),W/2,Y,FLinearColor(Warm.R,Warm.G,Warm.B,A),.95f*S,true);
+            for (int32 I=0;I<Rows.Num();++I) Label(Rows[I],W/2,Y+(26+30*I)*S,FLinearColor(Soft.R,Soft.G,Soft.B,A),1.3f*S,true,true);
+        }
         if (GM->Rescue>0)
             Label(FString::Printf(TEXT("HELICOPTER INBOUND    %02d"),FMath::CeilToInt(GM->Rescue)),W/2,M,Warm,1.4f*S,true);
         else if (GM->Spool<=0 && GM->AtTask(P))
         {
-            const TCHAR* Prompt=GM->Stage!=ChRoomFour ? GM->Chapter(GM->Stage).Prompt : Player->Kits>0 ? TEXT("HOLD E    PASS THEM YOUR KIT        G    WALK AWAY") :
+            const TCHAR* Prompt=GM->Stage!=ChRoomFour ? GM->TaskPrompt() : Player->Kits>0 ? TEXT("HOLD E    PASS THEM YOUR KIT        G    WALK AWAY") :
                 TEXT("HOLD E    TEAR UP YOUR OWN BANDAGES  (15 HEALTH)        G    WALK AWAY");
             Label(Prompt,W/2,H*.61f,Warm,1.14f*S,true);
             DrawRect({0,0,0,.55f},W/2-120*S,H*.66f,240*S,4*S);

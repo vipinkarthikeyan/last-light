@@ -23,7 +23,8 @@ const FChapterInfo Chapters[]={
     {{-21370,26000,-45},238,.26f,.05f,.5f,TEXT("Follow the voice to the dock"),TEXT("HOLD E")},
     {{-17990,16700,85},238,.15f,.12f,.3f,TEXT("Restart the power on Memorial Drive"),TEXT("HOLD E")},
     {{-14625,12760,86},238,.05f,.2f,.16f,TEXT("Find Jo and Eli in Room Four"),TEXT("HOLD E")},
-    {{-14200,-5400,-369},238,0,.5f,.08f,TEXT("Search his lab under Memorial Drive"),TEXT("HOLD E    PLAY HIS RECORDER")},
+    {{-14200,-5400,-369},238,0,.5f,.08f,TEXT("Search his lab under Memorial Drive"),TEXT("HOLD E    PLAY HIS LAST TAPE")},
+    {{-15110,-18900,85},190,0,.85f,.07f,TEXT("Look for survivors under the bridge"),TEXT("HOLD E    PLAY THE TAPE")},
     {{-23180,-19060,549},238,0,1,.06f,TEXT("Call for help from Harvard Bridge"),TEXT("HOLD E")},
     {{-14200,-13700,546},480,0,.62f,.05f,TEXT("Hold the rooftop pad"),TEXT("HOLD E")},
     {{300,-190,90},238,0,.12f,.03f,TEXT("Turn the Dome back on"),TEXT("HOLD E    START THE GENERATOR")},
@@ -177,6 +178,7 @@ void ACampusGameMode::ResumeChapter(AStudentCharacter* Player)
     SetMood();
     SwitchGrid(Stage>=ChRoomFour);
     SpawnTimer=9;
+    Recall(Stage-1);
     if (Stage==ChPad)
     {
         Rescue=38;
@@ -244,11 +246,40 @@ const FChapterInfo& ACampusGameMode::Chapter(int32 Index)
 bool ACampusGameMode::AtTask(const FVector& P) const
 {
     if (Day!=EDay::Off) return false;
-    return FVector::Dist2D(P,Chapter(Stage).At)<Chapter(Stage).Reach && FMath::Abs(P.Z-Chapter(Stage).At.Z)<128;
+    return FVector::Dist2D(P,TaskAt())<(Stage==ChLab ? 150 : Chapter(Stage).Reach) && FMath::Abs(P.Z-TaskAt().Z)<128;
+}
+FVector ACampusGameMode::TaskAt() const
+{
+    // By his cot, by the wall he wrote on, and at the desk where he sat.
+    if (Stage==ChLab && Tape<2) return Tape ? FVector(-14385,-5180,-369) : FVector(-13990,-4640,-369);
+    return Chapter(Stage).At;
+}
+const TCHAR* ACampusGameMode::TaskPrompt() const
+{
+    if (Stage==ChLab && Tape<2) return Tape ? TEXT("HOLD E    PLAY THE TAPE MARKED DAY 20") : TEXT("HOLD E    PLAY THE TAPE MARKED DAY 1");
+    return Chapter(Stage).Prompt;
+}
+void ACampusGameMode::Recall(int32 Finished)
+{
+    const TCHAR* Told=nullptr;
+    switch (Finished)
+    {
+    case ChDock: Told=TEXT("You came back across the river.|A man on the radio has stopped answering, and his dogs have found you."); break;
+    case ChPower: Told=TEXT("You turned the power back on.|Two students, Jo and Eli, are alive in Room Four."); break;
+    case ChRoomFour: Told=bSaved ? TEXT("Jo says the man on the radio was called Walter.|He worked in a lab called B2.") : TEXT("You left them behind the door. The channel is still open.|The man on the radio worked in a lab called B2."); break;
+    case ChLab: Told=TEXT("It began here. Nina, Jo's friend, pricked herself with an infected needle.|Walter saw, and kept quiet. He found out that a steady light stops them."); break;
+    case ChNine: Told=TEXT("Nine people hid under the bridge. One was bitten, and didn't say.|Only Jo and Eli got out."); break;
+    case ChBridge: Told=TEXT("You were the voice on the loudspeaker.|You told everyone to wait for the buses."); break;
+    case ChPad: Told=TEXT("The helicopter can't land in the dark.|The pilot will come back if you light the Dome."); break;
+    default: return;
+    }
+    Recap=Told;
+    RecapTime=12;
 }
 const TCHAR* ACampusGameMode::Task() const
 {
     if (Day!=EDay::Off) return DayTask();
+    if (Stage==ChLab && Tape<2) return Tape ? TEXT("Find the tape marked DAY 20") : Chapter(Stage).Order;
     return Spool>0 && Stall>=0 ? TEXT("Restart the generator") : Spool>0 ? TEXT("Stay with the generator") : Chapter(Stage).Order;
 }
 FVector ACampusGameMode::Guide(const FVector& P) const
@@ -261,6 +292,15 @@ FVector ACampusGameMode::Guide(const FVector& P) const
     if (Stage==ChRoomFour && P.Y>12840) return {-14200,12740,85};
     if (Stage==ChLab && P.Y>11050) return {-14200,10800,82};
     if (Stage==ChLab && P.Y>-2540) return {-14200,-2680,55};
+    if (Stage==ChLab && P.Y>-3950) return {-14200,-4100,-369};
+    if (Stage==ChNine)
+    {
+        if (P.Y>-8100 && P.Z<30) return {-14200,-8230,90};
+        if (P.Y>-11900 && P.X>-16300) return {-16420,-11360,90};
+        if (P.Y>-16700) return {-16400,-16900,85};
+        if (P.Y>-17200 && P.X<-15450) return {-15300,-17300,85};
+    }
+    if (Stage==ChBridge && P.Y<-17150 && P.Z<300) return {-15300,-17000,85};
     if (Stage==ChBridge)
     {
         if (P.Y>-8100 && P.Z<30) return {-14200,-8230,90};
@@ -292,7 +332,7 @@ FVector ACampusGameMode::Guide(const FVector& P) const
         if (P.Z<300 && P.Y<-16250 && P.X<-14480) return {-14800,-16150,85};
         if (P.Z<478 && P.Y<-16040) return {-14200,-15965,100};
     }
-    return Chapter(Stage).At;
+    return TaskAt();
 }
 
 // The cabin has flat door rails, a rounded belly and compound curves around the windscreen.
@@ -451,6 +491,17 @@ void ACampusGameMode::PoseAircraft(float Approach, float Departure)
 void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
 {
     Hold=0;
+    if (Stage==ChLab && Tape<2)     // two old tapes before the last one
+    {
+        CutVoice();
+        Player->bInteracting=false;
+        Sound(TEXT("Supply"),Player->GetActorLocation(),.6f,1.3f);
+        SpawnTimer=FMath::Max(SpawnTimer,14.f);
+        StageAge=0;
+        if (Tape++) Say(TEXT("w05"),.5f);
+        else { Say(TEXT("w03"),.5f); Say(TEXT("w04"),.5f); }
+        return;
+    }
     if (Stage) Voices.Reset();      // lines still waiting belong to the chapter just finished
     Player->bInteracting=false;
     Sound(TEXT("Supply"),Player->GetActorLocation());
@@ -471,7 +522,9 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         if (!InCinematic()) SwitchGrid(true);
         Player->Ammo+=24;
         AlertNear(Chapter(ChPower).At,4800);
-        Say(TEXT("jo01"),2.f);
+        // The loudspeakers on the drive were on the same circuit.
+        Say(TEXT("a01"),1.f);
+        Say(TEXT("jo01"),.6f);
         break;
     case ChRoomFour:
         bSaved=!Skip;
@@ -481,12 +534,18 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
             if (Player->Kits) --Player->Kits;
             else Player->Health=FMath::Max(1.f,Player->Health-15);
         }
-        if (bSaved) { Say(TEXT("jo02")); Say(TEXT("jo03"),.8f); Say(TEXT("jo04"),1.f); }
+        if (bSaved) { Say(TEXT("jo02")); Say(TEXT("jo03"),.8f); Say(TEXT("jo04"),1.f); Say(TEXT("jo23"),1.f); }
         else { Say(TEXT("jo_left"),1.f); Score(TEXT("CueLoss"),.8f); }
         break;
     case ChLab:
         Player->Give(EWeapon::Rifle);
         SpringLab();
+        break;
+    case ChNine:
+        CutVoice();
+        Say(TEXT("m01"),.4f);
+        NineTrap=5.6f;
+        if (bSaved) Say(TEXT("eli04"),3.5f);
         break;
     case ChBridge:
         Rescue=38;
@@ -496,6 +555,10 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         PoseAircraft(Rescue);
         PlayCinematic(ECine::Inbound);
         Say(TEXT("pi01"));
+        Say(TEXT("pi04"),.6f);
+        // Somebody else was listening to the channel.
+        if (bSaved) { Say(TEXT("jo10"),1.2f); Say(TEXT("jo11"),.5f); Say(TEXT("jo12"),.4f); Say(TEXT("jo13"),.8f); }
+        else Say(TEXT("eli05"),1.6f);
         break;
     case ChPad:
         // She never sees the pad. The helicopter turns away, and the last chapter begins.
@@ -504,13 +567,14 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
         Relief=14;
         Say(TEXT("pi02"));
         Say(TEXT("pi03"),2.5f);
-        if (bSaved) Say(TEXT("jo05"),1.2f);
+        if (bSaved) { Say(TEXT("jo14"),1.2f); Say(TEXT("jo15"),.5f); }
         Score(TEXT("CueLoss"),.9f);
         break;
     default:
         BeginDome(Player);
         return;
     }
+    Recall(Stage);
     ++Stage;
     StageAge=0;
     SetMood();
@@ -541,6 +605,8 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
     StageAge+=Dt;
     StoryBeats(P);
     TickLabTrap(Dt);
+    RecapTime-=Dt;
+    if (NineTrap>0 && (NineTrap-=Dt)<=0) SpringNine();
     TickPressure(Dt,Player);
     TickDread(Dt,Player);
     if (Stage==ChPad)
@@ -569,7 +635,7 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
         return true;
     });
     const bool Stand=Stage==ChPad || Spool>0;
-    if (Stage==ChDock || LabTrap>0 || (!Stand && Relief>0) || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
+    if (Stage==ChDock || LabTrap>0 || NineTrap>0 || (!Stand && Relief>0) || (SpawnTimer-=Dt)>0 || !CanSpawnInfected()) return;
     // Packs, then quiet: two to four arrive within seconds, and nothing follows for a while.
     if (PackLeft<=0) PackLeft=Rand.RandRange(1,FMath::Min(2+Stage/2,4));
     // The last stand tightens as the light grows; while the engine is dead they simply keep coming.
@@ -650,6 +716,11 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
         Path(TEXT("Classroom"),{-14200,13250,-6},{-14200,10850,-6});
         Path(TEXT("Stairs"),{-14200,-15990,-6},{-14200,-14950,454});
         Path(TEXT("Under the bridge"),{-16500,-17000,-12},{-16500,-25000,-12});
+        Path(TEXT("Into the camp"),{-16400,-16900,-12},{-15300,-17300,-6});
+        Path(TEXT("Along the camp"),{-15300,-17300,-6},{-15110,-18900,-6});
+        Path(TEXT("Out of the camp"),{-15110,-18900,-6},{-15300,-17000,-6});
+        Path(TEXT("First tape"),{-14200,-4100,-460},{-13990,-4640,-460});
+        Path(TEXT("Second tape"),{-13990,-4640,-460},{-14385,-5180,-460});
         Path(TEXT("River walk"),{-19450,-16500,-4},{-19450,-20500,-4});
         Path(TEXT("Bridge stair"),{-14200,-16326,-6},{-14200,-17106,437});
         Path(TEXT("Bridge landing"),{-14200,-17200,437},{-20000,-18200,437});
@@ -701,11 +772,11 @@ void ACampusGameMode::VerifyStory(AStudentCharacter* Player)
         bCheckPassed &= Powered>0 && !bGridPending;
         UE_LOG(LogTemp,Display,TEXT("Memorial Drive circuit: %d live lights"),Powered);
     }
-    Player->SetActorLocation(Chapter(Stage).At,false,nullptr,ETeleportType::TeleportPhysics);
+    Player->SetActorLocation(TaskAt(),false,nullptr,ETeleportType::TeleportPhysics);
     FHitResult Hit;
     FCollisionQueryParams Q;
     Q.AddIgnoredActor(Player);
-    const bool Floor=GetWorld()->LineTraceSingleByChannel(Hit,Chapter(Stage).At,Chapter(Stage).At-FVector(0,0,130),ECC_Pawn,Q);
+    const bool Floor=GetWorld()->LineTraceSingleByChannel(Hit,TaskAt(),TaskAt()-FVector(0,0,130),ECC_Pawn,Q);
     bCheckPassed&=Floor && AtTask(Player->GetActorLocation()) && Variants.Num()==3 && !Variants.Contains(nullptr);
     UE_LOG(LogTemp,Display,TEXT("Mission %d floor %d Z=%.1f"),Stage,int(Floor),Hit.ImpactPoint.Z);
     Rescue=0;

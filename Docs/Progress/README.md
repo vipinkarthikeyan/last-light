@@ -95,3 +95,8 @@ Walk to work across the court on the last good day, hear what people were worrie
 The buildings are cut into courses: every block its own tone and tilt, with joints, rain streaks and a dirty foot.
 
 ![](21_limestone.jpg)
+
+### 22. The nine
+Nine beds under the bridge, nine names on tape, and seven of them crossed out.
+
+![](22_the_nine.jpg)
