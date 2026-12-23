@@ -495,6 +495,7 @@ public:
     UPROPERTY() UAudioComponent* EngineLoop = nullptr;
     UPROPERTY() TArray<AActor*> StorySet;
     UPROPERTY() TArray<USpotLightComponent*> Floods;
+    UPROPERTY() USpotLightComponent* Wash = nullptr;        // what the lit Dome throws back over the lawn, for the last chapters
     TArray<float> FloodPower;
     UPROPERTY() TArray<AActor*> Crew;
     UPROPERTY() AActor* Aircraft;

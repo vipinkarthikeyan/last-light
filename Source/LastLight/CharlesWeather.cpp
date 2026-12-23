@@ -124,7 +124,7 @@ void ACharlesWeather::Tick(float Dt)
         Post->Settings.LocalExposureShadowContrastScale=FMath::Lerp(.72f,1.f,Night);
     }
     const bool bNoon=Hero::bDayOne && Day>.5f;        // its later scenes keep the ordinary sky
-    if (Post && Hero::bDayOne && !bNoon) { Post->Settings.AutoExposureBias=0; Post->Settings.ColorSaturation=FVector4(.9f,.92f,.96f,1); }
+    if (Post && Hero::bDayOne && !bNoon) { Post->Settings.AutoExposureBias=.8f; Post->Settings.ColorSaturation=FVector4(.9f,.92f,.96f,1); }
     if (Post && bNoon)
     {
         Post->Settings.AutoExposureBias=.55f;

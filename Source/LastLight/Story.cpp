@@ -524,6 +524,26 @@ void ACampusGameMode::PowerDome(float P)
             const float Stutter = On > 0 && On < 1 && FMath::PerlinNoise1D(Elapsed * 9.f + I * 3.1f) > .1f ? .15f : 1.f;
             Floods[I]->SetIntensity(FloodPower[I] * On * Stutter * FloodGain);
         }
+    const bool bThrow = Mem == EMem::LastNight || Mem == EMem::First;
+    if (bThrow && !Wash)
+    {
+        // The stone is brighter than anything else for a mile. It lights the faces that look at it, and lays the trees' shadows down the lawn.
+        AActor* A = Hero::NewActor(GetWorld(), {2050, 0, 2500});
+        Wash = NewObject<USpotLightComponent>(A);
+        Wash->SetupAttachment(A->GetRootComponent());
+        Wash->SetWorldLocationAndRotation({2050, 0, 2500}, FRotator(-21, 180, 0));
+        Wash->SetIntensityUnits(ELightUnits::Candelas);
+        Wash->SetOuterConeAngle(62);
+        Wash->SetInnerConeAngle(18);
+        Wash->SetAttenuationRadius(14000);
+        Wash->SetSourceRadius(90);
+        Wash->SetLightColor({1, .93f, .8f});
+        Wash->SetVolumetricScatteringIntensity(.35f);
+        Wash->SetSpecularScale(.45f);
+        Wash->SetCastShadows(true);
+        Wash->RegisterComponent();
+    }
+    if (Wash) { Wash->SetIntensity(14000 * P * P); Wash->SetVisibility(bThrow && P > .01f); }
     if (bCapture && Floods.Num()) UE_LOG(LogTemp, Display, TEXT("Dome P %.2f, last flood %.0f"), P, Floods.Last()->Intensity);
 }
 

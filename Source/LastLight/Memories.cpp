@@ -297,7 +297,12 @@ void ACampusGameMode::BuildDesk()
 // ------------------------------------------------------------------ what there is to do
 FVector ACampusGameMode::MemGuide(const FVector& P) const
 {
-    if (Mem == EMem::LastNight) return Generator;
+    if (Mem == EMem::LastNight)
+    {
+        if (MemStep == 2 && bDogsSent)
+            for (auto* D : Dogs) if (IsValid(D) && D->IsHusky()) return D->GetActorLocation() + FVector(0, 0, 60);        // turn round and see them off
+        return Generator;
+    }
     if (Mem == EMem::Bus) return MemStep < 2 ? BusStop + FVector(0, 0, 90) : P.Y < 1450 ? FVector(-14350, 1650, 90) : FVector(-10800, 1680, 90);
     static const bool bGo = [] { FString E; FParse::Value(FCommandLine::Get(), TEXT("Ending="), E); return E == TEXT("go"); }();
     if (bGo && MemStep >= 2) return Landing + FVector(0, 260, -100);
@@ -321,7 +326,7 @@ bool ACampusGameMode::AtMicrophone(const FVector& P) const { return MemStep >= 3
 
 const TCHAR* ACampusGameMode::MemOrder() const
 {
-    if (Mem == EMem::LastNight) return MemStep < 2 ? TEXT("Go to the generator") : TEXT("Stay with the light");
+    if (Mem == EMem::LastNight) return MemStep < 2 ? TEXT("Go to the generator") : MemStep == 2 ? TEXT("Watch them go") : TEXT("Stay with the light");
     if (Mem == EMem::Bus) return MemStep < 1 ? TEXT("Wait for the bus") : TEXT("Follow the dogs");
     return MemStep < 3 ? TEXT("Walk to the microphone. Do not run.") : TEXT("The microphone, or the helicopter");
 }
@@ -546,8 +551,8 @@ void ACampusGameMode::BuildMemShots(ECine Type)
         if (Mem == EMem::LastNight)
         {
             Card(TEXT("T H E   L A S T   N I G H T"), TEXT("WALTER'S MEMORY     /     DAY 41"), 4.2f);
-            auto& Backs = Shot({-3900, -60, 84}, {-3500, 0, 96}, DomeFace, 50, 6.2f, 5.6f);
-            Backs.LookTo = {6500, 0, 2500};
+            auto& Backs = Shot({-3900, -60, 84}, {-3560, 0, 96}, DomeFace, 50, 6.2f, 5.6f);
+            Backs.LookTo = {6500, 0, 1750};
             Backs.FadeIn = 1.4f;
         }
         else if (Mem == EMem::Bus)
@@ -614,11 +619,11 @@ void ACampusGameMode::BuildMemShots(ECine Type)
         Lift.TrackOffset = {0, 0, 60};
         Lift.Event = MvLift;
         const FVector High(-13500, -6400, 5400);
-        auto& Lights = Shot(High, High + FVector(-900, -300, 500), {2500, 0, 700}, 50, 9.5f, 11);
+        auto& Lights = Shot(High, High + FVector(-900, -300, 500), {2500, 0, 1250}, 54, 9.5f, 11);
         Lights.Event = MvLights;
         Lights.FadeIn = .4f;
         if (!bSaved) { Lights.Clip = TEXT("pi07"); }
-        auto& Fail = Shot(High + FVector(-900, -300, 500), High + FVector(-1900, -650, 1100), {2500, 0, 700}, 50, Length(TEXT("a03")) + 7.5f, 11);
+        auto& Fail = Shot(High + FVector(-900, -300, 500), High + FVector(-1900, -650, 1100), {2500, 0, 1250}, 54, Length(TEXT("a03")) + 7.5f, 11);
         Fail.Event = MvFail;
         Card(TEXT(""), TEXT(""), 1.8f).Event = MvHush;
         Card(TEXT("L A S T   L I G H T"), bSaved ? TEXT("DAY 45     /     THE LIGHT WENT OUT") : TEXT("DAY 45     /     TWO EMPTY SEATS"), 6.2f);

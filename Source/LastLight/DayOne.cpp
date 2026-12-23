@@ -351,7 +351,7 @@ void ACampusGameMode::DayEvent(uint8 Event)
         Zombies.Empty();
         if (ParkBed) ParkBed->FadeOut(.5f, 0);
         if (PanicBed) PanicBed->FadeOut(.5f, 0);
-        if (Weather) { Weather->DayNow = Weather->DayTarget = .62f; Weather->Storm = Weather->StormTarget = .34f; }
+        if (Weather) { Weather->DayNow = Weather->DayTarget = .33f; Weather->Storm = Weather->StormTarget = .2f; }
         // Everybody with somewhere to be, in one line, with what they could carry.
         const TCHAR* Line[] = {TEXT("Grace"), TEXT("Walter"), TEXT("Tuya"), TEXT("Celeste"), TEXT("Bruce"), TEXT("Sook-ja"), TEXT("Mateo"), TEXT("Zuri"), TEXT("Orlando")};
         FRandomStream R(3);
@@ -375,6 +375,9 @@ void ACampusGameMode::DayEvent(uint8 Event)
         }
         Hero::Emit(Pole, Post, Hero::Paint(Pole, {.05f, .055f, .06f}, .6f, .5f), false);
         Hero::Emit(Pole, Horn, Hero::Paint(Pole, {.42f, .43f, .4f}, .1f, .5f), false);
+        Hero::FMeshData Plate;
+        Plate.Box({0, -5.4, 226}, {33, .8, 21});
+        Hero::Emit(Pole, Plate, Hero::Paint(Pole, {.02f, .06f, .13f}, .2f, .45f), false);
         Hero::Sign(Pole, {0, -7, 226}, -90, TEXT("BUS"), 30, FColor(235, 235, 225));
         break;
     }

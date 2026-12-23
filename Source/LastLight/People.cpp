@@ -211,6 +211,35 @@ namespace
                     FVector Hip = Pose[Pelvis].GetTranslation();
                     Hip.Z = Tall * FMath::Clamp(Dip, .85f, 1.f);
                     Pose[Pelvis].SetTranslation(Hip);
+                    if (Which == EPose::Stand)
+                    {
+                        // The loop stands like somebody about to be tackled. Bring the feet under the hips and let the arms hang,
+                        // by a different amount on everybody.
+                        const FName Feet[] = {TEXT("foot_l"), TEXT("foot_r")}, Thighs[] = {TEXT("thigh_l"), TEXT("thigh_r")};
+                        const float Keep = .16f + .3f * Motion.Phase;
+                        if (Find(Pose, Feet[0]).IsValid() && Find(Pose, Feet[1]).IsValid())
+                        {
+                            auto Low = [&] { return FMath::Min(InMesh(Pose, Find(Pose, Feet[0])).GetLocation().Z, InMesh(Pose, Find(Pose, Feet[1])).GetLocation().Z); };
+                            const double Was = Low();
+                            for (int32 S = 0; S < 2; ++S)
+                            {
+                                const FVector D = (InMesh(Pose, Find(Pose, Feet[S])).GetLocation() - InMesh(Pose, Find(Pose, Thighs[S])).GetLocation()).GetSafeNormal();
+                                const FQuat In = FQuat::FindBetweenNormals(D, FVector(D.X * Keep, D.Y * (Keep + .2f), D.Z).GetSafeNormal());
+                                Turn(Pose, Thighs[S], In);
+                                Turn(Pose, Feet[S], In.Inverse());
+                            }
+                            Hip = Pose[Pelvis].GetTranslation();
+                            Hip.Z += Was - Low();
+                            Pose[Pelvis].SetTranslation(Hip);
+                        }
+                        for (const TCHAR* S : {TEXT("_l"), TEXT("_r")})
+                            for (int32 J = 0; J < 2; ++J)
+                            {
+                                const FName Bone(*(FString(J ? TEXT("lowerarm") : TEXT("upperarm")) + S)), Child(*(FString(J ? TEXT("hand") : TEXT("lowerarm")) + S));
+                                const FVector D = (InMesh(Pose, Find(Pose, Child)).GetLocation() - InMesh(Pose, Find(Pose, Bone)).GetLocation()).GetSafeNormal();
+                                Aim(Pose, Bone, Child, {D.X * (J ? .6 : .72), D.Y * .7, D.Z});
+                            }
+                    }
                 }
                 else Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.2, -.05, -.98}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {.06, .25, -.97}},
                        {TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.2, -.05, -.98}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {-.06, .25, -.97}}});
