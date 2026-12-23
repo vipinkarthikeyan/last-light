@@ -284,7 +284,7 @@ void UCloseUp::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunct
     if (!PC || !PC->PlayerCameraManager || !GetOwner()) return;
     // A long lens brings people nearer. The step back is a little later than the step forward, so nobody flickers between two.
     const float Far = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), GetOwner()->GetActorLocation()) * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * .5f));
-    const int32 Now = Far < (Level == 0 ? 1000 : 850) ? 0 : Far < (Level == 1 ? 2300 : 2000) ? 1 : 2;
+    const int32 Now = Far < (Level == 0 ? 750 : 650) ? 0 : Far < (Level == 1 ? 1300 : 1150) ? 1 : 2;
     if (Now == Level) return;
     Level = Now;
     if (auto* Sync = GetOwner()->FindComponentByClass<ULODSyncComponent>()) Sync->ForcedLOD = Level == 0 ? 0 : Level == 1 ? 1 : -1;
@@ -302,7 +302,8 @@ void UStroll::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFuncti
     const float Want = (Corners[Next] - P).Rotation().Yaw - 90;
     FRotator R = A->GetActorRotation();
     R.Yaw = FMath::RInterpTo(FRotator(0, R.Yaw, 0), FRotator(0, Want, 0), Dt, 2.2f).Yaw;
-    P += FRotator(0, R.Yaw + 90, 0).Vector() * Speed * Dt;
+    static const bool bHalt = FParse::Param(FCommandLine::Get(), TEXT("Halt"));      // for telling a fault of movement from one of looks
+    if (!bHalt) P += FRotator(0, R.Yaw + 90, 0).Vector() * Speed * Dt;
     FHitResult Hit;
     FCollisionQueryParams Query(NAME_None, false, A);
     if (GetWorld()->LineTraceSingleByChannel(Hit, P + FVector(0, 0, 70), P - FVector(0, 0, 120), ECC_Visibility, Query) && !Cast<APawn>(Hit.GetActor()))
