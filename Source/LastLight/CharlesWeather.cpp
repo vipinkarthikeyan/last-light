@@ -123,10 +123,12 @@ void ACharlesWeather::Tick(float Dt)
         Post->Settings.VignetteIntensity=FMath::Lerp(.22f,.42f,Night);
         Post->Settings.LocalExposureShadowContrastScale=FMath::Lerp(.72f,1.f,Night);
     }
-    if (Post && Hero::bDayOne)
+    const bool bNoon=Hero::bDayOne && Day>.5f;        // its later scenes keep the ordinary sky
+    if (Post && Hero::bDayOne && !bNoon) { Post->Settings.AutoExposureBias=0; Post->Settings.ColorSaturation=FVector4(.9f,.92f,.96f,1); }
+    if (Post && bNoon)
     {
-        Post->Settings.AutoExposureBias=.75f;
-        Post->Settings.LocalExposureShadowContrastScale=.45f;
+        Post->Settings.AutoExposureBias=.55f;
+        Post->Settings.LocalExposureShadowContrastScale=.55f;
         Post->Settings.VignetteIntensity=.12f;
         Post->Settings.FilmGrainIntensity=.03f;
         Post->Settings.ColorSaturation=FVector4(1.06f,1.05f,1.03f,1);
@@ -182,15 +184,15 @@ void ACharlesWeather::Tick(float Dt)
         if (Sun)
         {
             // Day One is held a little after noon in October: high enough to be warm, low enough for long leaf shadows.
-            Sun->SetWorldRotation(Hero::bDayOne ? FRotator(-37,52,0) : FRotator(-4-26*Day, -54+Clock*.4,0));
+            Sun->SetWorldRotation(bNoon ? FRotator(-37,52,0) : FRotator(-4-26*Day, -54+Clock*.4,0));
             Sun->SetIntensity(Day*(26-21*Storm));
             // Fog, glass and water take one directional light: whichever is up.
             Sun->SetForwardShadingPriority(Day>.03f ? 1 : 0);
             if (Moon) Moon->SetForwardShadingPriority(Day>.03f ? 0 : 1);
             Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(1,.47f,.2f),FLinearColor(1,.88f,.74f),FMath::SmoothStep(.1f,.6f,Day)),FLinearColor(.68f,.78f,.96f),Storm));
         }
-        if (Sky) Sky->SetIntensity((.65f+2.3f*Day)*SkyBoost*(Hero::bDayOne ? 1.9f : 1.f));
-        if (Sky && Hero::bDayOne) Sky->SetLightColor(FLinearColor(1,.9f,.74f));   // light bounced back off the stone and the leaves
+        if (Sky) Sky->SetIntensity((.65f+2.3f*Day)*SkyBoost*(bNoon ? 1.9f : 1.f));
+        if (Sky && Hero::bDayOne) Sky->SetLightColor(bNoon ? FLinearColor(1,.9f,.74f) : FLinearColor(1,1,1));   // light bounced back off the stone and the leaves
         if (Cloud) Cloud->SetLayerBottomAltitude(2.35f-Storm*1.65f);
         if (Fog)
         {

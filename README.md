@@ -95,13 +95,14 @@ The world is generated when Play starts (the editor viewport is initially empty)
 
 ## Gameplay
 
-The game starts on Day 44 at the MIT sailing pavilion. Switching modes resets your run.
+The story starts on Day One, forty-four days before the rest of it. Switching modes resets your run.
 
-- **F1** starts the story: seven chapters from sundown to the dead of night, fully voiced and subtitled.
+- **F1** starts the story. **Day One** first: walk to work across the court at noon in October, and then run
+  (`Source/LastLight/DayOne.cpp`; nothing to fight with, R tries the run again, `?Night` skips it). Then seven chapters from sundown to the dead of night, fully voiced and subtitled.
   Follow the voice on channel four to the sailing dock, restore the drive's power, decide what to do about
   the two students behind a closet door, search his lab in B2, call for help from Harvard Bridge, hold the
   rooftop pad, and finish at the Dome (`Source/LastLight/Story.cpp`).
-  An extended campaign of eleven chapters is being written; the script is in [Docs/Story.md](Docs/Story.md) (full spoilers).
+  More chapters are being added; the script is in [Docs/Story.md](Docs/Story.md) (full spoilers).
 - **Pacing:** infected arrive in packs of one to four with quiet between them. When pressure peaks they are held
   back for 20 seconds. The quiet has its own events: footsteps, a figure that is gone when you look again, the
   dogs growling at nothing, a torch that cuts out.
@@ -127,6 +128,8 @@ The game starts on Day 44 at the MIT sailing pavilion. Switching modes resets yo
 - `Tools/package.ps1` cooks and stages a standalone Win64 build into `Saved/Packaged` (run `Tools/bake.ps1` first).
   Anything handed to others must follow [the third-party notices](THIRD_PARTY_NOTICES.md).
 - `Tools/look.ps1 [-Shots dock,court,...]` captures the player's view of each chapter into `Saved/Look`.
+- `-DayOne -StoryReel` plays the opening too. `Tools/day_audio.py` makes its voices (temporary, Kokoro), loops and cues,
+  and `Content/Data/Mouths.bin`, the mouth shapes that move the speakers' faces.
 - `Tools/story_audio.py` mixes and imports the campaign's voices and score cues (`Content/Audio/Story`).
 
 ## Wave defense
@@ -285,7 +288,8 @@ Rebuild order (Unreal commands: `UnrealEditor-Cmd <project> -run=pythonscript -s
 or `-ExecutePythonScript=<file>` where noted):
 
 1. `Tools/fetch_polyhaven.ps1`; `Tools/build_hero_assets.py`; `Tools/import_gameplay_assets.py`;
-   `Tools/add_world_materials.py`; `Tools/world_facades.py`
+   `Tools/add_world_materials.py`; `Tools/world_facades.py`; `Tools/limestone.py` (the coursed, weathered stone and
+   the window glass; it replaces `MI_Ashlar`, `MI_DressedStone` and `M_Glass`)
 2. `Tools/import_megascans.py`, `Tools/import_decals.py`, `Tools/add_gore_assets.py`
    (`-ExecutePythonScript`; they need editor subsystems)
 3. Outside Unreal: `python -I Tools/build_campus_world.py` and `python -I Tools/build_roads.py`
@@ -294,8 +298,8 @@ Review capture (waits for shaders, then saves 1920×1080):
 `UnrealEditor-Cmd LastLight.uproject /Engine/Maps/Entry?game=/Script/LastLight.CampusGameMode -game -RenderOffscreen -benchmark -HeroShot=<folder>/shot.png [-ShotX= -ShotY= -ShotZ= -ShotYaw= -ShotPitch=] [-ShotWeapon=4] [-ShotCombat]`
 
 Add `-DayOne -Explore -HourOffset=150 -Weather=1` for the campus as it was on Day One, before any of it: autumn
-trees, a mown lawn, whole windows and two students (`HeroScene.cpp`, `People.cpp`). `-ShotFov=` sets the lens.
-It is a look test so far, not part of the campaign. The leaves need `Tools/autumn_leaves.py` (cut from the Megascans
+trees, a mown lawn, whole windows and fourteen people (`HeroScene.cpp`, `People.cpp`). `-ShotFov=` sets the lens.
+The leaves need `Tools/autumn_leaves.py` (cut from the Megascans
 maple decal) and the students need the MetaHumans below; without them the trees stay bare and nobody is there.
 
 Use `-ShotDuel` for a single close attacker or `-ShotLure` to throw a flare after

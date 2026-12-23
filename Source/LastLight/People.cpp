@@ -18,6 +18,8 @@
 #include "Components/LODSyncComponent.h"
 #include "GroomComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -33,6 +35,8 @@ namespace
             auto& M = CastChecked<UPersonAnim>(Instance)->Motion;
             M.Time += Dt;
             M.Loop = CastChecked<UPersonAnim>(Instance)->Loop;
+            M.LoopFrom = CastChecked<UPersonAnim>(Instance)->LoopFrom;
+            M.Shift = FMath::Min(1.f, M.Shift + Dt / FMath::Max(.01f, M.ShiftTime));
             Motion = M;
         }
 
@@ -123,7 +127,9 @@ namespace
                 Pose[Pelvis].SetTranslation(At);
                 Turn(Pose, TEXT("pelvis"), About(X, Lean));
             };
-            switch (Motion.Pose)
+            auto Strike = [&](EPose Which, UAnimSequence* Loop)
+            {
+            switch (Which)
             {
             case EPose::Lounge:         // one knee up, weight back on the left hand
                 Seat(13.5, 16);
@@ -156,8 +162,35 @@ namespace
                 Rest(Pose, true, 14);
                 Rest(Pose, false, 14);
                 break;
+            case EPose::Kneel:          // one knee down, bent over somebody, both hands out
+                Seat(49, -10);
+                Turn(Pose, TEXT("spine_02"), About(X, -14));
+                Turn(Pose, TEXT("spine_04"), About(X, -12));
+                Leg(TEXT("l"), -10, {.2, .96, -.08}, {.04, .02, -1}, {.12, .95, -.3});
+                Leg(TEXT("r"), -10, {-.12, .2, -.97}, {-.06, -.99, -.1}, {-.05, -.45, -.89});
+                Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.18, .62, -.76}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {-.12, .8, -.58}}, {TEXT("hand_l"), TEXT("middle_01_l"), {-.1, .9, -.4}},
+                       {TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.2, .55, -.8}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {.1, .84, -.53}}, {TEXT("hand_r"), TEXT("middle_01_r"), {.1, .9, -.4}}});
+                Rest(Pose, true, 12);
+                Rest(Pose, false, 12);
+                break;
+            case EPose::Fallen:         // flat on the back, one knee fallen outward
+                Seat(11.5, 82);
+                Leg(TEXT("l"), 82, {.3, .93, .22}, {.16, .82, -.55}, {.35, .5, .79});
+                Leg(TEXT("r"), 82, {-.14, .99, .02}, {-.1, .99, -.05}, {-.4, .3, .86});
+                Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.86, .1, -.2}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {.55, .82, -.04}}, {TEXT("hand_l"), TEXT("middle_01_l"), {.2, .97, -.02}},
+                       {TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.6, .7, -.16}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {.35, .9, .1}}, {TEXT("hand_r"), TEXT("middle_01_r"), {.6, .78, -.05}}});
+                break;
+            case EPose::Clutch:         // up off the ground and on to whoever is on the left
+                Seat(13, 12);
+                Turn(Pose, TEXT("spine_02"), About(Z, -24) * About(X, -8));
+                Turn(Pose, TEXT("spine_04"), About(Z, -26) * About(FVector::YAxisVector, 14));
+                Leg(TEXT("l"), 12, {.3, .93, .22}, {.16, .82, -.55}, {.35, .5, .79});
+                Leg(TEXT("r"), 12, {-.14, .99, .02}, {-.1, .99, -.05}, {-.4, .3, .86});
+                Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.93, -.1, .3}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {.8, .35, .48}}, {TEXT("hand_l"), TEXT("middle_01_l"), {.7, .7, .1}},
+                       {TEXT("upperarm_r"), TEXT("lowerarm_r"), {.5, .8, .3}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {.93, .2, .3}}, {TEXT("hand_r"), TEXT("middle_01_r"), {.9, -.3, .2}}});
+                break;
             default:                    // the loop if it is installed; weight on both feet and arms loose if not
-                if (Motion.Loop && Pelvis.IsValid())
+                if (Loop && Pelvis.IsValid())
                 {
                     FBlendedCurve Curve;
                     Curve.InitFrom(Out.Curve);
@@ -166,7 +199,7 @@ namespace
                     TArray<FVector, TInlineAllocator<128>> Bones;
                     for (const auto I : Pose.ForEachBoneIndex()) Bones.Add(Pose[I].GetTranslation());
                     FAnimationPoseData Data(Pose, Curve, Attributes);
-                    Motion.Loop->GetAnimationPose(Data, FAnimExtractContext(double(FMath::Fmod(T * Motion.Rate, Motion.Loop->GetPlayLength()))));
+                    Loop->GetAnimationPose(Data, FAnimExtractContext(double(FMath::Fmod(T * Motion.Rate, Loop->GetPlayLength()))));
                     // The loop was made on somebody else: keep this person's own bones, and their own height at the hip.
                     int32 K = 0;
                     const float Dip = Pose[Pelvis].GetTranslation().Z / 87.f;
@@ -181,6 +214,42 @@ namespace
                 }
                 else Limbs({{TEXT("upperarm_l"), TEXT("lowerarm_l"), {.2, -.05, -.98}}, {TEXT("lowerarm_l"), TEXT("hand_l"), {.06, .25, -.97}},
                        {TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.2, -.05, -.98}}, {TEXT("lowerarm_r"), TEXT("hand_r"), {-.06, .25, -.97}}});
+            }
+            };
+            if (Motion.Shift < 1)       // on the way from one to the other: every joint takes its own short way round
+            {
+                Strike(Motion.From, Motion.LoopFrom);
+                TArray<FTransform, TInlineAllocator<128>> Was;
+                for (const auto I : Pose.ForEachBoneIndex()) Was.Add(Pose[I]);
+                Out.ResetToRefPose();
+                Strike(Motion.Pose, Motion.Loop);
+                const float U = FMath::SmoothStep(0.f, 1.f, Motion.Shift);
+                int32 K = 0;
+                for (const auto I : Pose.ForEachBoneIndex())
+                {
+                    const FTransform Now = Pose[I];
+                    Pose[I].Blend(Was[K++], Now, U);
+                }
+            }
+            else Strike(Motion.Pose, Motion.Loop);
+            if (Motion.Reach > 0 || Motion.Phone > 0)
+            {
+                auto Raise = [&](const TCHAR* Bone, const TCHAR* Child, const FVector& Dir, float U)
+                {
+                    const FVector Now = (InMesh(Pose, Find(Pose, Child)).GetLocation() - InMesh(Pose, Find(Pose, Bone)).GetLocation()).GetSafeNormal();
+                    Aim(Pose, Bone, Child, FMath::Lerp(Now, Dir.GetSafeNormal(), U));
+                };
+                if (Motion.Phone > 0)
+                {
+                    Raise(TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.42, .5, -.76}, Motion.Phone);
+                    Raise(TEXT("lowerarm_r"), TEXT("hand_r"), {.42, -.12, .9}, Motion.Phone);
+                    Raise(TEXT("hand_r"), TEXT("middle_01_r"), {.35, -.35, .87}, Motion.Phone);
+                }
+                const float Wave = .12f * FMath::Sin(T * 5.f);
+                Raise(TEXT("upperarm_l"), TEXT("lowerarm_l"), {.42, .3 + Wave, .85}, Motion.Reach);
+                Raise(TEXT("lowerarm_l"), TEXT("hand_l"), {-.05 + Wave, .3, .95}, Motion.Reach);
+                Raise(TEXT("upperarm_r"), TEXT("lowerarm_r"), {-.42, .3 - Wave, .85}, Motion.Reach);
+                Raise(TEXT("lowerarm_r"), TEXT("hand_r"), {.05 + Wave, .3, .95}, Motion.Reach);
             }
             if (Motion.Talk > 0)        // the hand comes up on some phrases and not on others
             {
@@ -240,6 +309,25 @@ namespace
                 Motion.Mood->EvaluateCurveData(Mood, FAnimExtractContext(double(FMath::Fmod(T, FMath::Max(.1f, Motion.Mood->GetPlayLength())))));
                 Mood.ForEachElement([&](const UE::Anim::FCurveElement& E) { Out.Curve.Set(E.Name, E.Value * Motion.Weight); });
             }
+            if (const FVector3f& Say = Motion.Speech; Say.X + Say.Y + Say.Z > .02f)
+            {
+                // Added to the mood, so somebody can smile and talk. Lips part before the jaw does.
+                auto Add = [&](const TCHAR* Name, float V) { Out.Curve.Set(FName(Name), FMath::Clamp(Out.Curve.Get(FName(Name)) * .6f + V, 0.f, 1.f)); };
+                Add(TEXT("ctrl_expressions_jawopen"), Say.X * .4f);
+                for (const TCHAR* S : {TEXT("l"), TEXT("r")})
+                {
+                    auto Side = [&](const TCHAR* Name, float V) { Add(*FString::Printf(TEXT("ctrl_expressions_%s%s"), Name, S), V); };
+                    Side(TEXT("mouthlowerlipdepress"), Say.X * .38f + Say.Y * .22f);
+                    Side(TEXT("mouthupperlipraise"), Say.X * .16f + Say.Y * .14f);
+                    Side(TEXT("mouthstretch"), Say.Y * .3f);
+                    Side(TEXT("mouthcornerpull"), Say.Y * .16f);
+                    Side(TEXT("mouthfunnelu"), Say.Z * .5f);
+                    Side(TEXT("mouthfunneld"), Say.Z * .5f);
+                    Side(TEXT("mouthlipspurseu"), Say.Z * .35f);
+                    Side(TEXT("mouthlipspursed"), Say.Z * .35f);
+                    Side(TEXT("browraiseouter"), Say.X * .1f);
+                }
+            }
             // Eyes move in jumps, not glides, and come back to whatever they were on.
             const int32 Beat = FMath::FloorToInt(T * .9f);
             const FVector2f Dart(FMath::Frac(FMath::Sin(Beat * 12.9898f) * 43758.5f) - .5f, FMath::Frac(FMath::Sin(Beat * 78.233f) * 12543.1f) - .5f);
@@ -274,6 +362,22 @@ namespace
 
 FAnimInstanceProxy* UPersonAnim::CreateAnimInstanceProxy() { return new FPersonProxy(this); }
 void UPersonAnim::DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) { delete static_cast<FPersonProxy*>(Proxy); }
+static UAnimSequence* GaitFor(EPose Pose)
+{
+    const TCHAR* Name = Pose == EPose::Walk ? TEXT("AS_MH_Neutral_Walk_Loop_F") : Pose == EPose::Run ? TEXT("AS_MH_Neutral_Run_Loop_F") : TEXT("AS_MH_Neutral_Stand_Idle_Loop");
+    return LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/MetaHumanCharacter/Optional/Animation/UEFNAnimPreset/Locomotion/%s.%s"), Name, Name), nullptr, LOAD_Quiet | LOAD_NoWarn);
+}
+void UPersonAnim::Take(EPose Pose, float Seconds, float Speed)
+{
+    if (Pose == Motion.Pose && Motion.Shift >= 1) return;
+    Motion.From = Motion.Pose;
+    LoopFrom = Loop;
+    Motion.Pose = Pose;
+    Loop = GaitFor(Pose);
+    Motion.ShiftTime = Seconds;
+    Motion.Shift = Seconds > 0 ? 0 : 1;
+    Motion.Rate = Pose == EPose::Walk ? Speed / 190 : Pose == EPose::Run ? Speed / 480 : 1;
+}
 FAnimInstanceProxy* UFaceAnim::CreateAnimInstanceProxy() { return new FFaceProxy(this); }
 void UFaceAnim::DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) { delete static_cast<FFaceProxy*>(Proxy); }
 
@@ -296,13 +400,17 @@ void UStroll::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFuncti
 {
     Super::TickComponent(Dt, Type, Function);
     AActor* A = GetOwner();
-    if (!Corners.Num() || !A) return;
+    if (!Corners.Num() || !A || (Wait -= Dt) > 0) return;
     FVector P = A->GetActorLocation();
-    if (FVector::Dist2D(P, Corners[Next]) < 90) Next = (Next + 1) % Corners.Num();
+    if (FVector::Dist2D(P, Corners[Next]) < 90)
+    {
+        if (bOnce && Next + 1 == Corners.Num()) { Corners.Reset(); A->SetActorHiddenInGame(true); return; }
+        Next = (Next + 1) % Corners.Num();
+    }
     // Turn as people do, over a few steps, and walk where the body points.
     const float Want = (Corners[Next] - P).Rotation().Yaw - 90;
     FRotator R = A->GetActorRotation();
-    R.Yaw = FMath::RInterpTo(FRotator(0, R.Yaw, 0), FRotator(0, Want, 0), Dt, 2.2f).Yaw;
+    R.Yaw = FMath::RInterpTo(FRotator(0, R.Yaw, 0), FRotator(0, Want, 0), Dt, bOnce ? 6.f : 2.2f).Yaw;
     static const bool bHalt = FParse::Param(FCommandLine::Get(), TEXT("Halt"));      // for telling a fault of movement from one of looks
     if (!bHalt) P += FRotator(0, R.Yaw + 90, 0).Vector() * Speed * Dt;
     FHitResult Hit;
@@ -405,9 +513,7 @@ AActor* Person(UWorld* W, const FPersonSpec& Who)
             Anim->Motion.Look = Who.Look;
             Anim->Motion.Talk = Who.Talk;
             Anim->Motion.Rate = Who.Pose == EPose::Walk ? Pace / (190 * Who.Height) : 1;
-            Anim->Loop = LoadObject<UAnimSequence>(nullptr, Who.Pose == EPose::Walk
-                ? TEXT("/MetaHumanCharacter/Optional/Animation/UEFNAnimPreset/Locomotion/AS_MH_Neutral_Walk_Loop_F.AS_MH_Neutral_Walk_Loop_F")
-                : TEXT("/MetaHumanCharacter/Optional/Animation/UEFNAnimPreset/Locomotion/AS_MH_Neutral_Stand_Idle_Loop.AS_MH_Neutral_Stand_Idle_Loop"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+            Anim->Loop = GaitFor(Who.Pose);
             Anim->Motion.Phase = Phase;
         }
     }
@@ -544,15 +650,61 @@ void Dress(UMaterialInstanceDynamic* D, const FString& Cut, const FLinearColor& 
     D->SetVectorParameterValue(TEXT("Pale"), FMath::Lerp(Main, FLinearColor(.24f, .28f, .34f), .22f));
 }
 
-// The court at lunchtime. Everybody here is somebody: no face, outfit or height twice (Docs/Story.md, Casting).
-void Students(UWorld* W)
+UPersonAnim* BodyOf(AActor* A)
 {
-    if (!bDayOne) return;
+    if (A) for (auto* C : TInlineComponentArray<USkeletalMeshComponent*>(A)) if (auto* Anim = Cast<UPersonAnim>(C->GetAnimInstance())) return Anim;
+    return nullptr;
+}
+UFaceAnim* FaceOf(AActor* A)
+{
+    if (A) for (auto* C : TInlineComponentArray<USkeletalMeshComponent*>(A)) if (auto* Anim = Cast<UFaceAnim>(C->GetAnimInstance())) return Anim;
+    return nullptr;
+}
+FVector HeadOf(AActor* A)
+{
+    if (auto* Anim = BodyOf(A)) return Anim->GetSkelMeshComponent()->GetBoneLocation(TEXT("head")) + FVector(0, 0, 6);
+    return A ? A->GetActorLocation() + FVector(0, 0, 160) : FVector::ZeroVector;
+}
+FVector3f MouthAt(FName Clip, float Seconds)
+{
+    static const TMap<FName, TArray<FVector3f>> Shapes = []
+    {
+        TMap<FName, TArray<FVector3f>> Out;
+        TArray<uint8> Raw;
+        if (!FFileHelper::LoadFileToArray(Raw, *(FPaths::ProjectContentDir() / TEXT("Data/Mouths.bin")), FILEREAD_Silent) || Raw.Num() < 8) return Out;
+        const uint8* P = Raw.GetData();
+        const uint8* End = P + Raw.Num();
+        auto Word = [&] { uint32 V; FMemory::Memcpy(&V, P, 4); P += 4; return V; };
+        if (Word() != 0x31485445) return Out;
+        for (uint32 Left = Word(); Left && P + 12 <= End; --Left)
+        {
+            ANSICHAR Name[9] = {};
+            FMemory::Memcpy(Name, P, 8);
+            P += 8;
+            const uint32 N = Word();
+            if (P + size_t(N) * 3 > End) break;
+            auto& Track = Out.Add(FName(Name));
+            for (uint32 I = 0; I < N; ++I, P += 3) Track.Emplace(P[0] / 255.f, P[1] / 255.f, P[2] / 255.f);
+        }
+        return Out;
+    }();
+    const auto* Track = Shapes.Find(Clip);
+    if (!Track || Seconds < 0) return FVector3f::ZeroVector;
+    const float At = Seconds * 50;
+    const int32 I = int32(At);
+    return I + 1 < Track->Num() ? FMath::Lerp((*Track)[I], (*Track)[I + 1], At - I) : FVector3f::ZeroVector;
+}
+
+// The court at lunchtime. Everybody here is somebody: no face, outfit or height twice (Docs/Story.md, Casting).
+// Those with something to say are along the walk that leads from the river to the big tree.
+static const FVector Rug(-8900, 1150, 0);
+const TArray<FPersonSpec>& DayCast()
+{
     const FLinearColor Indigo(.014f, .019f, .032f), Blue1(.026f, .036f, .058f), Faded(.075f, .095f, .13f), Black(.012f, .012f, .014f), Khaki(.2f, .14f, .075f), Slate(.04f, .045f, .05f);
     const FLinearColor White(.45f, .43f, .38f), Navy(.03f, .035f, .045f), Brown(.07f, .035f, .018f), Scarlet(.28f, .02f, .015f);
-    const FPersonSpec Cast[] = {
-        {TEXT("Celeste"), {-4590, 330, 0}, 178, EPose::Lounge, {-3, -52, 3}, {.35f, -.03f}, .55f, .96f, 0, {{.42f, .2f, .035f}, Indigo, White, 8}},
-        {TEXT("Mateo"), {-4560, 470, 0}, 214, EPose::CrossLegged, {-9, 22, 0}, {.2f, -.3f}, .35f, 1.03f, 0, {{.05f, .11f, .085f}, Blue1, Navy, 1}},
+    static const TArray<FPersonSpec> Cast = {
+        {TEXT("Celeste"), Rug + FVector(10, -82, 0), 178, EPose::Lounge, {-3, -52, 3}, {.35f, -.03f}, .55f, .96f, 0, {{.42f, .2f, .035f}, Indigo, White, 8}},
+        {TEXT("Mateo"), Rug + FVector(40, 58, 0), 214, EPose::CrossLegged, {-9, 22, 0}, {.2f, -.3f}, .35f, 1.03f, 0, {{.05f, .11f, .085f}, Blue1, Navy, 1}},
         // Nina, Jo and Eli, under the biggest tree.
         {TEXT("Aera"), {-4500, 1010, 0}, 200, EPose::Lounge, {-6, -20, 5}, {.3f, -.15f}, .2f, .95f, 0, {{.55f, .33f, .02f}, Black, White, 0}},
         {TEXT("Zuri"), {-4610, 1130, 0}, 262, EPose::CrossLegged, {-2, 14, 0}, {-.2f, 0}, .5f, .99f, .3f, {{.17f, .018f, .025f}, Faded, White, 2}},
@@ -563,19 +715,25 @@ void Students(UWorld* W)
         {TEXT("Bruce"), {-6400, 1890, 0}, 180, EPose::Bench, {-2, -18, 0}, {.3f, 0}, .4f, 1.0f, 0, {{.03f, .05f, .032f}, Khaki, Brown, 6}},
         // On their way somewhere.
         {TEXT("Kelvin"), {-6900, 1660, 0}, 0, EPose::Walk, {0, 0, 0}, {0, 0}, .25f, 1.06f, 0, {{.24f, .02f, .018f}, Black, White, 4, 1}, {{800, 1650, 0}, {800, 1720, 0}, {-9800, 1720, 0}, {-9800, 1650, 0}}},
-        {TEXT("Mikel"), {-1500, 1735, 0}, 180, EPose::Walk, {-14, 6, 0}, {0, -.3f}, .3f, 1.09f, 0, {{.5f, .47f, .4f}, Blue1, Black, 4, 3}, {{-10400, 1735, 0}, {-10400, 1640, 0}, {300, 1640, 0}, {300, 1735, 0}}},
+        {TEXT("Mikel"), {-1000, 1735, 0}, 180, EPose::Walk, {-14, 6, 0}, {0, -.3f}, .3f, 1.09f, 0, {{.5f, .47f, .4f}, Blue1, Black, 4, 3}, {{-10400, 1735, 0}, {-10400, 1640, 0}, {300, 1640, 0}, {300, 1735, 0}}},
         {TEXT("Vivian"), {-2900, 40, 0}, 180, EPose::Walk, {0, 16, 0}, {-.3f, 0}, .5f, 1.0f, 0, {{.26f, .15f, .065f}, Indigo, Brown, 0}, {{-9000, 40, 0}, {-9000, 260, 0}, {900, 260, 0}, {900, 40, 0}}},
         {TEXT("Sunita"), {-2890, -45, 0}, 180, EPose::Walk, {0, -16, 0}, {.3f, 0}, .5f, .93f, 0, {{.015f, .12f, .13f}, Slate, White, 7}, {{-9080, -45, 0}, {-9080, 345, 0}, {980, 345, 0}, {980, -45, 0}}},
         // A lecturer and a student who caught her on the way out.
-        {TEXT("Sook-ja"), {-3650, -230, 0}, 62, EPose::Stand, {-2, 0, 0}, {0, .05f}, .35f, .91f, .3f, {{.025f, .03f, .06f}, Slate, Black, 6}},
-        {TEXT("Tuya"), {-3600, -130, 0}, 242, EPose::Stand, {-6, 0, 0}, {0, -.1f}, .5f, 1.01f, 1, {{.3f, .085f, .025f}, Faded, Navy, 5, 2}},
+        {TEXT("Sook-ja"), {-7560, 1440, 0}, 62, EPose::Stand, {-2, 0, 0}, {0, .05f}, .35f, .91f, .3f, {{.025f, .03f, .06f}, Slate, Black, 6}},
+        {TEXT("Tuya"), {-7510, 1540, 0}, 242, EPose::Stand, {-6, 0, 0}, {0, -.1f}, .5f, 1.01f, 1, {{.3f, .085f, .025f}, Faded, Navy, 5, 2}},
     };
+    return Cast;
+}
+
+void Students(UWorld* W)
+{
+    if (!bDayOne) return;
     TArray<const AActor*> Seats;
     for (TActorIterator<AActor> It(W); It; ++It)
         if (auto* Mesh = It->FindComponentByClass<UStaticMeshComponent>(); Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetName().Contains(TEXT("street_seating"))) Seats.Add(*It);
     int32 Placed = 0;
     TMap<const AActor*, int32> Taken;
-    for (FPersonSpec Who : Cast)
+    for (FPersonSpec Who : DayCast())
     {
         if (Who.Pose == EPose::Bench)               // sit on the bench that is there, side by side
         {
@@ -589,9 +747,9 @@ void Students(UWorld* W)
         }
         Placed += Person(W, Who) != nullptr;
     }
-    UE_LOG(LogTemp, Display, TEXT("Day One: %d of %d people are here"), Placed, int32(UE_ARRAY_COUNT(Cast)));
+    UE_LOG(LogTemp, Display, TEXT("Day One: %d of %d people are here"), Placed, DayCast().Num());
     // What they brought with them: books open and shut, coffee going cold.
-    AActor* A = NewActor(W, {-4600, 412, -8});
+    AActor* A = NewActor(W, Rug + FVector(0, 0, -8));
     FMeshData Paper, Red, Blue, Cup, Lid, Ink, Card;
     auto Open = [&](const FVector& C, float Yaw, FMeshData& Cover)
     {

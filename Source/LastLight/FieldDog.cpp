@@ -13,6 +13,7 @@
 
 void AStudentCharacter::CallDogs()
 {
+    if (HandsFree()) return;
     if (!CanAct()) return;
     auto* Rules=GetWorld()->GetAuthGameMode<ACampusGameMode>();
     if (!Rules || Rules->Dogs.IsEmpty()) return;
@@ -25,6 +26,7 @@ void AStudentCharacter::FetchKit() { Fetch(EPickup::Health); }
 void AStudentCharacter::FetchAmmo() { Fetch(EPickup::Ammo); }
 void AStudentCharacter::Fetch(EPickup Kind)
 {
+    if (HandsFree()) return;
     if (!CanAct()) return;
     auto* Rules=GetWorld()->GetAuthGameMode<ACampusGameMode>();
     if (!Rules || Rules->Dogs.IsEmpty()) return;

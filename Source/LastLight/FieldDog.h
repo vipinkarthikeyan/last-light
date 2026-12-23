@@ -43,6 +43,7 @@ public:
     // -DogStage: a row of dogs on the spot, each at its own speed and moment of the stride, to look at.
     static void Lineup(AStudentCharacter* Player);
     float StageSpeed = -1;
+    void Settle(const FVector& At, float Yaw, float Down);      // somebody else's dog, staying where it is put
 private:
     void BuildModel();
     void Animate(float Dt, const FVector& Look, float Staged = -1.f);

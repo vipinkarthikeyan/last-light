@@ -5,6 +5,7 @@
 #include "CampusGame.h"
 #include "FieldDog.h"
 #include "CharlesWeather.h"
+#include "HeroScene.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -291,6 +292,9 @@ void ACampusGameMode::PlayCinematic(ECine Type)
     case ECine::Inbound:
     case ECine::Light:
     case ECine::Departure: BuildStoryShots(Type); break;
+    case ECine::DayOpen:
+    case ECine::DayTalk:
+    case ECine::DayCards: BuildDayShots(Type); break;
     case ECine::WaveStart: BuildWaveStart(CineShots, P); break;
     case ECine::WaveClear: BuildWaveClear(CineShots, P, Player->Kills - WaveKillBase, WaveClock); break;
     case ECine::Victory:
@@ -363,8 +367,14 @@ void ACampusGameMode::BeginShot(int32 Index)
         DogFill->SetAttenuationRadius(S.bDogs ? 475 : 2200);
     }
     auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-    StageEvent(S.Event, Player ? Player->GetActorLocation() : FVector::ZeroVector);
+    if (S.Event > 100) DayEvent(S.Event);
+    else StageEvent(S.Event, Player ? Player->GetActorLocation() : FVector::ZeroVector);
     if (S.TrackCast >= 0 && CineCast.IsValidIndex(S.TrackCast)) S.Track = CineCast[S.TrackCast];
+    if (!S.Clip.IsNone())
+    {
+        // This line belongs to this picture; anything the event queued follows it.
+        Voices.Insert({S.Clip, 0.f, S.Speaker}, 0);
+    }
     CineTitle = S.Title;
     CineSubtitle = S.Subtitle;
     // Sound: a low hit under every title card; slow-motion shots drag all audio down with time.
@@ -544,6 +554,8 @@ void ACampusGameMode::TickCinematic(float RealDt)
     PP.bOverride_ColorGainHighlights = true;        PP.ColorGainHighlights = FVector4(1.04f,1.f,.94f,1.f);
     Cam->PostProcessBlendWeight = 1.f;
 
+    Black = S.bBlack ? 1.f : FMath::Max(S.FadeIn > 0 ? 1 - CineTime / S.FadeIn : 0.f, S.FadeOut > 0 ? 1 - (S.Duration - CineTime) / S.FadeOut : 0.f);
+    Black = FMath::Clamp(Black, 0.f, 1.f);
     CineTitleAlpha = S.Title.IsEmpty() ? 0.f : bCineFrozen ? 1.f
         : FMath::Clamp(FMath::Min(CineTime - .25f, S.Duration - CineTime) / .45f, 0.f, 1.f);
 
@@ -570,6 +582,7 @@ void ACampusGameMode::TickCinematic(float RealDt)
 void ACampusGameMode::SkipCinematic()
 {
     if (!InCinematic()) return;
+    if (Hero::bDayOne) { CutVoice(); EndCinematic(true); return; }
     if (Cine==ECine::Departure || Cine==ECine::Light)
     {
         // Leave the same river vista under the result screen even when skipped on the pad.
@@ -590,7 +603,9 @@ void ACampusGameMode::EndCinematic(bool bRestoreView)
     if (DogFill) DogFill->SetVisibility(false);
     if (bGridPending) { SwitchGrid(true); bGridPending=false; }
     if (Cine==ECine::Inbound) PoseAircraft(Rescue);
-    const bool bFinal = Cine==ECine::Departure || Cine==ECine::Light;
+    const bool bFinal = Cine==ECine::Departure || Cine==ECine::Light || Cine==ECine::DayCards;
+    const ECine Was = Cine;
+    Black = 0;
     Cine = ECine::None;
     CineShot = -1;
     CineTitleAlpha = 0;
@@ -611,6 +626,7 @@ void ACampusGameMode::EndCinematic(bool bRestoreView)
             if (PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
         }
     }
+    if (Hero::bDayOne && bRestoreView && Was >= ECine::DayOpen) DayCineOver(Was);
 }
 
 // ------------------------------------------------------------------ automated check

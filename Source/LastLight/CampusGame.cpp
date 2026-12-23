@@ -304,11 +304,12 @@ bool AStudentCharacter::CanAct() const
     const auto* GM = Mode(GetWorld());
     return GM && Health > 0 && !GM->bWon && !GM->InCinematic();
 }
+bool AStudentCharacter::HandsFree() const { const auto* GM = Mode(GetWorld()); return GM && GM->Day != ACampusGameMode::EDay::Off; }
 void AStudentCharacter::Forward(float V) { if (CanAct()) AddMovementInput(GetActorForwardVector(), V); }
 void AStudentCharacter::Right(float V) { if (CanAct()) AddMovementInput(GetActorRightVector(), V); }
 void AStudentCharacter::Turn(float V) { if (Health > 0) { AddControllerYawInput(V); Sway.X = FMath::Clamp(Sway.X + V * .6f, -3.f, 3.f); } }
 void AStudentCharacter::Look(float V) { if (Health > 0) { AddControllerPitchInput(V); Sway.Y = FMath::Clamp(Sway.Y + V * .6f, -3.f, 3.f); } }
-void AStudentCharacter::ToggleLight() { if (CanAct()) Flashlight->ToggleVisibility(); }
+void AStudentCharacter::ToggleLight() { if (CanAct() && !HandsFree()) Flashlight->ToggleVisibility(); }
 void AStudentCharacter::SprintOn() { bSprint = true; bAiming = false; }
 void AStudentCharacter::SprintOff() { bSprint = false; }
 void AStudentCharacter::InteractOn() { if (CanAct()) bInteracting = true; }
@@ -331,6 +332,7 @@ void AStudentCharacter::Restart()
     auto* GM = Mode(GetWorld());
     if (GM && (Health <= 0 || GM->bWon))
     {
+        if (Hero::bDayOne) { GM->BeginRun(this, true); return; }
         GM->bResume = GM->Run == ERun::Story && !GM->bWon && GM->Saved.Stage > ChDock;
         if (!GM->bResume) GM->Saved = ACampusGameMode::FChapter();
         GM->ResetRound();
@@ -348,11 +350,12 @@ void AStudentCharacter::StartReload()
     bAiming = false;
 }
 
-void AStudentCharacter::Slot(int32 Index) { if (CanAct()) Equip(EWeapon(Index)); }
+void AStudentCharacter::Slot(int32 Index) { if (CanAct() && !HandsFree()) Equip(EWeapon(Index)); }
 void AStudentCharacter::NextWeapon() { Cycle(1); }
 void AStudentCharacter::PrevWeapon() { Cycle(-1); }
 void AStudentCharacter::Cycle(int32 Step)
 {
+    if (HandsFree()) return;
     const int32 Count = int32(EWeapon::Count);
     for (int32 I = 1; I < Count; ++I)
     {
@@ -494,7 +497,7 @@ void AStudentCharacter::Tick(float Dt)
     Recoil = FMath::Max(0.f, Recoil - Dt * 7.f);
     TracerTime = FMath::Max(0.f, TracerTime - Dt);
     const auto* GM = Mode(GetWorld());
-    const bool HideHands=bCleanView || (GM && (GM->InCinematic() || GM->bWon)) || DeathAge > .25f || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
+    const bool HideHands=bCleanView || (GM && GM->Day!=ACampusGameMode::EDay::Off) || (GM && (GM->InCinematic() || GM->bWon)) || DeathAge > .25f || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
     if (Arms->bHiddenInGame!=HideHands)
     {
         Arms->SetHiddenInGame(HideHands);
@@ -617,6 +620,7 @@ void AStudentCharacter::Hurt(float Amount)
 void AStudentCharacter::Shove()
 {
     if (Held>0) { Held=0; AttackCooldown=0; ShoveCooldown=0; }
+    else if (HandsFree()) return;
     if (!CanAct() || ShoveCooldown > 0 || AttackCooldown > 0) return;
     auto* GM = Mode(GetWorld());
     GM->Sound(TEXT("Swing"), GetActorLocation(), .46f, .8f);
@@ -644,6 +648,7 @@ void AStudentCharacter::Shove()
 
 void AStudentCharacter::WeatherChange()
 {
+    if (HandsFree()) return;
     auto* GM=Mode(GetWorld());
     if (!GM || !GM->Weather) return;
     GM->Weather->CycleWeather();
@@ -653,6 +658,7 @@ void AStudentCharacter::WeatherChange()
 
 void AStudentCharacter::ThrowFlare()
 {
+    if (HandsFree()) return;
     if (!CanAct() || AttackCooldown > 0 || Reloading > 0) return;
     auto* GM = Mode(GetWorld());
     if (GM->FlareTime > 0) return;
@@ -665,6 +671,7 @@ void AStudentCharacter::ThrowFlare()
 
 void AStudentCharacter::Attack()
 {
+    if (HandsFree()) return;
     auto* GM = Mode(GetWorld());
     if (!GM || !CanAct() || AttackCooldown > 0 || Reloading > 0 || bSwimming || Climb > 0) return;
     const FWeaponSpec& S = WeaponSpec(Current);
@@ -1636,6 +1643,7 @@ void ACampusGameMode::StartPlay()
     if ((bCapture && !FParse::Param(FCommandLine::Get(),TEXT("StoryHUD"))) || FParse::Param(FCommandLine::Get(),TEXT("Waves")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyInfected"))
         || FParse::Param(FCommandLine::Get(),TEXT("VerifyCourtPhysics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyCinematics")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyRagdoll")) || FParse::Param(FCommandLine::Get(),TEXT("VerifyWater")) || FParse::Param(FCommandLine::Get(),TEXT("Trailer"))) Run=ERun::Waves;
     if (FParse::Param(FCommandLine::Get(),TEXT("Explore"))) Run=ERun::Explore;
+    if (UGameplayStatics::HasOption(OptionsString,TEXT("Run"))) Run=ERun(FMath::Clamp(FCString::Atoi(*UGameplayStatics::ParseOption(OptionsString,TEXT("Run"))),0,2));
     for (const TCHAR* Name : {TEXT("Heavy"),TEXT("Hollow"),TEXT("Caller")})
         Variants.Add(LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Characters/Zombie/SK_%s.SK_%s"),Name,Name)));
     BuildCampus();
@@ -1679,7 +1687,11 @@ bool ACampusGameMode::Frozen() const { return (bCapture && !bCaptureLive) || (Ru
 void ACampusGameMode::BuildCampus()
 {
     UWorld* W = GetWorld();
-    Hero::bDayOne = FParse::Param(FCommandLine::Get(), TEXT("DayOne"));
+    // The campaign opens on the last good day, which is this campus built differently. Automated runs go straight to the night.
+    const bool bAsked = UGameplayStatics::HasOption(OptionsString, TEXT("DayOne")), bNight = UGameplayStatics::HasOption(OptionsString, TEXT("Night"));
+    Hero::bDayOne = !bNight && (bAsked || FParse::Param(FCommandLine::Get(), TEXT("DayOne"))
+        || (Run == ERun::Story && !bCapture && !FApp::IsUnattended() && !FApp::IsBenchmarking() && !FParse::Param(FCommandLine::Get(), TEXT("NightOnly"))));
+    Fear = LoadObject<UAnimSequence>(nullptr, TEXT("/MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearA/mhc_mh002_fmn_f_facialloop_fear_f_s001.mhc_mh002_fmn_f_facialloop_fear_f_s001"), nullptr, LOAD_Quiet | LOAD_NoWarn);
     const FLinearColor SnowColor(.72f, .81f, .92f), Stone(.55f, .52f, .44f);
     // Base plate beneath the sculpted snow; the terrain mesh sits just above it.
     // City ground (streets, lots) under the whole campus; the court's sculpted ground sits on top.
@@ -2555,6 +2567,7 @@ void ACampusGameMode::ResetRound()
         Player->Kits=1; Player->Scrap=2;
         FVector Start(-4300, 0, 100);
         if (Run!=ERun::Waves) { Start={-19550,25050,100}; Yaw=143; Pitch=-4; }
+        if (Hero::bDayOne && Run==ERun::Story) { Start={-11250,1680,100}; Yaw=Pitch=0; }
         if (bResume) { Start=Saved.At+FVector(0,0,6); Yaw=Saved.Yaw; }
         FParse::Value(FCommandLine::Get(), TEXT("ShotYaw="), Yaw);
         FParse::Value(FCommandLine::Get(), TEXT("ShotPitch="), Pitch);
@@ -2586,6 +2599,7 @@ void ACampusGameMode::ResetRound()
         }
         if (FParse::Param(FCommandLine::Get(), TEXT("DogStage"))) AFieldDog::Lineup(Player);
     }
+    if (Hero::bDayOne && Run==ERun::Story) { BeginStory(Player); return; }
     PlacePickups();
     BuildStorySet();
     SetMood();
@@ -3262,9 +3276,10 @@ void ACampusGameMode::Tick(float Dt)
             if (IsValid(Z) && Z->IsAlive() && Z->bAware)
                 Tension=FMath::Max(Tension,1.f-float(FVector::Distance(Z->GetActorLocation(),Player->GetActorLocation()))/2250.f);
         Weather->Danger=bWon ? 0 : FMath::Clamp(Tension+(Player->Health<35 ? .4f : 0.f),0.f,1.f);
-        Weather->Evacuation=Stage==ChDome ? 0.f : Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
+        Weather->Evacuation=Cine==ECine::DayCards ? (CineShot==2 ? 1.f : 0.f) : Stage==ChDome ? 0.f : Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
             : Stage==ChPad ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0.f;
     }
+    if (Day != EDay::Off) { TickDay(Dt, Player); return; }
     if (InCinematic()) return;
     if (bWon && Run==ERun::Story)
     {
@@ -3667,6 +3682,7 @@ void ACampusHUD::DrawHUD()
     const float S = FMath::Clamp(H / 1080.f, .6f, 2.f);
     const FLinearColor Soft(.88f, .9f, .95f, .92f), Dim(.7f, .74f, .8f, .75f), Warm(1.f, .78f, .45f, 1.f);
     const float M = 36 * S;
+    if (GM->Black > 0) DrawRect(FLinearColor(0, 0, 0, GM->Black), 0, 0, W, H);
 
     // A 2.39:1 matte, including on ultrawide displays.
     const float Matte = FMath::Max(0.f, (H - W / 2.39f) * .5f);
@@ -3719,11 +3735,12 @@ void ACampusHUD::DrawHUD()
         DrawRect(FLinearColor(0, 0, 0, .65f * Fade), 0, 0, W, H);
         if (Fade <= .02f) return;
         const FLinearColor Big(Warm.R, Warm.G, Warm.B, Fade), Small(Soft.R, Soft.G, Soft.B, Fade);
-        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("FOR WHOEVER COMES NEXT") : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? TEXT("THE CHANNEL GOES QUIET") : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Big, 3.6f * S, true);
-        Label(FString::Printf(TEXT("%s     %d KILLS     R  %s"),
-            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : TEXT("DAY 44")) :
+        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("FOR WHOEVER COMES NEXT") : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? (Hero::bDayOne ? TEXT("CAUGHT") : TEXT("THE CHANNEL GOES QUIET")) : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Big, 3.6f * S, true);
+        if (Hero::bDayOne && GM->Run==ERun::Story) Label(TEXT("R   TRY AGAIN"), W / 2, H * .5f, Small, 1.3f * S, true);
+        else Label(FString::Printf(TEXT("%s     %d KILLS     R  %s"),
+            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : Hero::bDayOne ? TEXT("DAY ONE") : TEXT("DAY 44")) :
                 GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills,
-            GM->Run==ERun::Story && !GM->bWon && GM->Saved.Stage>ChDock ? TEXT("TRY AGAIN FROM THIS CHAPTER") : TEXT("PLAY AGAIN")),
+            GM->Run==ERun::Story && !GM->bWon && (Hero::bDayOne || GM->Saved.Stage>ChDock) ? TEXT("TRY AGAIN FROM THIS CHAPTER") : TEXT("PLAY AGAIN")),
             W / 2, H * .5f, Small, 1.3f * S, true);
         return;
     }
@@ -3743,7 +3760,7 @@ void ACampusHUD::DrawHUD()
         // The objective speaks when it changes, on Tab, and when the player is lost; then it gets out of the way.
         const float Show=FMath::Max(Player->bPack ? 1.f : 0.f,FMath::Clamp(FMath::Min(GM->StageAge*2,11.f-GM->StageAge),0.f,1.f));
         DrawRect(FLinearColor(Warm.R,Warm.G,Warm.B,Show),M-13*S,M+2*S,3*S,58*S);
-        Label(FString::Printf(TEXT("DAY 44     %dm   %s"),FMath::RoundToInt(float(To.Size()/100)),Direction),M,M,FLinearColor(Warm.R,Warm.G,Warm.B,Show),1.05f*S);
+        Label(FString::Printf(TEXT("%s     %dm   %s"),GM->Day!=ACampusGameMode::EDay::Off ? TEXT("DAY ONE") : TEXT("DAY 44"),FMath::RoundToInt(float(To.Size()/100)),Direction),M,M,FLinearColor(Warm.R,Warm.G,Warm.B,Show),1.05f*S);
         Label(GM->Task(),M,M+25*S,FLinearColor(Soft.R,Soft.G,Soft.B,Show),1.75f*S);
         if (GM->Spool>0)
         {
@@ -3827,7 +3844,7 @@ void ACampusHUD::DrawHUD()
         const FString Modes=TEXT("F1   Story      F2   Waves      F3   Free roam      TAB   Pack");
         Label(Modes,W-M-Measure(Modes,.95f*S).X,M,Soft,.95f*S);
     }
-    if (GM->Dogs.Num() && GM->PlayTime<16 && !Player->bPack)
+    if (GM->Dogs.Num() && GM->PlayTime<16 && !Player->bPack && !Player->HandsFree())
     {
         const FString Orders=TEXT("J   Fetch kit      L   Fetch ammo      K   Heel / Assist");
         Label(Orders,W-M-Measure(Orders,.95f*S).X,M+28*S,Warm,.95f*S);
@@ -3889,7 +3906,7 @@ void ACampusHUD::DrawHUD()
     // Body and tools, bottom left: shown when they matter.
     const float BarW = 230 * S, BarY = H - M - 6 * S;
     const float Frac = Player->Health / 100.f;
-    const bool bTools = GM->PlayTime < 45 || Player->bPack || GM->FlareTime > 0;
+    const bool bTools = !Player->HandsFree() && (GM->PlayTime < 45 || Player->bPack || GM->FlareTime > 0);
     if (Player->Health < 99.5f || Player->bPack || Player->Energy < 99)
     {
         DrawRect(FLinearColor(0, 0, 0, .45f), M, BarY, BarW, 5 * S);
@@ -3905,6 +3922,8 @@ void ACampusHUD::DrawHUD()
         Label(Player->ShoveCooldown > 0 ? TEXT("V  ...") : TEXT("V  SHOVE"), M + 118*S, BarY - 60*S, Dim, 1.05f*S);
     }
 
+    if (!Player->HandsFree())     // an ordinary day has nothing in its hands
+    {
     // Weapon, bottom right.
     const FWeaponSpec& Spec = WeaponSpec(Player->Current);
     FString Weapon = Spec.Name;
@@ -3934,6 +3953,7 @@ void ACampusHUD::DrawHUD()
             const FVector2D D(Q % 2 ? 1 : -1, Q / 2 ? 1 : -1);
             DrawLine(W / 2 + D.X * 6, H / 2 + D.Y * 6, W / 2 + D.X * 13, H / 2 + D.Y * 13, FLinearColor(1, .3f, .2f), 2);
         }
+    }
 
     // Banner and toast, centre.
     if (GM->BannerTime > 0)

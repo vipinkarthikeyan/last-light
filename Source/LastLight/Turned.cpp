@@ -243,11 +243,15 @@ void ACampusZombie::Turn(int32 Seed)
         if (Deck.Last() == LastFace) Deck.Swap(0, Deck.Num() - 1);
     }
     int32 Pick = Deck.Pop();
+    // On the first day they are people we have already met, in the clothes we saw them in.
+    static const FSomebody Nina{TEXT("Aera"), true, false};
+    const bool bFresh = !Likeness.IsNone();
+    if (bFresh) for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Crowd)); ++I) if (Likeness == Crowd[I].Name) Pick = I;
     if (Strain == EStrain::Brute) Pick = R.RandRange(0, 1) ? 5 : 4;          // the two biggest men
     int32 Forced = -1;
     if (FParse::Value(FCommandLine::Get(), TEXT("Face="), Forced)) Pick = FMath::Clamp(Forced, 0, int32(UE_ARRAY_COUNT(Crowd)) - 1);
     LastFace = Pick;
-    const FSomebody& Who = Crowd[Pick];
+    const FSomebody& Who = Likeness == Nina.Name ? Nina : Crowd[Pick];
     const FString N = Who.Name;
     UClass* Class = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/People/Build/%s/%s/BP_%s.BP_%s_C"), *N, *N, *N, *N), nullptr, LOAD_Quiet | LOAD_NoWarn);
     if (!Class) return;
@@ -303,11 +307,11 @@ void ACampusZombie::Turn(int32 Seed)
                              FVector(15, 5, Neck.Z - 7), FVector(Mouth.R + 5, Mouth.G - 4.5, Mouth.B + 1.5), Thigh + FVector(3, 5, 14)};
     const FVector Torn = Bites[R.RandRange(0, UE_ARRAY_COUNT(Bites) - 1)];
     const float Feed = bCorpse ? 0.f : R.FRand() < .72f ? R.FRandRange(.25f, .95f) : R.FRandRange(0.f, .15f);
-    const float Seeded = R.FRandRange(0.f, 40.f), Pallor = bCorpse ? .3f : R.FRandRange(.62f, 1.f), Veins = bCorpse ? 0.f : R.FRandRange(.45f, 1.f);
-    const float Grime = R.FRandRange(.3f, .85f), Tear = bCorpse ? .15f : FMath::Square(R.FRand()) * .85f;
+    const float Seeded = R.FRandRange(0.f, 40.f), Pallor = bCorpse ? .3f : bFresh ? .4f : R.FRandRange(.62f, 1.f), Veins = bCorpse ? 0.f : R.FRandRange(.45f, 1.f);
+    const float Grime = bFresh ? 0.f : R.FRandRange(.3f, .85f), Tear = bFresh ? 0.f : bCorpse ? .15f : FMath::Square(R.FRand()) * .85f;
     // Some have been through worse than the rest: a sleeve gone, a trouser leg in ribbons, holes to the skin.
     static const bool bAllRags = FParse::Param(FCommandLine::Get(), TEXT("Rags"));
-    const bool bRags = TornMat && !bCorpse && (R.FRand() < .45f || bAllRags);
+    const bool bRags = TornMat && !bCorpse && !bFresh && (R.FRand() < .45f || bAllRags);
     auto Left = [&](float Odds, float Low, float High) { return R.FRand() < Odds ? R.FRandRange(Low, High) : 999.f; };
     const FLinearColor Off(Left(.5f, 24, 52), Left(.45f, 24, 52), Left(.5f, 58, 84), Left(.45f, 58, 84));
     const bool bDark = N == TEXT("Kelvin") || N == TEXT("Mikel"), bBrown = N == TEXT("Sunita") || N == TEXT("Mateo");
@@ -333,16 +337,16 @@ void ACampusZombie::Turn(int32 Seed)
     const FLinearColor Tops[] = {{.035f, .04f, .048f}, {.1f, .095f, .085f}, {.014f, .024f, .05f}, {.085f, .014f, .013f}, {.035f, .048f, .03f}, {.14f, .12f, .09f}, {.17f, .16f, .14f}, {.02f, .048f, .054f}, {.13f, .075f, .026f}, {.055f, .036f, .055f}};
     const FLinearColor Legs[] = {{.014f, .019f, .032f}, {.03f, .042f, .07f}, {.07f, .09f, .125f}, {.013f, .013f, .015f}, {.14f, .105f, .06f}, {.045f, .05f, .055f}};
     const FLinearColor Feet[] = {{.16f, .15f, .13f}, {.02f, .02f, .022f}, {.06f, .035f, .02f}, {.05f, .06f, .09f}};
-    const FLinearColor Top = Strain == EStrain::Screamer ? FLinearColor(.3f, .03f, .02f) : Strain == EStrain::Brute ? FLinearColor(.05f, .055f, .065f) : Tops[R.RandRange(0, UE_ARRAY_COUNT(Tops) - 1)];
-    const FLinearColor Leg = Legs[R.RandRange(0, UE_ARRAY_COUNT(Legs) - 1)], Foot = Feet[R.RandRange(0, UE_ARRAY_COUNT(Feet) - 1)];
+    const FLinearColor Top = bFresh ? OwnTop : Strain == EStrain::Screamer ? FLinearColor(.3f, .03f, .02f) : Strain == EStrain::Brute ? FLinearColor(.05f, .055f, .065f) : Tops[R.RandRange(0, UE_ARRAY_COUNT(Tops) - 1)];
+    const FLinearColor Leg = bFresh ? OwnLegs : Legs[R.RandRange(0, UE_ARRAY_COUNT(Legs) - 1)], Foot = bFresh ? OwnShoes : Feet[R.RandRange(0, UE_ARRAY_COUNT(Feet) - 1)];
 
     bool bKnit = false;
     USkeletalMeshComponent* Worn = nullptr;
     // Two outfits each: what they wore that first day, and something else from the wardrobe.
     auto Outfit = [&](const TCHAR* Which) { return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/People/Wear/SKM_%s_Wear%s.SKM_%s_Wear%s"), *N, Which, *N, Which), nullptr, LOAD_Quiet | LOAD_NoWarn); };
-    USkeletalMesh* Wear = R.FRand() < .5f ? Outfit(TEXT("B")) : nullptr;
+    USkeletalMesh* Wear = !bFresh && R.FRand() < .5f ? Outfit(TEXT("B")) : nullptr;
     if (!Wear) Wear = Outfit(TEXT(""));
-    const int32 Wardrobe = R.RandRange(0, 1 << 20);
+    const int32 Wardrobe = bFresh ? int32(GetTypeHash(N)) : R.RandRange(0, 1 << 20);
     if (Wear)
     {
         const float Near[] = {1.f, .5f, .22f, .09f};
@@ -362,7 +366,7 @@ void ACampusZombie::Turn(int32 Seed)
             auto* D = Worn->CreateDynamicMaterialInstance(K, bRags && !bShoe ? TornMat : WearMat);
             Common(D);
             const FLinearColor Dye = bTop ? Top : bLegs ? Leg : Cut == TEXT("Canvas") ? Foot : Cut == TEXT("Rubber") ? FLinearColor(.13f, .125f, .11f) : FLinearColor(.1f, .095f, .085f);
-            if (!bShoe) Hero::Dress(D, Cut, Dye, Wardrobe);
+            if (!bShoe) Hero::Dress(D, Cut, Dye, Wardrobe, bFresh ? OwnPattern : -1, bFresh ? OwnPrint : -1);
             else
             {
                 D->SetScalarParameterValue(TEXT("Kind"), Cut == TEXT("Canvas") ? 2 : Cut == TEXT("Rubber") ? 3 : 4);

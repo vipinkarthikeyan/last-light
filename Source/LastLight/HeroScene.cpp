@@ -1579,8 +1579,8 @@ void Grounds(UWorld* W)
                 auto At = [&](int32 A, int32 B) { return H[FMath::Clamp(A, 0, NX) * (NY + 1) + FMath::Clamp(B, 0, NY)]; };
                 const double D = bWalks ? Paved(P.X, P.Y) + 14 * Noise(P.X / 70, P.Y / 70) : 1e4;
                 M.Vert(FVector(P.X, P.Y, At(I, J)), FVector((At(I - 1, J) - At(I + 1, J)) / (2 * Step), (At(I, J - 1) - At(I, J + 1)) / (2 * Step), 1).GetSafeNormal(),
-                       FLinearColor(1, FMath::Clamp(.22 + .4 * Noise(P.X / 410, P.Y / 350) + .5 * (1 - FMath::SmoothStep(0., 130., D)), 0., 1.),
-                                    FMath::Clamp(.3 + .5 * Noise(P.X / 700, P.Y / 640) + .25 * Noise(P.X / 180, P.Y / 150), 0., 1.), 1));
+                       FLinearColor(1, (bDayOne ? .3 : 1) * FMath::Clamp(.22 + .4 * Noise(P.X / 410, P.Y / 350) + .5 * (1 - FMath::SmoothStep(0., 130., D)), 0., 1.),
+                                    (bDayOne ? .3 : 1) * FMath::Clamp(.3 + .5 * Noise(P.X / 700, P.Y / 640) + .25 * Noise(P.X / 180, P.Y / 150), 0., 1.), 1));
             }
         for (int32 I = 0; I < NX; ++I)
             for (int32 J = 0; J < NY; ++J)
@@ -1594,14 +1594,16 @@ void Grounds(UWorld* W)
             }
         AActor* Owner = NewActor(W);
         Owner->Tags.Add("WeatherSurface");
-        Emit(Owner, M, Mat(TEXT("M_CourtGround")), true)->ComponentTags.Add("WetRoad");
+        auto* Turf = Emit(Owner, M, Mat(TEXT("M_CourtGround")), true);
+        Turf->ComponentTags.Add("WetRoad");
+        if (bDayOne) if (auto* Mown = Turf->CreateDynamicMaterialInstance(0)) Mown->SetScalarParameterValue(TEXT("Lush"), 1);
     };
     // The verge in lengths, so distant ones can be culled; the river lawn; the yards behind the street front.
     for (double Y = -30000; Y < 33000; Y += 9000) Lay(-14840, -13150, Y, Y + 9000, 60, true);
     for (double Y = -36000; Y < 36000; Y += 12000) Lay(-18950, -17350, Y, Y + 12000, 100, false);
     for (int S : {-1, 1})
         for (int I = 0; I < 3; ++I)
-            Lay(-13150, 3000, S > 0 ? 5600 + I * 9000 : -14600 - I * 9000, S > 0 ? 14600 + I * 9000 : -5600 - I * 9000, 300, false);
+            Lay(-13150, 3000, S > 0 ? 5560 + I * 9000 : -14600 - I * 9000, S > 0 ? 14600 + I * 9000 : -5560 - I * 9000, 300, false);
 
     FRandomStream R(1865);
     UMaterialInterface* Bark = Mat(TEXT("MI_Bark"));

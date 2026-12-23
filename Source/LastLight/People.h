@@ -6,7 +6,7 @@
 
 // The living. MetaHumans assembled by Tools/metahuman_infected.py (MHI_DEST=People) carry their own faces, hair and
 // clothes; this poses their bodies. Poses are written as directions the limbs point, so one pose fits every height.
-enum class EPose : uint8 { Stand, Walk, Lounge, CrossLegged, Bench };
+enum class EPose : uint8 { Stand, Walk, Lounge, CrossLegged, Bench, Run, Kneel, Fallen, Clutch };
 
 struct FPersonMotion
 {
@@ -16,6 +16,10 @@ struct FPersonMotion
     float Talk = 0;                             // how much the right hand joins in
     float Rate = 1;                             // stride against the walk loop
     UAnimSequence* Loop = nullptr;              // idle or walk, under the pose
+    EPose From = EPose::Stand;                  // the pose being left, and how far along the change is
+    UAnimSequence* LoopFrom = nullptr;
+    float Shift = 1, ShiftTime = .6f;
+    float Reach = 0, Phone = 0;                 // both arms up; a telephone at the right ear
 };
 
 UCLASS(Transient)
@@ -25,6 +29,8 @@ class UPersonAnim : public UAnimInstance
 public:
     FPersonMotion Motion;
     UPROPERTY() TObjectPtr<UAnimSequence> Loop;
+    UPROPERTY() TObjectPtr<UAnimSequence> LoopFrom;
+    void Take(EPose Pose, float Seconds = .6f, float Speed = 0);     // change to another pose
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
     virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
 };
@@ -35,6 +41,7 @@ struct FFaceMotion
     UAnimSequence* Mood = nullptr;
     float Weight = .5f, Time = 0, Phase = 0;
     FVector2f Gaze = FVector2f::ZeroVector;     // -1..1: the person's own left, and up
+    FVector3f Speech = FVector3f::ZeroVector;   // jaw, lips drawn wide, lips pushed out: from Tools/day_audio.py
     float Snarl = 0, Jaw = 0;                   // the infected: a drawn lip and a mouth that never quite shuts. They do not blink.
 };
 
@@ -59,6 +66,8 @@ public:
     TArray<FVector> Corners;
     float Speed = 140;
     int32 Next = 0;
+    bool bOnce = false;                         // gone for good at the last corner
+    float Wait = 0;
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Function) override;
 };
 
@@ -102,6 +111,11 @@ namespace Hero
     // Returns null when that MetaHuman is not installed.
     AActor* Person(UWorld* World, const FPersonSpec& Who);
     void Students(UWorld* World);
+    const TArray<FPersonSpec>& DayCast();       // who they are, and where they start
+    FVector3f MouthAt(FName Clip, float Seconds);   // Content/Data/Mouths.bin
+    UPersonAnim* BodyOf(AActor* Person);
+    UFaceAnim* FaceOf(AActor* Person);
+    FVector HeadOf(AActor* Person);
     // -Portrait=<name> -Dist=<cm> -Side=<degrees>: the review camera stays on that person's face.
     void Portrait(UWorld* World);
     // Smooth.cpp: how far behind the graphics card is (0 to 2), and the governor that works it out.

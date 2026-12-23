@@ -431,6 +431,19 @@ void AFieldDog::Animate(float Dt,const FVector& Look,float Staged)
         Shown->Local[I]=I ? Pose[I].GetRelativeTransform(Pose[Bones.GetParentIndex(I)]) : Pose[I];
 }
 
+void AFieldDog::Settle(const FVector& At, float Yaw, float Down)
+{
+    SetActorEnableCollision(false);
+    SetActorHiddenInGame(false);
+    GetCharacterMovement()->DisableMovement();
+    StageSpeed=0;
+    Sit=Lie=Down;
+    FHitResult Hit;
+    FVector Spot=At;
+    if (GetWorld()->LineTraceSingleByObjectType(Hit,At+FVector(0,0,150),At-FVector(0,0,300),FCollisionObjectQueryParams(ECC_WorldStatic))) Spot=Hit.ImpactPoint;
+    SetActorLocationAndRotation(Spot+FVector(0,0,44),FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+}
+
 void AFieldDog::Lineup(AStudentCharacter* Player)
 {
     // Rows of dogs side on to the camera of a still: standing, walking, trotting, cantering, galloping, sitting, lying.

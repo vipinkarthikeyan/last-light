@@ -65,6 +65,7 @@ public:
     void ResetLoadout();
     void StartReload();
     void Attack();
+    bool HandsFree() const;                     // Day One: nothing to fight with, and nothing to carry
     void Shove();
     void ThrowFlare();
     void WeatherChange();
@@ -231,6 +232,10 @@ public:
     void UseRagdollBodies();
     UPROPERTY() class UPhysicalAnimationComponent* Physical = nullptr;
     float React = 0.f, ReactLength = .5f;
+    // Day One: somebody in particular, in what they had on, newly turned (Turned.cpp).
+    FName Likeness;
+    FLinearColor OwnTop = FLinearColor::White, OwnLegs = FLinearColor::Black, OwnShoes = FLinearColor::Black;
+    int32 OwnPattern = -1, OwnPrint = -1;
     bool bDowned = false;
     float DeadTime = 0.f;
     bool bSinking = false;
@@ -368,7 +373,36 @@ public:
     void FlyHelicopter(const FVector& At, const FRotator& Attitude);
     void CallPack(const FVector& At);
     // Story.cpp: voices, chapter lighting, sets, dread and the last stand at the Dome.
-    void Say(FName Clip, float Delay = 0);
+    void Say(FName Clip, float Delay = 0) { SayBy(Clip, NAME_None, Delay); }
+    void SayBy(FName Clip, FName Who, float Delay = 0);      // spoken by somebody who is there, or over the radio by nobody
+    // DayOne.cpp: the last good day, and how it ended.
+    enum class EDay : uint8 { Off, Waiting, Walk, Run, Shut };
+    EDay Day = EDay::Off;
+    float Black = 0;                     // the screen, 0 clear .. 1 black
+    void Travel(bool bDay, ERun Next);   // the day and the night are two different worlds
+    void BeginDay(AStudentCharacter* Player);
+    void BeginRun(AStudentCharacter* Player, bool bAgain);
+    void TickDay(float Dt, AStudentCharacter* Player);
+    void DayEvent(uint8 Event);
+    void PlaceDayPeople();
+    void OpenDay();
+    void BuildOffice();
+    void Flee(FName Who, float Wait);
+    FVector DayGuide(const FVector& P) const;
+    const TCHAR* DayTask() const;
+    AActor* Somebody(FName Name) const;
+    TMap<FName, TWeakObjectPtr<AActor>> DayPeople;
+    TMap<FName, FTransform> DayHomes;
+    UPROPERTY() TArray<AActor*> DayProps;
+    UPROPERTY() AActor* Office = nullptr;
+    UPROPERTY() class UAnimSequence* Fear = nullptr;
+    FVector OfficeDoor = FVector::ZeroVector;
+    UPROPERTY() class UAudioComponent* ParkBed = nullptr;
+    UPROPERTY() class UAudioComponent* ChatterBed = nullptr;
+    UPROPERTY() class UAudioComponent* PanicBed = nullptr;
+    float DayAge = 0, BiteAt = 0;
+    int32 DayMask = 0, HuntMask = 0;
+    bool bTravelling = false;
     void Score(FName Clip, float Gain = 1);
     void StopVoices();
     void TickVoices(float RealDt);
@@ -406,9 +440,9 @@ public:
     float StallAge = 0, Stall = -1;                    // engine dead mid-stand: seconds E has been held to restart it, or -1
     void CutVoice();                     // whatever is being said stops; a scare never waits its turn
     float Spool = 0, StageAge = 0;       // seconds until the Dome is lit; seconds in this chapter
-    struct FVoiceCue { FName Clip; float Wait; };
+    struct FVoiceCue { FName Clip; float Wait; FName Who; };
     TArray<FVoiceCue> Voices;
-    FName VoiceNow;
+    FName VoiceNow, VoiceWho;
     float VoiceTime = 0, VoiceLength = 0, LabTrap = 0, Pressure = 0, Relief = 0, Calm = 0, LastHealth = 100;
     float DreadTimer = 14, TorchFail = 0, WatcherSeen = 0;
     int32 BeatMask = 0, DreadStep = 0, PackLeft = 0;
@@ -497,7 +531,7 @@ public:
     UPROPERTY() TArray<class UPointLightComponent*> LobbyLights;
     float CityDark = -1.f;
 
-    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure, Light };
+    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure, Light, DayOpen, DayTalk, DayCards };
     bool InCinematic() const { return Cine != ECine::None; }
     // Cinematics pause the fight: everyone but the staged cast holds still, nobody may start an
     // attack, and a short grace follows the cut back to gameplay.
@@ -532,6 +566,9 @@ private:
         float Radius = 0, Height = 0, AngleFrom = 0, AngleTo = 0;
         float FovFrom = 60, FovTo = 60, Duration = 3, Dilation = 1, FStop = 4, Shake = .35f;
         FString Title, Subtitle;
+        FName Clip, Speaker;                   // a line that starts with the shot
+        float FadeIn = 0, FadeOut = 0;
+        bool bBlack = false;
         uint8 Event = 0;                       // staging performed when the shot begins
     };
     ECine Cine = ECine::None;
@@ -549,6 +586,8 @@ private:
     float CineCheckTime = 0.f;
     void PlayCinematic(ECine Type);
     void BuildStoryShots(ECine Type);
+    void BuildDayShots(ECine Type);
+    void DayCineOver(ECine Was);
     void BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P);
     void BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P, int32 Kills, float Seconds);
     void BeginShot(int32 Index);

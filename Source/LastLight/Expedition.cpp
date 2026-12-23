@@ -12,6 +12,7 @@
 #include "Components/SpotLightComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
 
 namespace
 {
@@ -59,6 +60,7 @@ void AStudentCharacter::Travel()
 }
 void AStudentCharacter::Treat()
 {
+    if (HandsFree()) return;
     if (!CanAct()) return;
     if (Kits<=0) { RulesFor(this)->Notify(TEXT("Craft a field kit with C and 2 scrap.")); return; }
     if (Health>=100 && Infection<=0) return;
@@ -69,6 +71,7 @@ void AStudentCharacter::Treat()
 }
 void AStudentCharacter::Craft()
 {
+    if (HandsFree()) return;
     if (!CanAct()) return;
     if (Scrap<2) { RulesFor(this)->Notify(TEXT("Collect scrap at objectives or from every second kill.")); return; }
     Scrap-=2;
@@ -77,6 +80,7 @@ void AStudentCharacter::Craft()
 }
 void AStudentCharacter::BuildCover()
 {
+    if (HandsFree()) return;
     if (!CanAct()) return;
     auto* GM=RulesFor(this);
     if (Scrap<3) { GM->Notify(TEXT("A barricade needs 3 scrap.")); return; }
@@ -184,6 +188,8 @@ void ACampusGameMode::ResumeChapter(AStudentCharacter* Player)
 void ACampusGameMode::ChangeMode(ERun Next)
 {
     if (bCapture) return;
+    // The story is told from its first day; everything else happens in the night's world.
+    if (Hero::bDayOne || (Next==ERun::Story && !FApp::IsUnattended())) { Travel(Next==ERun::Story,Next); return; }
     Saved=FChapter();
     bResume=false;
     Run=Next;
@@ -191,6 +197,7 @@ void ACampusGameMode::ChangeMode(ERun Next)
 }
 void ACampusGameMode::BeginStory(AStudentCharacter* Player)
 {
+    if (Hero::bDayOne && Run==ERun::Story) { BeginDay(Player); return; }
     if (Run==ERun::Explore)
     {
         Announce(TEXT("CHARLES RIVER   /   FREE ROAM"));
@@ -236,14 +243,17 @@ const FChapterInfo& ACampusGameMode::Chapter(int32 Index)
 }
 bool ACampusGameMode::AtTask(const FVector& P) const
 {
+    if (Day!=EDay::Off) return false;
     return FVector::Dist2D(P,Chapter(Stage).At)<Chapter(Stage).Reach && FMath::Abs(P.Z-Chapter(Stage).At.Z)<128;
 }
 const TCHAR* ACampusGameMode::Task() const
 {
+    if (Day!=EDay::Off) return DayTask();
     return Spool>0 && Stall>=0 ? TEXT("Restart the generator") : Spool>0 ? TEXT("Stay with the generator") : Chapter(Stage).Order;
 }
 FVector ACampusGameMode::Guide(const FVector& P) const
 {
+    if (Day!=EDay::Off) return DayGuide(P);
     if (Stage==ChDock && P.X>-20000 && FMath::Abs(P.Y-26000)>150) return {-19830,26000,85};      // the gap in the railing
     if (Stage<=ChPower && ((Stage==ChDock && P.X>-19720) || (Stage==ChPower && P.X<-19950))) return {-19830,26000,85};
     if (Stage==ChRoomFour && P.Y>13200) return {-14200,13060,85};

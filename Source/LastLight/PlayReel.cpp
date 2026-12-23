@@ -53,6 +53,23 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
         if ((Dead += Dt) > 6) { Dead = 0; Restart(); UE_LOG(LogTemp, Display, TEXT("Walk resumed in chapter %d, ammo %d kits %d"), GM->Stage, Ammo, Kits); }
         return;
     }
+    if (GM->Day != ACampusGameMode::EDay::Off)      // the first day: stroll, listen, then run for the door
+    {
+        const bool bRun = GM->Day == ACampusGameMode::EDay::Run;
+        static bool bFell = false;
+        if (bDie && bRun && !bFell && GM->DayAge > 4) { bFell = true; Hurt(1000); return; }
+        if (bRun) SprintOn(); else SprintOff();
+        const FVector Here = GetActorLocation(), To = (GM->Guide(Here) - Here).GetSafeNormal2D();
+        PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), To.Rotation(), Dt, 3.f));
+        AddMovementInput((Dodge -= Dt) > 0 ? FVector::CrossProduct(FVector::UpVector, To) * Side + To * .3f : To, bRun ? 1.f : .45f);
+        if ((Sample += Dt) > 1.5f)
+        {
+            if (FVector::Dist2D(Here, Last) < 60) { UE_LOG(LogTemp, Warning, TEXT("Walk STUCK %d on day one at %s"), ++Stuck, *Here.ToCompactString()); Side = -Side; Dodge = .8f; }
+            Sample = 0;
+            Last = Here;
+        }
+        return;
+    }
     if (!WeaponSpec(Current).bRanged && Ammo > 0)
         for (EWeapon W : {EWeapon::Rifle, EWeapon::Pistol}) if (Owned[int32(W)]) { Equip(W); break; }
     if (Kits <= 0 && Scrap >= 2) Craft();

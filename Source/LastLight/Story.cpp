@@ -24,6 +24,23 @@ namespace
     // '|' separates subtitle cards; each card holds the screen in proportion to its length.
     struct FLine { const TCHAR* Clip; const TCHAR* Speaker; const TCHAR* Text; };
     const FLine Script[] = {
+        {TEXT("s01"), TEXT("STUDENT"), TEXT("I have an exam at two.|I have opened the book.")},
+        {TEXT("s02"), TEXT("FRIEND"), TEXT("Which page?")},
+        {TEXT("s01b"), TEXT("STUDENT"), TEXT("I said I'd opened it.")},
+        {TEXT("s03"), TEXT("STUDENT ON PHONE"), TEXT("No, Mum, I'm eating.|I'm eating outside.|It's beautiful. You'd love it.")},
+        {TEXT("s04"), TEXT("STUDENT"), TEXT("If I get the extension, I'll sleep.|If I don't get it, I'll also sleep.")},
+        {TEXT("eli10"), TEXT("ELI"), TEXT("Two midterms and a problem set. Same day.|That's not a schedule. That's a threat.")},
+        {TEXT("jo20"), TEXT("JO"), TEXT("You've had three weeks.")},
+        {TEXT("eli11"), TEXT("ELI"), TEXT("I've had three weeks of other deadlines.")},
+        {TEXT("n02"), TEXT("NINA"), TEXT("I made mine. Nine o'clock.|One minute to spare.")},
+        {TEXT("jo21"), TEXT("JO"), TEXT("What did you do to your hand?")},
+        {TEXT("n03"), TEXT("NINA"), TEXT("Needle. It's nothing.|Is it bright? It's really bright.")},
+        {TEXT("jo22"), TEXT("JO"), TEXT("Nina. You're boiling.")},
+        {TEXT("n04"), TEXT("NINA"), TEXT("I just need to...|I just need to finish the...")},
+        {TEXT("g01"), TEXT("BYSTANDER"), TEXT("Give her room! Give her some room!")},
+        {TEXT("g02"), TEXT("STUDENT"), TEXT("Somebody call someone!")},
+        {TEXT("w02"), TEXT("WALTER"), TEXT("Don't hold her! Don't!")},
+        {TEXT("a01"), TEXT("ANNOUNCEMENT"), TEXT("Attention, please. The six-ten bus is on its way.|Please wait where you are.|Somebody is coming for you.")},
         {TEXT("k01"), TEXT("VOICE ON FOUR"), TEXT("Day forty-one. Same channel.|If anyone's out there... answer me.")},
         {TEXT("k03"), TEXT("VOICE ON FOUR"), TEXT("Forty-one days ago, the worst thing on this campus was a deadline.|Nobody noticed. Not at first.")},
         {TEXT("k05"), TEXT("VOICE ON FOUR"), TEXT("They told us to wait for the buses.|We waited.")},
@@ -71,9 +88,9 @@ namespace
 }
 
 // ------------------------------------------------------------------ voices
-void ACampusGameMode::Say(FName Clip, float Delay)
+void ACampusGameMode::SayBy(FName Clip, FName Who, float Delay)
 {
-    Voices.Add({Clip, Delay});
+    Voices.Add({Clip, Delay, Who});
 }
 
 void ACampusGameMode::StopVoices()
@@ -126,13 +143,16 @@ void ACampusGameMode::TickVoices(float RealDt)
     }
     if (!Voices.Num() || (Voices[0].Wait -= RealDt) > 0) return;
     VoiceNow = Voices[0].Clip;
+    VoiceWho = Voices[0].Who;
     Voices.RemoveAt(0);
     VoiceTime = 0;
     VoiceLength = 3;
     if (USoundWave* W = LoadClip(VoiceNow))
     {
         VoiceLength = W->Duration;
-        VoiceOut = UGameplayStatics::SpawnSound2D(this, W, 1.f);
+        AActor* From = Somebody(VoiceWho);
+        VoiceOut = From && !InCinematic() ? UGameplayStatics::SpawnSoundAttached(W, From->GetRootComponent(), NAME_None, FVector(0, 0, 140), EAttachLocation::KeepRelativeOffset, false, 1.f, 1.f, 0.f, Falloff)
+            : UGameplayStatics::SpawnSound2D(this, W, 1.f);
     }
     UE_LOG(LogTemp, Display, TEXT("Voice %s %.1fs"), *VoiceNow.ToString(), VoiceLength);
 }
@@ -145,8 +165,8 @@ void ACampusGameMode::SetMood()
     if (Run == ERun::Explore) { Weather->DayTarget = Weather->StormTarget = -1; return; }
     if (Run == ERun::Waves)
     {
-        const float Day[] = {.42f, .42f, .24f, .11f, .03f, 0, 0};
-        Weather->DayTarget = Day[FMath::Clamp(Wave, 0, 6)];
+        const float Hours[] = {.42f, .42f, .24f, .11f, .03f, 0, 0};
+        Weather->DayTarget = Hours[FMath::Clamp(Wave, 0, 6)];
         Weather->StormTarget = -1;
     }
     else

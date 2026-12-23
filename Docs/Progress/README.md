@@ -85,3 +85,13 @@ Ten different people from Day One, turned: the same faces, in the torch, on the 
 Tartan, prints, jackets and jumpers, two outfits for each of the infected, some of them in rags.
 
 ![](19_wardrobe.jpg)
+
+### 20. Day One, playable
+Walk to work across the court on the last good day, hear what people were worried about, and run back when it starts.
+
+![](20_day_one.jpg)
+
+### 21. Stone that was laid, and has been rained on
+The buildings are cut into courses: every block its own tone and tilt, with joints, rain streaks and a dirty foot.
+
+![](21_limestone.jpg)

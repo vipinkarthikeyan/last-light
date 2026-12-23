@@ -54,7 +54,7 @@ She looks up. An older man is standing in the doorway with a mop bucket and two 
 
 She smiles. He turns out the light.
 
-## 1. Day One (new, playable, about four minutes)
+## 1. Day One (built, playable, about four minutes)
 
 **DAY ONE / KILLIAN COURT / 12:10 p.m. Walk to work.**
 
@@ -94,7 +94,7 @@ Under the biggest tree, three friends and too many books. The camera eases in; y
 
 On a bench, Walter, off shift, dogs at his feet. He is watching her. He stands up.
 
-## 2. It starts (new, playable, about two minutes)
+## 2. It starts (built, playable, about two minutes)
 
 **No card. No cut. No music.** The dogs stop playing. One of them looks at the tree.
 
