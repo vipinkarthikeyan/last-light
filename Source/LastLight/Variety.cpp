@@ -98,6 +98,7 @@ void ACampusZombie::Dress(FRandomStream& R)
         Skin->SetScalarParameterValue(TEXT("Grime"), R.FRandRange(.25f, .55f));
     }
 
+    Turn(R.RandHelper(1 << 20));
     if (!FParse::Param(FCommandLine::Get(), TEXT("ZombieAccessories"))) return;
     // ---- Accessories: modelled in rest-pose centimetres, stored in the bone's reference-pose
     // space and snapped to the bone, so they ride the animation exactly.

@@ -223,4 +223,5 @@ def build():
         u.log(f"WEAR built {path}: {len(t) // 3} triangles, {S.get_lod_count(sk)} LODs {[S.get_num_verts(sk, k) for k in range(S.get_lod_count(sk))]}, slots {[str(x.material_slot_name) for x in sk.materials]}")
 
 
-(dump if os.environ.get("WEAR") == "dump" else build)()
+if not os.environ.get("WEAR_PARTS"):                         # turned_materials.py only borrows the cloth
+    (dump if os.environ.get("WEAR") == "dump" else build)()

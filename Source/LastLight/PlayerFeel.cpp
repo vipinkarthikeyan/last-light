@@ -87,15 +87,19 @@ void AStudentCharacter::TickFeel(float Dt)
         FCollisionQueryParams Q(SCENE_QUERY_STAT(TorchReach), false, this);
         const FVector From = Camera->GetComponentLocation(), Way = TorchAim.Vector();
         float D = GetWorld()->LineTraceSingleByChannel(Lit, From, From + Way * 2600, ECC_Visibility, Q) ? Lit.Distance : 2600;
+        float Someone = 0;
         auto Near = [&](const AActor* Body, float Inside)
         {
             const FVector To = Body->GetActorLocation() - From;
             const float Range = To.Size();
-            if (Range < D && FVector::DotProduct(To / FMath::Max(Range, 1.f), Way) > Inside) D = FMath::Max(Range - 30, 60.f);
+            if (Range >= 1000 || FVector::DotProduct(To / FMath::Max(Range, 1.f), Way) <= Inside) return;
+            Someone = FMath::Max(Someone, FMath::GetMappedRangeValueClamped(FVector2f(450.f, 1000.f), FVector2f(1.f, 0.f), Range));
+            if (Range < D) D = FMath::Max(Range - 30, 60.f);
         };
         for (const auto* Z : GM->Zombies) if (IsValid(Z) && !Z->bSinking) Near(Z, .82f);
         for (const auto* Dog : GM->Dogs) if (IsValid(Dog)) Near(Dog, .9f);
         TorchReach = FMath::FInterpTo(TorchReach, D, Dt, D < TorchReach ? 18.f : 4.f);
+        TorchBody = FMath::FInterpTo(TorchBody, Someone, Dt, Someone > TorchBody ? 14.f : 3.f);
     }
     Flashlight->SetOuterConeAngle(FMath::GetMappedRangeValueClamped(FVector2f(120.f, 900.f), FVector2f(38.f, 26.f), TorchReach));
     const FVector Lamp = Flashlight->GetComponentLocation();
@@ -103,7 +107,7 @@ void AStudentCharacter::TickFeel(float Dt)
     Flashlight->SetWorldRotation(Beam + FRotator(FMath::PerlinNoise1D(Now * 1.7f) * Shake, FMath::PerlinNoise1D(Now * 1.3f + 40) * Shake, 0));
     const float Day = GM->Weather ? GM->Weather->Daylight : 1.f;
     const float Torch = []{ float V = 1500; FParse::Value(FCommandLine::Get(), TEXT("Torch="), V); return V; }();
-    Flashlight->SetIntensity(Torch * TorchPower * (Health > 0 ? 1.f : .11f) * FMath::Clamp(FMath::Pow(TorchReach / 900.f, TorchReach < 900.f ? 1.55f : 1.25f), .06f, 2.2f));
+    Flashlight->SetIntensity(Torch * TorchPower * FMath::Lerp(1.f, .62f, TorchBody) * (Health > 0 ? 1.f : .11f) * FMath::Clamp(FMath::Pow(TorchReach / 900.f, TorchReach < 900.f ? 1.55f : 1.25f), .06f, 2.2f));
     // Dark falls mid-fight: a hand goes to the torch without being told, once.
     if (GM->Run == ERun::Waves && Day < .3f && !bTorchOffered && !GM->bCapture && CanAct())
     {

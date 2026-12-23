@@ -615,7 +615,7 @@ A shepherd's bite takes an infected down.
   - roofs carry plant: AC units, penthouses, vent stacks, skylights and masts.
 - **Night:** in the trailer's final shot, survivors run the Dome's floodlights off a generator. It is the last light in a dark city.
 
-## MetaHuman infected (in progress)
+## MetaHuman people and infected
 
 - **Setup:** MetaHuman Creator, with its Core Data, is enabled in the project.
 - **Builder:** `Tools/metahuman_infected.py` turns a cross-section of the presets (men and women, young to old) into infected candidates:
@@ -628,11 +628,12 @@ A shepherd's bite takes an infected down.
 - **Their clothes:** the presets come barefoot in a T-shirt and shorts. `Tools/people_wear.py` (numpy, scipy, OpenCV) cuts
   jeans, a knitted top, socks and laced trainers from each body, and `Tools/import_wear.py` dumps the bodies (`WEAR=dump`)
   and skins the result (`WEAR=build`, run with `-AllowCommandletRendering`). The meshes stay in `Content/MetaHumans`.
-- **Status:** rigging and texture download work from a commandlet. The bake needs a full editor session for the Texture Graph engine.
-- **Remaining work:**
-  - retarget the infected animations to the MetaHuman skeleton;
-  - map `InfectedAnim`'s bones to the MetaHuman names;
-  - adapt the infected skin materials.
+- **The infected:** ten of the Day One people come back infected, men and women, young to old (`Source/LastLight/Turned.cpp`).
+  - The old CC0 model still does the walking, hit boxes and ragdoll, unseen; each frame its pose is carried over to the person.
+  - `Tools/turned_materials.py` builds their skin, eyes and clothes: pallor, veins, bites, blood round the mouth, rips and
+    dirt, with wounds where the blows land. They snarl with their own faces.
+  - Without the MetaHumans the game falls back to the old model; `-OldInfected` forces it.
+  - To look at them: `-Waves -Lineup=5 -Away=330 -Apart=95 -Turned=0 -ShotTorch`, and `-Face=<0-9>` for one face.
 - **Licence:** generated MetaHuman content stays in `Content/MetaHumans` (git-ignored; Unreal Engine use only).
 
 ## Licence and legal

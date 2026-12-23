@@ -856,6 +856,7 @@ FName ACampusZombie::FindBone(const TCHAR* Token, const TCHAR* Avoid) const
 
 FVector ACampusZombie::HeadLocation() const
 {
+    if (HostBody) return HostBody->GetBoneTransform(FName(TEXT("head"))).TransformPosition(FVector(6, 1, 0));
     return FMath::Lerp(GetMesh()->GetBoneLocation(TEXT("Head")), GetMesh()->GetBoneLocation(TEXT("HeadTop_End")), .38f);
 }
 
@@ -987,6 +988,7 @@ void ACampusZombie::MarkWound(const FVector& Point, float Size)
     while ((Index = Ref.GetParentIndex(Index)) != INDEX_NONE) Rest *= Ref.GetRefBonePose()[Index];
     const FVector At = Rest.TransformPosition(Local) * M->GetRelativeScale3D().Z;
     Skin->SetVectorParameterValue(FName(*FString::Printf(TEXT("Hit%d"), Wounds++ % 4)), FLinearColor(At.X, At.Y, At.Z, Size));
+    WoundTurned(Point, Size, (Wounds - 1) % 4);
 }
 
 void ACampusZombie::MakeCorpse(FRandomStream& R)
@@ -1009,6 +1011,7 @@ void ACampusZombie::MakeCorpse(FRandomStream& R)
         Skin->SetScalarParameterValue(TEXT("Blood"), 1.f);
         Skin->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.1f, 1.f, .95f));
     }
+    Turn(R.RandHelper(1 << 20));
 }
 
 void ACampusZombie::StartChasing()
@@ -1100,7 +1103,7 @@ void ACampusZombie::UpdatePose(float Dt, const FVector& Direction)
     const bool Vaulting=VaultCooldown>1 && GetCharacterMovement()->IsFalling();
     Pose.Climb=FMath::FInterpTo(Pose.Climb,Vaulting ? 1.f : 0.f,Dt,10);
     const bool Trace=!bLow && bAware && !bFeeder && GetCharacterMovement()->IsMovingOnGround()
-        && GetMesh()->WasRecentlyRendered(.2f);
+        && Seen(.2f);
     for (int I=0;I<2;++I)
     {
         float Lift=0;
@@ -1160,6 +1163,7 @@ void ACampusZombie::Die(const FVector& Fling, bool bSever)
             GetMesh()->HideBoneByName(HeadBone, PBO_None);
             if (GM)
             {
+                if (HostFace) HostFace->HideBoneByName(TEXT("head"), PBO_None);
                 GM->Spray(Head, Fling.GetSafeNormal() + FVector(0, 0, .9f), 70, 650.f);
                 GM->Fountain(GetMesh(), Neck != NAME_None ? Neck : HeadBone, 2.4f);
             }
@@ -1225,7 +1229,7 @@ void ACampusZombie::BeginSink()
     if (bSinking || bCorpse) return;
     bSinking = true;
     DeadTime = FMath::Max(DeadTime, 30.f);
-    if (!GetMesh()->WasRecentlyRendered(1.f)) { Destroy(); return; }
+    if (!Seen(1.f)) { Destroy(); return; }
     GetMesh()->SetCollisionResponseToAllChannels(ECR_Ignore);       // stop resting on the ground
     GetMesh()->SetEnableGravity(false);
     GetMesh()->WakeAllRigidBodies();
@@ -1244,6 +1248,8 @@ void ACampusGameMode::TrimCorpses()
 void ACampusZombie::Tick(float Dt)
 {
     Super::Tick(Dt);
+    if (!bTurnTried) Turn(GetUniqueID());
+    TickTurned();
     if (State == EState::Dying)
     {
         if (bCorpse) return;
@@ -2634,6 +2640,27 @@ void ACampusGameMode::ResetRound()
             Zombies.Last()->SetActorRotation(FRotator(0,180,0));
             return;
         }
+        // -Lineup=<n>: that many infected standing across the view, everybody different.
+        int32 Row = 0;
+        if (FParse::Value(FCommandLine::Get(), TEXT("Lineup="), Row))
+        {
+            float Away = 330, Apart = 92, Face = 0;
+            FParse::Value(FCommandLine::Get(), TEXT("Away="), Away);
+            FParse::Value(FCommandLine::Get(), TEXT("Apart="), Apart);
+            FParse::Value(FCommandLine::Get(), TEXT("Turned="), Face);
+            const FVector Fwd = Player->GetActorForwardVector().GetSafeNormal2D(), Right(-Fwd.Y, Fwd.X, 0);
+            for (int32 I = 0; I < Row; ++I)
+            {
+                FVector At = Player->GetActorLocation() + Fwd * (Away + 60 * (I % 2)) + Right * Apart * (I - (Row - 1) * .5f);
+                FHitResult Floor;
+                if (GetWorld()->LineTraceSingleByChannel(Floor, At + FVector(0, 0, 100), At - FVector(0, 0, 400), ECC_WorldStatic)) At.Z = Floor.ImpactPoint.Z + 94;
+                SpawnZombie(At, EZombieKind::Walker);
+                Zombies.Last()->MakeLurker();
+                Zombies.Last()->SetActorRotation(FRotator(0, Fwd.Rotation().Yaw + 180 + Face, 0));
+                Zombies.Last()->SetActorTickEnabled(false);
+            }
+            return;
+        }
         if (FParse::Param(FCommandLine::Get(), TEXT("ShotCorpses")))
         {
             // Four kills just ahead of the camera: shows where ragdolls come to rest.
@@ -3083,6 +3110,19 @@ void ACampusGameMode::Tick(float Dt)
         if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) Began = Now;
         if (Now - Began > 12 && Last > 0) Times.Add((Now - Last) * 1000);
         Last = Now;
+        // -PerfCrowd=<n>: a whole wave standing in view, moving on the spot.
+        static int32 Crowd = [] { int32 V = 0; FParse::Value(FCommandLine::Get(), TEXT("PerfCrowd="), V); return V; }();
+        if (auto* Me = UGameplayStatics::GetPlayerPawn(this, 0); Me && Crowd > 0 && Now - Began > 3)
+        {
+            const FVector Fwd = Me->GetControlRotation().Vector().GetSafeNormal2D(), Right(-Fwd.Y, Fwd.X, 0);
+            for (int32 I = 0; I < Crowd; ++I)
+            {
+                SpawnZombie(Me->GetActorLocation() + Fwd * (350 + 90 * I) + Right * (((I * 5) % 7 - 3) * (55.f + 12 * I)) + FVector(0, 0, 20), EZombieKind::Walker);
+                Zombies.Last()->SetActorTickEnabled(false);
+            }
+            Crowd = 0;
+        }
+        SpawnTimer = 5;
         static bool bProfiled = false;
         if (Now - Began > 10 && !bProfiled && FParse::Param(FCommandLine::Get(), TEXT("GPUProfile")))
         {

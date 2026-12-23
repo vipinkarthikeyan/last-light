@@ -27,6 +27,12 @@ void ACampusZombie::Blast(const FVector& Fling)
         Skin->SetScalarParameterValue(TEXT("Grime"), 1.f);
         Skin->SetVectorParameterValue(TEXT("Tint"), FLinearColor(.45f, .42f, .4f));
     }
+    for (auto* D : HostLooks)
+    {
+        D->SetScalarParameterValue(TEXT("Blood"), Blood);
+        D->SetScalarParameterValue(TEXT("Grime"), 1.f);
+        D->SetScalarParameterValue(TEXT("Char"), .3f);
+    }
     Die(Fling, false);
 }
 

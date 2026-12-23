@@ -223,9 +223,21 @@ namespace
             // Eyes move in jumps, not glides, and come back to whatever they were on.
             const int32 Beat = FMath::FloorToInt(T * .9f);
             const FVector2f Dart(FMath::Frac(FMath::Sin(Beat * 12.9898f) * 43758.5f) - .5f, FMath::Frac(FMath::Sin(Beat * 78.233f) * 12543.1f) - .5f);
-            const FVector2f G = Motion.Gaze + Dart * FVector2f(.14f, .08f);
+            const FVector2f G = Motion.Gaze + Dart * FVector2f(.14f, .08f) * (Motion.Snarl > 0 ? .35f : 1.f);
+            if (Motion.Snarl > 0)
+            {
+                const float Tic = .16f * FMath::PerlinNoise1D(T * 2.1f), S = FMath::Clamp(Motion.Snarl + Tic, 0.f, 1.f);
+                Out.Curve.Set(TEXT("ctrl_expressions_jawopen"), FMath::Clamp(Motion.Jaw + .3f * Tic, 0.f, 1.f));
+                struct FPull { const TCHAR* Name; float L, R; };
+                for (const FPull& P : {FPull{TEXT("mouthupperlipraise"), .8f, .55f}, {TEXT("mouthlowerlipdepress"), .5f, .7f}, {TEXT("nosewrinkle"), .75f, .6f}, {TEXT("browdown"), .9f, .75f},
+                                       {TEXT("mouthstretch"), .3f, .45f}, {TEXT("eyewiden"), .3f, .15f}, {TEXT("mouthcornerdepress"), .3f, .5f}})
+                {
+                    Out.Curve.Set(FName(*FString::Printf(TEXT("ctrl_expressions_%sl"), P.Name)), S * P.L);
+                    Out.Curve.Set(FName(*FString::Printf(TEXT("ctrl_expressions_%sr"), P.Name)), S * P.R);
+                }
+            }
             const float Cycle = FMath::Fmod(T, 3.7f + FMath::Frac(FMath::Sin(FMath::FloorToFloat(T / 3.7f) * 4.1f) * 91.7f) * .01f);
-            const float Blink = FMath::Max(0.f, 1 - FMath::Abs(Cycle - .1f) / .09f);
+            const float Blink = Motion.Snarl > 0 ? 0.f : FMath::Max(0.f, 1 - FMath::Abs(Cycle - .1f) / .09f);
             for (const TCHAR* S : {TEXT("l"), TEXT("r")})
             {
                 auto Set = [&](const TCHAR* Name, float V) { Out.Curve.Set(FName(*FString::Printf(TEXT("ctrl_expressions_%s%s"), Name, S)), FMath::Clamp(V, 0.f, 1.f)); };

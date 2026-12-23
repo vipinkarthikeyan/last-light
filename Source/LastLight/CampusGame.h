@@ -103,6 +103,7 @@ public:
     bool bTorchOffered = false;
     float KickSide = 0, DeathTurn = 0;
     float TorchReach = 900;                     // smoothed distance to what the torch is on
+    float TorchBody = 0;     // how far the lamp has been eased for a body standing in it
     FRotator DeathView = FRotator::ZeroRotator;
     int32 Flares = 2;
 
@@ -261,7 +262,19 @@ public:
     UPROPERTY() UAnimSequence* Death;
     UPROPERTY() UAnimSequence* Death2;
     UPROPERTY() UMaterialInstanceDynamic* Skin;
+    // Who this was (Turned.cpp): a MetaHuman worn over the driver mesh above, which keeps the animation, hits and ragdoll.
+    void Turn(int32 Seed);
+    void TickTurned();
+    virtual void Destroyed() override;
+    bool HasFace() const { return Host != nullptr; }
+    bool Seen(float Seconds) const;               // on screen lately, whichever body is drawn
 private:
+    UPROPERTY() AActor* Host = nullptr;
+    UPROPERTY() USkeletalMeshComponent* HostBody = nullptr;
+    UPROPERTY() USkeletalMeshComponent* HostFace = nullptr;
+    UPROPERTY() TArray<UMaterialInstanceDynamic*> HostLooks;
+    void WoundTurned(const FVector& Point, float Size, int32 Slot);
+    bool bTurnTried = false;
     enum class EState : uint8 { Emerging, Chasing, Attacking, Dying };
     void Play(UAnimSequence* Anim, bool bLoop, float Rate = 1.f);
     void SetRate(float Rate);

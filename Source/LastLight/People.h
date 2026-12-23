@@ -35,6 +35,7 @@ struct FFaceMotion
     UAnimSequence* Mood = nullptr;
     float Weight = .5f, Time = 0, Phase = 0;
     FVector2f Gaze = FVector2f::ZeroVector;     // -1..1: the person's own left, and up
+    float Snarl = 0, Jaw = 0;                   // the infected: a drawn lip and a mouth that never quite shuts. They do not blink.
 };
 
 UCLASS(Transient)
