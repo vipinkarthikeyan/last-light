@@ -1,5 +1,6 @@
 #include "FieldDog.h"
 #include "Camera/CameraComponent.h"
+#include "People.h"
 #include "GroomComponent.h"
 #include "GroomAsset.h"
 #include "GroomBindingAsset.h"
@@ -182,6 +183,9 @@ void AFieldDog::BuildModel()
         Fur->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Fur->SetBoundsScale(1.45f);
         Fur->RegisterComponent();
+        auto* Care=NewObject<UCloseUp>(this);
+        Care->Part=ECloseUp::Fur;
+        Care->RegisterComponent();
         FurLook=Fur->CreateDynamicMaterialInstance(0,Groom->GetHairGroupsMaterials()[0].Material);
         float Dust=bHusky ? .55f : .4f;
         FParse::Value(FCommandLine::Get(),TEXT("FurDirt="),Dust);

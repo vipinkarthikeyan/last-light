@@ -3154,6 +3154,7 @@ void ACampusGameMode::Tick(float Dt)
     TickFlare(Dt);
     TickBlood(Dt);
     const float RealDt = Dt / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), .001f);
+    Hero::TickSmooth(RealDt);
     TickCinematic(RealDt);
     TickVoices(RealDt);
     if (!InCinematic()) CineGrace = FMath::Max(0.f, CineGrace - RealDt);

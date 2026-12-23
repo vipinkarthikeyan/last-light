@@ -63,6 +63,8 @@ public:
 };
 
 // Gives a person their full face and real hair when the player is near enough to see it.
+enum class ECloseUp : uint8 { Living, Infected, Fur };
+
 UCLASS()
 class UCloseUp : public UActorComponent
 {
@@ -70,6 +72,8 @@ class UCloseUp : public UActorComponent
 public:
     UCloseUp() { PrimaryComponentTick.bCanEverTick = true; PrimaryComponentTick.TickInterval = .15f; }
     int32 Level = -1;
+    ECloseUp Part = ECloseUp::Living;
+    void Trim(float Far);                       // Smooth.cpp
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Function) override;
 };
 
@@ -100,6 +104,9 @@ namespace Hero
     void Students(UWorld* World);
     // -Portrait=<name> -Dist=<cm> -Side=<degrees>: the review camera stays on that person's face.
     void Portrait(UWorld* World);
+    // Smooth.cpp: how far behind the graphics card is (0 to 2), and the governor that works it out.
+    int32 Strain();
+    void TickSmooth(float RealDt);
     // Cloth, pattern, print, buttons and pockets for one piece of a garment; the seed decides what is left open.
     bool IsTop(const FString& Cut);
     void Dress(class UMaterialInstanceDynamic* Cloth, const FString& Cut, const FLinearColor& Dye, int32 Seed, int32 Pattern = -1, int32 Print = -1);

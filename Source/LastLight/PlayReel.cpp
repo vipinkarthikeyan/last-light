@@ -99,7 +99,7 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
             if (Clip <= 0 && Ammo <= 0) { TriggerOff(); Equip(EWeapon(0)); }
             else if (Clip <= 0) { TriggerOff(); StartReload(); }
             else if (Reloading <= 0 && AttackCooldown <= 0) Attack();
-            if (GM->Spool > 0)      // circle the generator while shooting
+            if (GM->Spool > 0 && GM->Stall < 0)      // circle the generator while shooting; once it stalls, go to it
             {
                 const FVector Out = (P - FVector(300, 0, 0)).GetSafeNormal2D();
                 AddMovementInput(FVector(-Out.Y, Out.X, 0) + Out * FMath::Clamp((560 - FVector::Dist2D(P, FVector(300, 0, 0))) / 200, -1., 1.), 1);

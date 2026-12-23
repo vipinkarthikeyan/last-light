@@ -284,6 +284,7 @@ void UCloseUp::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunct
     if (!PC || !PC->PlayerCameraManager || !GetOwner()) return;
     // A long lens brings people nearer. The step back is a little later than the step forward, so nobody flickers between two.
     const float Far = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), GetOwner()->GetActorLocation()) * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * .5f));
+    if (Part != ECloseUp::Living) { Trim(Far); return; }
     const int32 Now = Far < (Level == 0 ? 750 : 650) ? 0 : Far < (Level == 1 ? 1300 : 1150) ? 1 : 2;
     if (Now == Level) return;
     Level = Now;

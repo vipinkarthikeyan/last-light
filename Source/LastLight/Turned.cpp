@@ -444,6 +444,9 @@ void ACampusZombie::Turn(int32 Seed)
         HostFace->AddTickPrerequisiteComponent(HostBody);
     }
     // Hair: cards, matted and dull. Strands for a crowd would cost more than the rest of the scene.
+    auto* Care = NewObject<UCloseUp>(A);
+    Care->Part = ECloseUp::Infected;
+    Care->RegisterComponent();
     TInlineComponentArray<UGroomComponent*> Grooms(A);
     for (auto* G : Grooms)
     {
