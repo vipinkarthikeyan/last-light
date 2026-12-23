@@ -105,7 +105,7 @@ void ACampusGameMode::BuildStoryShots(ECine Type)
         auto& Crowd = Dolly({-2900,-260,96},{-2500,-60,112},{6500,0,1250},58,5.4f,8);
         Crowd.LookTo={6500,0,2350};
         auto& City = Dolly({-2600,-6800,6800},{-700,-5100,5700},{6500,0,3450},44,7.6f,8);
-        City.Title=TEXT("L A S T   L I G H T");
+        City.Title=TEXT("T H E   D O M E   I S   L I T");
         City.Subtitle=bSaved ? TEXT("DAY 44     /     SOMEBODY ANSWERED") : TEXT("DAY 44     /     ONE OF YOU WALKED AWAY");
         break;
     }
@@ -276,7 +276,7 @@ void ACampusGameMode::BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P,
 // ------------------------------------------------------------------ playback
 void ACampusGameMode::PlayCinematic(ECine Type)
 {
-    if (FParse::Param(FCommandLine::Get(), TEXT("NoCinematics"))) return;
+    if (FParse::Param(FCommandLine::Get(), TEXT("NoCinematics"))) { if (Type==ECine::Light || Type>=ECine::MemOpen) MemCineOver(Type); return; }
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     auto* PC = Player ? Cast<APlayerController>(Player->GetController()) : nullptr;
     if (!Player || !PC) return;
@@ -295,6 +295,10 @@ void ACampusGameMode::PlayCinematic(ECine Type)
     case ECine::DayOpen:
     case ECine::DayTalk:
     case ECine::DayCards: BuildDayShots(Type); break;
+    case ECine::MemOpen:
+    case ECine::MemClose:
+    case ECine::EndStay:
+    case ECine::EndGo: BuildMemShots(Type); break;
     case ECine::WaveStart: BuildWaveStart(CineShots, P); break;
     case ECine::WaveClear: BuildWaveClear(CineShots, P, Player->Kills - WaveKillBase, WaveClock); break;
     case ECine::Victory:
@@ -367,7 +371,8 @@ void ACampusGameMode::BeginShot(int32 Index)
         DogFill->SetAttenuationRadius(S.bDogs ? 475 : 2200);
     }
     auto* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-    if (S.Event > 100) DayEvent(S.Event);
+    if (S.Event >= 140) MemEvent(S.Event);
+    else if (S.Event > 100) DayEvent(S.Event);
     else StageEvent(S.Event, Player ? Player->GetActorLocation() : FVector::ZeroVector);
     if (S.TrackCast >= 0 && CineCast.IsValidIndex(S.TrackCast)) S.Track = CineCast[S.TrackCast];
     if (!S.Clip.IsNone())
@@ -582,7 +587,7 @@ void ACampusGameMode::TickCinematic(float RealDt)
 void ACampusGameMode::SkipCinematic()
 {
     if (!InCinematic()) return;
-    if (Hero::bDayOne) { CutVoice(); EndCinematic(true); return; }
+    if (Hero::bDayOne || Cine>=ECine::MemOpen) { CutVoice(); EndCinematic(true); return; }
     if (Cine==ECine::Departure || Cine==ECine::Light)
     {
         // Leave the same river vista under the result screen even when skipped on the pad.
@@ -603,7 +608,7 @@ void ACampusGameMode::EndCinematic(bool bRestoreView)
     if (DogFill) DogFill->SetVisibility(false);
     if (bGridPending) { SwitchGrid(true); bGridPending=false; }
     if (Cine==ECine::Inbound) PoseAircraft(Rescue);
-    const bool bFinal = Cine==ECine::Departure || Cine==ECine::Light || Cine==ECine::DayCards;
+    const bool bFinal = Cine==ECine::Departure || Cine==ECine::Light || Cine==ECine::DayCards || Cine==ECine::EndStay || Cine==ECine::EndGo;
     const ECine Was = Cine;
     Black = 0;
     Cine = ECine::None;
@@ -626,7 +631,9 @@ void ACampusGameMode::EndCinematic(bool bRestoreView)
             if (PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
         }
     }
-    if (Hero::bDayOne && bRestoreView && Was >= ECine::DayOpen) DayCineOver(Was);
+    if (!bRestoreView) return;
+    if (Was == ECine::Light || Was >= ECine::MemOpen) MemCineOver(Was);
+    else if (Hero::bDayOne && Was >= ECine::DayOpen) DayCineOver(Was);
 }
 
 // ------------------------------------------------------------------ automated check

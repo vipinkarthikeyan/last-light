@@ -43,6 +43,9 @@ public:
     // -DogStage: a row of dogs on the spot, each at its own speed and moment of the stride, to look at.
     static void Lineup(AStudentCharacter* Player);
     float StageSpeed = -1;
+    // Sent off along these corners, waiting for whoever follows if asked to; gone from sight at the last.
+    void SendTo(const TArray<FVector>& Corners, float Speed, bool bWait);
+    void Recall(AStudentCharacter* Player);     // back to being the player's, beside them if one is given
     void Settle(const FVector& At, float Yaw, float Down);      // somebody else's dog, staying where it is put
 private:
     void BuildModel();
@@ -50,6 +53,10 @@ private:
     void Regroup(AStudentCharacter* Player);
     bool Clear(const FVector& From, const FVector& To, const AActor* Ignore) const;
     ACampusZombie* ChooseTarget(ACampusGameMode* Rules, AStudentCharacter* Player) const;
+    TArray<FVector> Errand;
+    float ErrandSpeed = 0;
+    bool bErrandWait = false, bGone = false;
+    void RunErrand(float Dt, AStudentCharacter* Player);
     bool bHusky = false, bPaddling = false;
     float Stride = 0, Lunge = 0, Blocked = 0, LookYaw = 0;
     TWeakObjectPtr<ACampusPickup> Supply;

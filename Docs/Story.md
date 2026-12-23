@@ -295,7 +295,7 @@ The loudspeaker, down on the drive, says it with her.
 
 # The truth
 
-## 10. Walter's last night (new, played as Walter, about two minutes)
+## 10. Walter's last night (built, played as Walter, about two minutes)
 
 *Black card:* **WALTER'S MEMORY / DAY 41 / THE LAST NIGHT**
 
@@ -333,7 +333,7 @@ Fill it. Start it. Hold it. It dies once. **[in]** The light comes up. Every one
 
 *Story so far: The Dome is lit. The helicopter is on its way.*
 
-## 12. The bus (new, played as Walter, about two minutes)
+## 12. The bus (built, played as Walter, about two minutes)
 
 *Black card:* **WALTER'S MEMORY / DAY 3 / THE BUS STOP**
 
@@ -369,7 +369,7 @@ He does not look back. The sound tells us what comes down the drive.
 
 # After
 
-## 13. First light (new)
+## 13. First light (built)
 
 **DAY 45 / KILLIAN COURT / FIRST LIGHT. Walk to the microphone.**
 

@@ -207,7 +207,7 @@ void AFieldDog::Tick(float Dt)
         return;
     }
     auto* Move=GetCharacterMovement();
-    const bool Hide=Rules->InCinematic() && !Rules->ShowingDogs();
+    const bool Hide=bGone || (Rules->InCinematic() && !Rules->ShowingDogs());
     if (IsHidden()!=Hide) SetActorHiddenInGame(Hide);
     if (!Player->CanAct() || Rules->Frozen())
     {
@@ -216,6 +216,8 @@ void AFieldDog::Tick(float Dt)
         Move->StopMovementImmediately();
         return;
     }
+    if (bGone) { Move->StopMovementImmediately(); return; }
+    if (Errand.Num()) { RunErrand(Dt,Player); return; }
     Recovery=FMath::Max(0.f,Recovery-Dt);
     Lunge=FMath::Max(0.f,Lunge-Dt);
     const FVector P=Player->GetActorLocation();
@@ -357,6 +359,61 @@ void AFieldDog::Tick(float Dt)
             if (Target->IsAlive() && Target->Strain!=EStrain::Brute && !Target->bDowned && Target->Kind!=EZombieKind::Crawler)
                 Target->GoDown((Goal-Here).GetSafeNormal2D());
         }
+    }
+    Animate(Dt,Look);
+}
+
+void AFieldDog::SendTo(const TArray<FVector>& Corners, float Speed, bool bWait)
+{
+    if (Fetching()) CancelFetch();
+    Errand=Corners;
+    ErrandSpeed=Speed;
+    bErrandWait=bWait;
+    bGone=bConfront=false;
+    Sit=Lie=RestTime=0;
+}
+
+void AFieldDog::Recall(AStudentCharacter* Player)
+{
+    Errand.Reset();
+    bGone=false;
+    StageSpeed=-1;
+    Sit=Lie=RestTime=0;
+    SetActorEnableCollision(true);
+    SetActorHiddenInGame(false);
+    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    if (Player) Regroup(Player);
+}
+
+void AFieldDog::RunErrand(float Dt, AStudentCharacter* Player)
+{
+    auto* Move=GetCharacterMovement();
+    const FVector Here=GetActorLocation(), P=Player->GetActorLocation();
+    if (FVector::Dist2D(Here,Errand[0])<90) Errand.RemoveAt(0);
+    if (!Errand.Num()) { bGone=true; Move->StopMovementImmediately(); SetActorHiddenInGame(true); return; }
+    // Far enough ahead, a dog that is leading stops and looks back.
+    const bool Hold=bErrandWait && FVector::Dist2D(Here,P)>520 && FVector::DotProduct(P-Here,Errand[0]-Here)<0;
+    const FVector Look=Hold ? P : Errand[0];
+    const float Turn=FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,(Look-Here).Rotation().Yaw);
+    SetActorRotation(FRotator(0,GetActorRotation().Yaw+FMath::Clamp(Turn,-300*Dt,300*Dt),0));
+    Move->MaxWalkSpeed=ErrandSpeed;
+    if (!Hold)
+    {
+        // Round whatever is in the way, or past it: nobody follows a dog that is stuck behind a bench.
+        FVector Course=(Errand[0]-Here).GetSafeNormal2D();
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(DogErrand),false,this);
+        Query.AddIgnoredActor(Player);
+        auto Open=[&](const FVector& Way)
+        {
+            const FVector Chest=Here+FVector(0,0,15);
+            return !GetWorld()->SweepTestByChannel(Chest,Chest+Way*105,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(20),Query);
+        };
+        if (!Open(Course))
+            for (float Angle : {42.f,-42.f,78.f,-78.f,104.f,-104.f})
+                if (const FVector Turned=Course.RotateAngleAxis(bHusky ? Angle : -Angle,FVector::UpVector); Open(Turned)) { Course=Turned; break; }
+        AddMovementInput(Course,1,true);
+        Blocked=GetVelocity().Size2D()<24 ? Blocked+Dt : 0;
+        if (Blocked>2) { Errand.RemoveAt(0); Blocked=0; if (!Errand.Num()) Errand.Add(Here); }
     }
     Animate(Dt,Look);
 }

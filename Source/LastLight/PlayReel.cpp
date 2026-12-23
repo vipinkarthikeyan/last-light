@@ -53,6 +53,27 @@ void AStudentCharacter::WalkStory(ACampusGameMode* GM, APlayerController* PC, fl
         if ((Dead += Dt) > 6) { Dead = 0; Restart(); UE_LOG(LogTemp, Display, TEXT("Walk resumed in chapter %d, ammo %d kits %d"), GM->Stage, Ammo, Kits); }
         return;
     }
+    if (GM->Mem != ACampusGameMode::EMem::Off)      // two memories and a morning: walk, and do what is asked
+    {
+        const FVector Here = GetActorLocation();
+        SprintOff();
+        TriggerOff();
+        static bool bFirstDied = false;
+        if (bDie && !bFirstDied && GM->Mem == ACampusGameMode::EMem::First && GM->MemAge > 6) { bFirstDied = true; Hurt(1000); return; }
+        if (GM->AtTask(Here)) { if (!bInteracting) InteractOn(); return; }
+        InteractOff();
+        const FVector Goal = GM->Guide(Here), To = (Goal - Here).GetSafeNormal2D();
+        PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), To.Rotation(), Dt, 3.f));
+        if (GM->MemStill() || FVector::Dist2D(Here, Goal) < 90) { Sample = 0; Last = Here; return; }
+        AddMovementInput((Dodge -= Dt) > 0 ? FVector::CrossProduct(FVector::UpVector, To) * Side + To * .3f : To, .6f);
+        if ((Sample += Dt) > 1.5f)
+        {
+            if (FVector::Dist2D(Here, Last) < 60) { UE_LOG(LogTemp, Warning, TEXT("Walk STUCK %d in memory %d at %s going to %s"), ++Stuck, int32(GM->Mem), *Here.ToCompactString(), *Goal.ToCompactString()); Side = -Side; Dodge = .8f; }
+            Sample = 0;
+            Last = Here;
+        }
+        return;
+    }
     if (GM->Day != ACampusGameMode::EDay::Off)      // the first day: stroll, listen, then run for the door
     {
         const bool bRun = GM->Day == ACampusGameMode::EDay::Run;

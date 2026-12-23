@@ -16,12 +16,14 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundWave.h"
 
 namespace
 {
-    // '|' separates subtitle cards; each card holds the screen in proportion to its length.
+    // '|' separates subtitle cards. Content/Data/Cards.txt says when each is spoken (Tools/story_mix.py reads this table).
     struct FLine { const TCHAR* Clip; const TCHAR* Speaker; const TCHAR* Text; };
     const FLine Script[] = {
         {TEXT("jo07"), TEXT("JO"), TEXT("You can press the button, you know.|If you can hear me.|Okay. Just come.")},
@@ -99,6 +101,25 @@ namespace
         for (const FLine& L : Script) if (Clip == L.Clip) return &L;
         return nullptr;
     }
+    // Start and end of every card, in seconds, measured on the recorded words.
+    const TArray<float>* Times(FName Clip)
+    {
+        static const TMap<FName, TArray<float>> All = []
+        {
+            TMap<FName, TArray<float>> Out;
+            TArray<FString> Rows, Cells;
+            FFileHelper::LoadFileToStringArray(Rows, *(FPaths::ProjectContentDir() / TEXT("Data/Cards.txt")));
+            for (const FString& Row : Rows)
+            {
+                Row.ParseIntoArrayWS(Cells);
+                if (Cells.Num() < 3) continue;
+                auto& T = Out.Add(FName(*Cells[0]));
+                for (int32 I = 1; I < Cells.Num(); ++I) T.Add(FCString::Atof(*Cells[I]));
+            }
+            return Out;
+        }();
+        return All.Find(Clip);
+    }
     USoundWave* LoadClip(FName Clip)
     {
         const FString N = Clip.ToString();
@@ -156,15 +177,26 @@ void ACampusGameMode::TickVoices(float RealDt)
         {
             TArray<FString> Cards;
             FString(L->Text).ParseIntoArray(Cards, TEXT("|"));
-            float Total = 0, Sum = 0;
-            for (const FString& C : Cards) Total += C.Len() + 6;
-            for (const FString& C : Cards)
+            const TArray<float>* T = Times(VoiceNow);
+            SubText.Reset();
+            if (T && T->Num() == Cards.Num() * 2)
             {
-                Sum += C.Len() + 6;
-                SubText = C;
-                if (VoiceTime < VoiceLength * Sum / Total) break;
+                // With the word it begins on; gone in a long silence, but never before it could be read.
+                for (int32 I = 0; I < Cards.Num(); ++I)
+                    if (VoiceTime >= (*T)[I * 2]) SubText = VoiceTime < FMath::Max((*T)[I * 2 + 1] + .9f, (*T)[I * 2] + .6f + Cards[I].Len() * .05f) ? Cards[I] : FString();
             }
-            SubSpeaker = L->Speaker;
+            else
+            {
+                float Total = 0, Sum = 0;
+                for (const FString& C : Cards) Total += C.Len() + 6;
+                for (const FString& C : Cards)
+                {
+                    Sum += C.Len() + 6;
+                    SubText = C;
+                    if (VoiceTime < VoiceLength * Sum / Total) break;
+                }
+            }
+            if (SubText.IsEmpty()) SubSpeaker.Reset(); else SubSpeaker = L->Speaker;
         }
         if (VoiceTime < VoiceLength + .35f) return;
         VoiceNow = NAME_None;
@@ -635,8 +667,8 @@ void ACampusGameMode::TickDome(float Dt, AStudentCharacter* Player)
     // Every one of them stops, and turns to look at it.
     Spool = 0;
     PowerDome(1);
-    bWon = true;
-    Phase = EPhase::Won;
+    static const bool bVerify = FParse::Param(FCommandLine::Get(), TEXT("VerifyExpedition"));
+    if (bVerify) { bWon = true; Phase = EPhase::Won; }      // the check ends here; the story has a morning still to come
     Flyout = 15;
     BannerTime = ToastTime = 0;
     for (auto* Z : Zombies)

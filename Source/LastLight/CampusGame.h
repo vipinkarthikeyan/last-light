@@ -253,6 +253,7 @@ public:
     bool bAware = true;
     TArray<FVector> Way;            // corners to walk round before going straight for the player
     bool bFeeder = false;
+    bool bFaithful = false;       // turned to the light, deaf to everything but noise (Memories.cpp)
     bool bWatcher = false;        // stands and stares; never attacks unless approached (Story.cpp)
     bool bCorpse = false;
 
@@ -409,6 +410,41 @@ public:
     UPROPERTY() class UAudioComponent* PanicBed = nullptr;
     float DayAge = 0, BiteAt = 0;
     int32 DayMask = 0, HuntMask = 0;
+    static constexpr uint8 DayBusEvent = 107;
+    // Memories.cpp: Walter's last night, the bus that was never coming, first light, and four ways to end.
+    enum class EMem : uint8 { Off, LastNight, Bus, First };
+    EMem Mem = EMem::Off;
+    bool bRemembered = false, bDogsSent = false, bOneTurned = false, bWarned = false;
+    int32 MemStep = 0;
+    float MemAge = 0, MemAir = 0, MemFlight = 0, WakeTimer = 0, EndClock = 0, MemHealth = 100, MemSick = 0;
+    FTransform MemBack;
+    FVector BusStop = FVector::ZeroVector, DeskAt = FVector::ZeroVector, MicAt = FVector::ZeroVector;
+    UPROPERTY() AActor* Desk = nullptr;
+    UPROPERTY() TArray<AActor*> Lanterns;
+    UPROPERTY() TArray<AActor*> Crossing;
+    FString Ending;
+    void TravelOn(const TCHAR* Where);
+    void TakeCarried(AStudentCharacter* Player);
+    const TCHAR* DayName() const;
+    void GatherFaithful(int32 Count, float FromX, float ToX);
+    ACampusZombie* Vigil(const FVector& Ground, float Askew, FName Likeness);
+    void WakeFaithful(ACampusZombie* Z, bool bShriek);
+    ACampusZombie* NearestFaithful(const FVector& P, float Within) const;
+    void BeginLastNight(AStudentCharacter* Player);
+    void OpenBus();
+    void BeginFirst(AStudentCharacter* Player);
+    void BuildDesk();
+    void CrossLight();
+    FVector MemGuide(const FVector& P) const;
+    bool AtMemory(const FVector& P) const;
+    bool AtMicrophone(const FVector& P) const;
+    bool MemStill() const { return Mem == EMem::Bus && MemStep < 2; }       // he is in the queue, and does not leave it
+    bool MemSafe() const { return Mem == EMem::LastNight || Mem == EMem::Bus; }   // it has already happened; nobody dies of it now
+    const TCHAR* MemOrder() const;
+    const TCHAR* MemPrompt() const;
+    void TickMemory(float Dt, AStudentCharacter* Player);
+    void MemEvent(uint8 Event);
+    void TickEnding(float Dt, float U);
     bool bTravelling = false;
     void Score(FName Clip, float Gain = 1);
     void StopVoices();
@@ -433,7 +469,7 @@ public:
     struct FChapter
     {
         int32 Stage = 0, Ammo = 0, Kits = 0, Scrap = 0, Flares = 0, Kills = 0;
-        bool bSaved = false, Owned[int32(EWeapon::Count)] = {};
+        bool bSaved = false, bRemembered = false, Owned[int32(EWeapon::Count)] = {};
         int32 Clips[int32(EWeapon::Count)] = {};
         FVector At = FVector::ZeroVector;
         float Yaw = 0;
@@ -538,7 +574,7 @@ public:
     UPROPERTY() TArray<class UPointLightComponent*> LobbyLights;
     float CityDark = -1.f;
 
-    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure, Light, DayOpen, DayTalk, DayCards };
+    enum class ECine : uint8 { None, WaveStart, WaveClear, Victory, Prologue, Power, Inbound, Departure, Light, DayOpen, DayTalk, DayCards, MemOpen, MemClose, EndStay, EndGo };
     bool InCinematic() const { return Cine != ECine::None; }
     // Cinematics pause the fight: everyone but the staged cast holds still, nobody may start an
     // attack, and a short grace follows the cut back to gameplay.
@@ -595,6 +631,8 @@ private:
     void BuildStoryShots(ECine Type);
     void BuildDayShots(ECine Type);
     void DayCineOver(ECine Was);
+    void BuildMemShots(ECine Type);
+    void MemCineOver(ECine Was);
     void BuildWaveStart(TArray<FCineShot>& Shots, const FVector& P);
     void BuildWaveClear(TArray<FCineShot>& Shots, const FVector& P, int32 Kills, float Seconds);
     void BeginShot(int32 Index);

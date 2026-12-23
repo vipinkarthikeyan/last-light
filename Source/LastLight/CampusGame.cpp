@@ -304,9 +304,9 @@ bool AStudentCharacter::CanAct() const
     const auto* GM = Mode(GetWorld());
     return GM && Health > 0 && !GM->bWon && !GM->InCinematic();
 }
-bool AStudentCharacter::HandsFree() const { const auto* GM = Mode(GetWorld()); return GM && GM->Day != ACampusGameMode::EDay::Off; }
-void AStudentCharacter::Forward(float V) { if (CanAct()) AddMovementInput(GetActorForwardVector(), V); }
-void AStudentCharacter::Right(float V) { if (CanAct()) AddMovementInput(GetActorRightVector(), V); }
+bool AStudentCharacter::HandsFree() const { const auto* GM = Mode(GetWorld()); return GM && (GM->Day != ACampusGameMode::EDay::Off || GM->Mem == ACampusGameMode::EMem::LastNight); }
+void AStudentCharacter::Forward(float V) { if (CanAct() && !Mode(GetWorld())->MemStill()) AddMovementInput(GetActorForwardVector(), V); }
+void AStudentCharacter::Right(float V) { if (CanAct() && !Mode(GetWorld())->MemStill()) AddMovementInput(GetActorRightVector(), V); }
 void AStudentCharacter::Turn(float V) { if (Health > 0) { AddControllerYawInput(V); Sway.X = FMath::Clamp(Sway.X + V * .6f, -3.f, 3.f); } }
 void AStudentCharacter::Look(float V) { if (Health > 0) { AddControllerPitchInput(V); Sway.Y = FMath::Clamp(Sway.Y + V * .6f, -3.f, 3.f); } }
 void AStudentCharacter::ToggleLight() { if (CanAct() && !HandsFree()) Flashlight->ToggleVisibility(); }
@@ -333,6 +333,8 @@ void AStudentCharacter::Restart()
     if (GM && (Health <= 0 || GM->bWon))
     {
         if (Hero::bDayOne) { GM->BeginRun(this, true); return; }
+        if (GM->Mem == ACampusGameMode::EMem::First && !GM->bWon) { GM->BeginFirst(this); return; }
+        if (GM->bWon && GM->Run == ERun::Story && !FApp::IsUnattended()) { GM->Travel(true, ERun::Story); return; }
         GM->bResume = GM->Run == ERun::Story && !GM->bWon && GM->Saved.Stage > ChDock;
         if (!GM->bResume) GM->Saved = ACampusGameMode::FChapter();
         GM->ResetRound();
@@ -487,7 +489,7 @@ void AStudentCharacter::Tick(float Dt)
         Held=FMath::Max(0.f,Held-Dt);
         GetCharacterMovement()->MaxWalkSpeed=Held>0 ? 40 : (Running ? (Touring ? 980 : 730) : 470)
             * (Health<35 ? .78f : 1.f) * (1.f-Infection*.002f);
-        if (Infection>=75) Health=FMath::Max(0.f,Health-Dt*1.2f);
+        if (Infection>=75) Health=FMath::Max(Rules->MemSafe() ? 1.f : 0.f,Health-Dt*1.2f);
     }
     ShoveTime = FMath::Max(0.f, ShoveTime - Dt);
     ShoveCooldown = FMath::Max(0.f, ShoveCooldown - Dt);
@@ -497,7 +499,7 @@ void AStudentCharacter::Tick(float Dt)
     Recoil = FMath::Max(0.f, Recoil - Dt * 7.f);
     TracerTime = FMath::Max(0.f, TracerTime - Dt);
     const auto* GM = Mode(GetWorld());
-    const bool HideHands=bCleanView || (GM && GM->Day!=ACampusGameMode::EDay::Off) || (GM && (GM->InCinematic() || GM->bWon)) || DeathAge > .25f || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
+    const bool HideHands=bCleanView || HandsFree() || (GM && (GM->InCinematic() || GM->bWon)) || DeathAge > .25f || FParse::Param(FCommandLine::Get(),TEXT("Scenic"));
     if (Arms->bHiddenInGame!=HideHands)
     {
         Arms->SetHiddenInGame(HideHands);
@@ -611,7 +613,7 @@ void AStudentCharacter::Hurt(float Amount)
     if (!CanAct() || Amount <= 0 || bGodMode) return;
     Infection=FMath::Min(100.f,Infection+Amount*.85f);
     DamageFeedback = .45f;
-    Health = FMath::Max(0.f, Health - Amount);
+    Health = FMath::Max(Mode(GetWorld())->MemSafe() ? 1.f : 0.f, Health - Amount);
     AddControllerPitchInput(FMath::FRandRange(-.6f, .6f));
     AddControllerYawInput(FMath::FRandRange(-.8f, .8f));
     if (Health <= 0) GetCharacterMovement()->StopMovementImmediately();
@@ -1033,6 +1035,7 @@ void ACampusZombie::Alert(bool bShriek)
 {
     if (bAware || !IsAlive()) return;
     bAware = true;
+    bFaithful = false;
     bFeeder = false;
     if (bShriek && Scream && Kind != EZombieKind::Crawler)
     {
@@ -1319,6 +1322,7 @@ void ACampusZombie::Tick(float Dt)
         if (Distance<485 || (AwareTimer-=Dt)<=0) Alert(false);
         return;
     }
+    if (bFaithful) { UpdatePose(Dt, GetActorForwardVector()); return; }
     UpdatePose(Dt, Direction);
     CallCooldown-=Dt;
     VaultCooldown-=Dt;
@@ -2491,8 +2495,19 @@ void ACampusGameMode::TickFlare(float Dt)
 
 void ACampusGameMode::ResetRound()
 {
-    if (InCinematic()) EndCinematic(true);
+    if (InCinematic()) EndCinematic(false);
     StopVoices();
+    Mem = EMem::Off;
+    MemStep = 0;
+    MemAge = MemAir = MemFlight = 0;
+    bRemembered = bDogsSent = bOneTurned = bWarned = false;
+    Ending.Reset();
+    Black = 0;
+    Desk = nullptr;
+    for (auto* A : Lanterns) if (IsValid(A)) A->Destroy();
+    Lanterns.Reset();
+    for (auto* A : Crossing) if (IsValid(A)) A->Destroy();
+    Crossing.Reset();
     Grid = Spool = StageAge = LabTrap = Pressure = Relief = Calm = TorchFail = 0;
     Stall = -1;
     LastHealth = 100;
@@ -3277,9 +3292,10 @@ void ACampusGameMode::Tick(float Dt)
             if (IsValid(Z) && Z->IsAlive() && Z->bAware)
                 Tension=FMath::Max(Tension,1.f-float(FVector::Distance(Z->GetActorLocation(),Player->GetActorLocation()))/2250.f);
         Weather->Danger=bWon ? 0 : FMath::Clamp(Tension+(Player->Health<35 ? .4f : 0.f),0.f,1.f);
-        Weather->Evacuation=Cine==ECine::DayCards ? (CineShot==2 ? 1.f : 0.f) : Stage==ChDome ? 0.f : Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
+        Weather->Evacuation=Mem==EMem::First ? MemAir : Cine==ECine::DayCards ? (CineShot==2 ? 1.f : 0.f) : Stage==ChDome ? 0.f : Cine==ECine::Inbound ? .82f : bWon && Run==ERun::Story ? 1.f-FMath::SmoothStep(4.f,11.f,Flyout)
             : Stage==ChPad ? FMath::Clamp(1.f-Rescue/16.f,0.f,1.f) : 0.f;
     }
+    if (Mem != EMem::Off) { TickMemory(Dt, Player); return; }
     if (Day != EDay::Off) { TickDay(Dt, Player); return; }
     if (InCinematic()) return;
     if (bWon && Run==ERun::Story)
@@ -3530,7 +3546,7 @@ void ACampusGameMode::HitStop(float Seconds)
 void ACampusGameMode::AlertNear(const FVector& At, float Radius)
 {
     for (auto* Z : Zombies)
-        if (IsValid(Z) && Z->IsAlive() && !Z->bAware && FVector::Dist(Z->GetActorLocation(), At) < Radius)
+        if (IsValid(Z) && Z->IsAlive() && !Z->bAware && !Z->bFaithful && FVector::Dist(Z->GetActorLocation(), At) < Radius)
             Z->Alert(false);
 }
 
@@ -3736,12 +3752,12 @@ void ACampusHUD::DrawHUD()
         DrawRect(FLinearColor(0, 0, 0, .65f * Fade), 0, 0, W, H);
         if (Fade <= .02f) return;
         const FLinearColor Big(Warm.R, Warm.G, Warm.B, Fade), Small(Soft.R, Soft.G, Soft.B, Fade);
-        Label(GM->bWon ? (GM->Run==ERun::Story ? TEXT("FOR WHOEVER COMES NEXT") : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? (Hero::bDayOne ? TEXT("CAUGHT") : TEXT("THE CHANNEL GOES QUIET")) : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Big, 3.6f * S, true);
+        Label(GM->bWon ? (GM->Run==ERun::Story ? *(GM->Ending.IsEmpty() ? FString(TEXT("FOR WHOEVER COMES NEXT")) : GM->Ending) : TEXT("THE DOME IS SEALED")) : GM->Run==ERun::Story ? (Hero::bDayOne ? TEXT("CAUGHT") : TEXT("THE CHANNEL GOES QUIET")) : TEXT("YOU DID NOT MAKE IT HOME"), W / 2, H * .4f, Big, 3.6f * S, true);
         if (Hero::bDayOne && GM->Run==ERun::Story) Label(TEXT("R   TRY AGAIN"), W / 2, H * .5f, Small, 1.3f * S, true);
         else Label(FString::Printf(TEXT("%s     %d KILLS     R  %s"),
-            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : Hero::bDayOne ? TEXT("DAY ONE") : TEXT("DAY 44")) :
+            GM->Run==ERun::Story ? (GM->bWon ? (GM->bSaved ? TEXT("JO AND ELI CAME HOME") : TEXT("JO AND ELI DID NOT")) : GM->DayName()) :
                 GM->bWon ? TEXT("KILLIAN COURT SECURED") : *FString::Printf(TEXT("FELL ON WAVE %d"), GM->Wave), Player->Kills,
-            GM->Run==ERun::Story && !GM->bWon && (Hero::bDayOne || GM->Saved.Stage>ChDock) ? TEXT("TRY AGAIN FROM THIS CHAPTER") : TEXT("PLAY AGAIN")),
+            GM->Run==ERun::Story && !GM->bWon && (Hero::bDayOne || GM->Mem!=ACampusGameMode::EMem::Off || GM->Saved.Stage>ChDock) ? TEXT("TRY AGAIN FROM THIS CHAPTER") : TEXT("PLAY AGAIN")),
             W / 2, H * .5f, Small, 1.3f * S, true);
         return;
     }
@@ -3761,7 +3777,7 @@ void ACampusHUD::DrawHUD()
         // The objective speaks when it changes, on Tab, and when the player is lost; then it gets out of the way.
         const float Show=FMath::Max(Player->bPack ? 1.f : 0.f,FMath::Clamp(FMath::Min(GM->StageAge*2,11.f-GM->StageAge),0.f,1.f));
         DrawRect(FLinearColor(Warm.R,Warm.G,Warm.B,Show),M-13*S,M+2*S,3*S,58*S);
-        Label(FString::Printf(TEXT("%s     %dm   %s"),GM->Day!=ACampusGameMode::EDay::Off ? TEXT("DAY ONE") : TEXT("DAY 44"),FMath::RoundToInt(float(To.Size()/100)),Direction),M,M,FLinearColor(Warm.R,Warm.G,Warm.B,Show),1.05f*S);
+        Label(FString::Printf(TEXT("%s     %dm   %s"),GM->DayName(),FMath::RoundToInt(float(To.Size()/100)),Direction),M,M,FLinearColor(Warm.R,Warm.G,Warm.B,Show),1.05f*S);
         Label(GM->Task(),M,M+25*S,FLinearColor(Soft.R,Soft.G,Soft.B,Show),1.75f*S);
         if (GM->Spool>0)
         {

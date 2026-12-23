@@ -153,6 +153,7 @@ void ACampusGameMode::SaveChapter(const AStudentCharacter* Player)
 {
     Saved.Stage=Stage;
     Saved.bSaved=bSaved;
+    Saved.bRemembered=bRemembered;
     Saved.At=Player->GetActorLocation();
     Saved.Yaw=Player->GetControlRotation().Yaw;
     Saved.Ammo=Player->Ammo; Saved.Kits=Player->Kits; Saved.Scrap=Player->Scrap; Saved.Flares=Player->Flares; Saved.Kills=Player->Kills;
@@ -168,6 +169,7 @@ void ACampusGameMode::ResumeChapter(AStudentCharacter* Player)
     bResume=false;
     Stage=Saved.Stage;
     bSaved=Saved.bSaved;
+    bRemembered=Saved.bRemembered;
     Wave=Stage+1;
     // Never handed back a hopeless position: enough to fight with, and one kit.
     Player->Ammo=FMath::Max(Saved.Ammo,36); Player->Kits=FMath::Max(Saved.Kits,1);
@@ -206,6 +208,7 @@ void ACampusGameMode::BeginStory(AStudentCharacter* Player)
         Notify(TEXT("M   Next landmark      F4   Hide interface and weapon      F6   Weather"));
         return;
     }
+    if (UGameplayStatics::HasOption(OptionsString,TEXT("First")) && !bCapture) { BeginFirst(Player); return; }
     if (bResume) { ResumeChapter(Player); return; }
     Say(TEXT("k01"),1.2f);
     Say(TEXT("k03"),9.f);
@@ -245,7 +248,15 @@ const FChapterInfo& ACampusGameMode::Chapter(int32 Index)
 }
 bool ACampusGameMode::AtTask(const FVector& P) const
 {
+    if (Mem!=EMem::Off) return AtMemory(P);
     if (Day!=EDay::Off) return false;
+    // The last tape waits its turn: the one before it says why the light matters.
+    static const bool bVerify=FParse::Param(FCommandLine::Get(),TEXT("VerifyExpedition"));
+    if (Stage==ChLab && Tape==2 && !bVerify)
+    {
+        auto Old=[](FName C) { return C==TEXT("w03") || C==TEXT("w04") || C==TEXT("w05"); };
+        if (Old(VoiceNow) || Voices.ContainsByPredicate([&](const FVoiceCue& V) { return Old(V.Clip); })) return false;
+    }
     return FVector::Dist2D(P,TaskAt())<(Stage==ChLab ? 150 : Chapter(Stage).Reach) && FMath::Abs(P.Z-TaskAt().Z)<128;
 }
 FVector ACampusGameMode::TaskAt() const
@@ -256,6 +267,7 @@ FVector ACampusGameMode::TaskAt() const
 }
 const TCHAR* ACampusGameMode::TaskPrompt() const
 {
+    if (Mem!=EMem::Off) return MemPrompt();
     if (Stage==ChLab && Tape<2) return Tape ? TEXT("HOLD E    PLAY THE TAPE MARKED DAY 20") : TEXT("HOLD E    PLAY THE TAPE MARKED DAY 1");
     return Chapter(Stage).Prompt;
 }
@@ -278,12 +290,14 @@ void ACampusGameMode::Recall(int32 Finished)
 }
 const TCHAR* ACampusGameMode::Task() const
 {
+    if (Mem!=EMem::Off) return MemOrder();
     if (Day!=EDay::Off) return DayTask();
     if (Stage==ChLab && Tape<2) return Tape ? TEXT("Find the tape marked DAY 20") : Chapter(Stage).Order;
     return Spool>0 && Stall>=0 ? TEXT("Restart the generator") : Spool>0 ? TEXT("Stay with the generator") : Chapter(Stage).Order;
 }
 FVector ACampusGameMode::Guide(const FVector& P) const
 {
+    if (Mem!=EMem::Off) return MemGuide(P);
     if (Day!=EDay::Off) return DayGuide(P);
     if (Stage==ChDock && P.X>-20000 && FMath::Abs(P.Y-26000)>150) return {-19830,26000,85};      // the gap in the railing
     if (Stage<=ChPower && ((Stage==ChDock && P.X>-19720) || (Stage==ChPower && P.X<-19950))) return {-19830,26000,85};
@@ -493,7 +507,7 @@ void ACampusGameMode::Advance(AStudentCharacter* Player,bool Skip)
     Hold=0;
     if (Stage==ChLab && Tape<2)     // two old tapes before the last one
     {
-        CutVoice();
+        if (!Tape) CutVoice();       // the second waits for the first to finish
         Player->bInteracting=false;
         Sound(TEXT("Supply"),Player->GetActorLocation(),.6f,1.3f);
         SpawnTimer=FMath::Max(SpawnTimer,14.f);
@@ -621,8 +635,16 @@ void ACampusGameMode::StoryTick(float Dt,AStudentCharacter* Player)
         PoseAircraft(5,Flyout);
         if (Flyout>=14 && Blades) { Aircraft->SetActorHiddenInGame(true); Blades->SetActorHiddenInGame(true); }
     }
+    // In sight of the Dome, before anybody touches the generator: the last man who did.
+    static const bool bVerify=FParse::Param(FCommandLine::Get(),TEXT("VerifyExpedition"));
+    if (Stage==ChDome && !bRemembered && Spool<=0 && !bVerify && P.X>-9500 && P.X<0 && FMath::Abs(P.Y)<2600 && P.Z<300
+        && ((VoiceNow.IsNone() && !Voices.Num()) || P.X>-7000))
+    {
+        BeginLastNight(Player);
+        return;
+    }
     TickDome(Dt,Player);
-    if (bWon) return;
+    if (bWon || InCinematic() || bTravelling) return;
     const bool Ready=AtTask(P) && Player->bInteracting && Rescue<=0 && Spool<=0;
     Hold=Ready ? Hold+Dt : 0;
     if (Hold>=1.35f) { Advance(Player); return; }

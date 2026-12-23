@@ -20,6 +20,7 @@
 namespace
 {
     enum : uint8 { DvNone = 100, DvFold, DvGather, DvWarn, DvBite, DvStill, DvPanic, DvBus, DvLift, DvLit, DvDark, DvAsk, DvWorry };
+    static_assert(DvBus == ACampusGameMode::DayBusEvent);
     const FVector TreeSpot(-4610, 1060, 0), Arrive(-11250, 1680, 100);
     const TCHAR* const Fleeing[] = {TEXT("Celeste"), TEXT("Mateo"), TEXT("Zuri"), TEXT("Orlando"), TEXT("Walter"), TEXT("Grace"), TEXT("Bruce"), TEXT("Sook-ja"), TEXT("Tuya")};
 
@@ -104,6 +105,7 @@ void ACampusGameMode::OpenDay()
             for (const FPersonSpec& Who : Hero::DayCast())
                 if (It->ActorHasTag(Who.Name)) { DayPeople.Add(Who.Name, *It); DayHomes.Add(Who.Name, It->GetActorTransform()); }
     PlaceDayPeople();
+    if (UGameplayStatics::HasOption(OptionsString, TEXT("Bus"))) { OpenBus(); return; }
     // Tesla and Boston, off duty.
     if (AActor* Keeper = Somebody(TEXT("Walter")))
         for (int32 I = 0; I < Dogs.Num(); ++I)
