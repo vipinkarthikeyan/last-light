@@ -41,18 +41,17 @@ that there was no bus. Nobody is a villain.
 
 # Before
 
-## 0. 2:07 a.m. (new, cinematic, 25 seconds)
+## 0. 2:07 a.m. (built, cinematic, 20 seconds)
 
-A basement lab. A clock: **2:07**. A yellow coat over a chair. A screen: *Submission closes 9:00 a.m.* Gloved hands, moving
-too fast. A needle. A small red bead spreading under the glove.
+Black. **2:07 A.M. / BASEMENT TWO / THE NIGHT BEFORE.** A needle on a sheet of paper, and three drops of blood.
 
-She looks up. An older man is standing in the doorway with a mop bucket and two dogs.
+A girl in a yellow coat, looking up. An older man in the doorway of the lab, with two dogs.
 
 > **n01** NINA: Please don't write it up. They'll shut me down. I'm due at nine.
 >
-> **w01** WALTER: *(a long breath)* ...Wash it. Go home, Nina. Get some sleep.
+> **w01** WALTER: *(a long breath)* Wash it. Go home, Nina. Get some sleep.
 
-She smiles. He turns out the light.
+She says nothing. He turns out the light, and it is the best day of the year.
 
 ## 1. Day One (built, playable, about four minutes)
 

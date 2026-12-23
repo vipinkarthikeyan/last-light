@@ -63,6 +63,8 @@ namespace
         {TEXT("eli10"), TEXT("ELI"), TEXT("Two midterms and a problem set. Same day.|That's not a schedule. That's a threat.")},
         {TEXT("jo20"), TEXT("JO"), TEXT("You've had three weeks.")},
         {TEXT("eli11"), TEXT("ELI"), TEXT("I've had three weeks of other deadlines.")},
+        {TEXT("n01"), TEXT("NINA"), TEXT("Please don't write it up.|They'll shut me down. I'm due at nine.")},
+        {TEXT("w01"), TEXT("WALTER"), TEXT("Wash it.|Go home, Nina. Get some sleep.")},
         {TEXT("n02"), TEXT("NINA"), TEXT("I made mine. Nine o'clock.|One minute to spare.")},
         {TEXT("jo21"), TEXT("JO"), TEXT("What did you do to your hand?")},
         {TEXT("n03"), TEXT("NINA"), TEXT("Needle. It's nothing.|Is it bright? It's really bright.")},

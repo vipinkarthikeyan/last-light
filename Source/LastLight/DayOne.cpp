@@ -14,14 +14,16 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "ProceduralMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
 
 namespace
 {
-    enum : uint8 { DvNone = 100, DvFold, DvGather, DvWarn, DvBite, DvStill, DvPanic, DvBus, DvLift, DvLit, DvDark, DvAsk, DvWorry };
+    enum : uint8 { DvNone = 100, DvFold, DvGather, DvWarn, DvBite, DvStill, DvPanic, DvBus, DvLift, DvLit, DvDark, DvAsk, DvWorry, DvSwitch, DvMorning };
     static_assert(DvBus == ACampusGameMode::DayBusEvent);
     const FVector TreeSpot(-4610, 1060, 0), Arrive(-11250, 1680, 100);
+    const FVector B2(-14200, -5400, -460), NinaAt = B2 + FVector(172, -640, 0), KeeperAt = B2 + FVector(-24, -285, 0), Pricked = B2 + FVector(262, -652, 109.2);
     const TCHAR* const Fleeing[] = {TEXT("Celeste"), TEXT("Mateo"), TEXT("Zuri"), TEXT("Orlando"), TEXT("Walter"), TEXT("Grace"), TEXT("Bruce"), TEXT("Sook-ja"), TEXT("Tuya")};
 
     // What is overheard on the way. Each group speaks once, when somebody is near enough to hear it.
@@ -106,10 +108,7 @@ void ACampusGameMode::OpenDay()
                 if (It->ActorHasTag(Who.Name)) { DayPeople.Add(Who.Name, *It); DayHomes.Add(Who.Name, It->GetActorTransform()); }
     PlaceDayPeople();
     if (UGameplayStatics::HasOption(OptionsString, TEXT("Bus"))) { OpenBus(); return; }
-    // Tesla and Boston, off duty.
-    if (AActor* Keeper = Somebody(TEXT("Walter")))
-        for (int32 I = 0; I < Dogs.Num(); ++I)
-            if (IsValid(Dogs[I])) Dogs[I]->Settle(Keeper->GetActorLocation() + FVector(I ? 60 : -50, I ? -150 : -120, 0), I ? 215.f : 160.f, I ? 0.f : 1.f);
+    DayMorning();
     auto Bed = [&](UAudioComponent*& Out, const TCHAR* Name, float Gain, bool bField)
     {
         if (Out) Out->Stop();
@@ -121,9 +120,94 @@ void ACampusGameMode::OpenDay()
     Bed(PanicBed, TEXT(""), 0, false);
     if (!bCapture)
     {
-        Score(TEXT("CueDay"), .6f);
         PlayCinematic(ECine::DayOpen);
+        if (!bLab) Score(TEXT("CueDay"), .6f);
     }
+}
+
+// Nobody in it means any harm. One lamp, one needle, and the only other person awake.
+void ACampusGameMode::OpenLab()
+{
+    if (bLab) return;
+    bLab = true;
+    UWorld* W = GetWorld();
+    auto Stand = [&](const TCHAR* Who, const FVector& P, float Facing, FRotator Look) 
+    {
+        AActor* A = Somebody(Who);
+        if (!A) return;
+        A->SetActorLocationAndRotation(P, FRotator(0, Facing - 90, 0));
+        if (auto* Body = Hero::BodyOf(A)) { Body->Take(EPose::Stand, 0); Body->Motion.Look = Look; Body->Motion.Phone = Body->Motion.Reach = 0; }
+        if (auto* Face = Hero::FaceOf(A)) { Face->Motion.Weight = 0; Face->Motion.Gaze = FVector2f::ZeroVector; }
+    };
+    Stand(TEXT("Aera"), NinaAt, 138, FRotator(4, -14, 0));
+    Stand(TEXT("Walter"), KeeperAt, -64, FRotator(-5, 6, 0));
+    if (auto* Face = Hero::FaceOf(Somebody(TEXT("Aera")))) if (Fear) { Face->Mood = Fear; Face->Motion.Weight = .4f; }
+    for (int32 I = 0; I < Dogs.Num(); ++I) if (IsValid(Dogs[I])) Dogs[I]->Settle(KeeperAt + FVector(I ? 74 : -78, I ? 26 : 40, 0), I ? -84.f : -58.f, 0);
+    AActor* A = Hero::NewActor(W, Pricked);
+    DayProps.Add(A);
+    // What happened, still lying where it was dropped.
+    Hero::FMeshData Glass, Steel, Black_, Blood, Page;
+    Page.Box({1, 3, .05}, {15, 10.6, .05});
+    const FVector Dir = FRotator(0, 58, 0).Vector();
+    auto Rod = [&](Hero::FMeshData& To, double A0, double A1, float R0, float R1, int Sides) { To.Tube(Dir * A0 + FVector(0, 0, .95), Dir * A1 + FVector(0, 0, .95), R0, R1, Sides, true); };
+    Rod(Glass, -4.2, 3.4, .8f, .8f, 28);
+    Rod(Black_, -4.6, -4.2, 1.5f, 1.5f, 28);
+    Rod(Black_, -8.2, -4.4, .5f, .5f, 16);
+    Rod(Black_, -8.6, -8.2, 1.15f, 1.15f, 24);
+    Rod(Steel, 3.4, 4.3, .5f, .28f, 18);
+    Rod(Steel, 4.3, 8.6, .07f, .05f, 10);
+    const FVector2D Bead[] = {{.62, 0}, {.6, .12}, {.44, .3}, {.2, .4}, {0, .42}};
+    for (const FVector& D : {FVector(9.6, 4.2, .1)}) Blood.Lathe(D, Bead, 26);
+    const FVector2D Flat[] = {{1.5, 0}, {1.35, .08}, {.8, .13}, {0, .14}};
+    Blood.Lathe({8.6, 8.4, .1}, Flat, 30);
+    const FVector2D Small[] = {{.26, 0}, {.22, .08}, {.1, .13}, {0, .14}};
+    Blood.Lathe({11.9, 1.6, .1}, Small, 20);
+    Hero::Emit(A, Page, Hero::Paint(A, {.62f, .6f, .55f}, 0, .85f), false);
+    Hero::Emit(A, Glass, Hero::Paint(A, {.5f, .55f, .56f}, 0, .12f), false);
+    Hero::Emit(A, Steel, Hero::Paint(A, {.6f, .6f, .6f}, 1, .22f), false);
+    Hero::Emit(A, Black_, Hero::Paint(A, {.05f, .2f, .32f}, 0, .35f), false);
+    Hero::Emit(A, Blood, Hero::Paint(A, {.23f, .004f, .003f}, 0, .08f), false);
+    auto Lamp = [&](const FVector& At, const FVector& Look, float Power, float Cone, FLinearColor Tint)
+    {
+        auto* L = NewObject<USpotLightComponent>(A);
+        L->SetupAttachment(A->GetRootComponent());
+        L->SetWorldLocationAndRotation(At, (Look - At).Rotation());
+        L->SetIntensityUnits(ELightUnits::Candelas);
+        L->SetIntensity(Power);
+        L->SetOuterConeAngle(Cone);
+        L->SetInnerConeAngle(Cone * .4f);
+        L->SetAttenuationRadius(1100);
+        L->SetSourceRadius(9);
+        L->SetLightColor(Tint);
+        L->SetCastShadows(true);
+        L->RegisterComponent();
+    };
+    Lamp(B2 + FVector(196, -540, 262), NinaAt + FVector(20, 0, 128), 2.6f, 48, {.86f, .94f, 1});        // the bench lamp, on her and on what she did
+    Lamp(B2 + FVector(-120, -480, 285), KeeperAt + FVector(0, 0, 120), 17, 44, {1, .86f, .66f});        // the light from the corridor
+    Lamp(B2 + FVector(70, -60, 300), KeeperAt + FVector(0, 0, 130), 26, 30, {1, .7f, .42f});
+    if (Weather) Weather->DayNow = Weather->DayTarget = 0;
+    if (ParkBed) ParkBed->SetVolumeMultiplier(.001f);
+    if (ChatterBed) ChatterBed->SetVolumeMultiplier(.001f);
+    if (EngineLoop) EngineLoop->Stop();
+    if (USoundBase* Hum = Clip(TEXT("Generator"))) EngineLoop = UGameplayStatics::SpawnSound2D(this, Hum, .16f, .55f);
+}
+
+void ACampusGameMode::DayMorning()
+{
+    // Tesla and Boston, off duty.
+    const FVector Bench = DayHomes.Contains(TEXT("Walter")) ? DayHomes.FindRef(TEXT("Walter")).GetLocation() : FVector(-3400, 1890, 0);
+    for (int32 I = 0; I < Dogs.Num(); ++I)
+        if (IsValid(Dogs[I])) Dogs[I]->Settle(Bench + FVector(I ? 60 : -50, I ? -150 : -120, 0), I ? 215.f : 160.f, I ? 0.f : 1.f);
+    if (!bLab) return;
+    bLab = false;
+    for (auto* A : DayProps) if (IsValid(A)) A->Destroy();
+    DayProps.Reset();
+    PlaceDayPeople();
+    if (Weather) Weather->DayNow = Weather->DayTarget = 1;
+    if (ParkBed) ParkBed->SetVolumeMultiplier(.5f);
+    if (ChatterBed) ChatterBed->SetVolumeMultiplier(.22f);
+    if (EngineLoop) { EngineLoop->Stop(); EngineLoop = nullptr; }
+    Score(TEXT("CueDay"), .6f);
 }
 
 // A door in the end of the wing nearest the river, with the name of the place you work over it.
@@ -200,15 +284,36 @@ void ACampusGameMode::BuildDayShots(ECine Type)
     {
     case ECine::DayOpen:
     {
+        const FVector Reading = (Hero::HeadOf(Somebody(TEXT("Celeste"))) + Hero::HeadOf(Somebody(TEXT("Mateo")))) * .5;
+        {
+            OpenLab();
+            auto& Clock = Shot({}, {1, 0, 0}, {100, 0, 0}, 50, 3.6f, 8);
+            Clock.bBlack = true;
+            Clock.Title = TEXT("2 : 0 7   A . M .");
+            Clock.Subtitle = TEXT("BASEMENT TWO     /     THE NIGHT BEFORE");
+            auto& Needle = Shot(Pricked + FVector(-36, -30, 30), Pricked + FVector(-29, -21, 24), Pricked + FVector(4, 5, 0), 30, 3.6f, 2.2f);
+            Needle.FadeIn = 1.1f;
+            const FVector She = NinaAt + FVector(0, 0, 167), He = KeeperAt + FVector(0, 0, 170);
+            auto& Beg = Shot(She + FVector(-96, 62, 0), She + FVector(-88, 58, 1), She - FVector(0, 0, 4), 30, Length(TEXT("n01")) + .7f, 2.2f);
+            Beg.Stops = -1.3f;
+            Beg.Clip = TEXT("n01"); Beg.Speaker = TEXT("Aera");
+            auto& Kind = Shot(He + FVector(-120, -335, -72), He + FVector(-112, -314, -68), He - FVector(0, 0, 47), 47, Length(TEXT("w01")) + 1.1f, 2.8f);
+            Kind.Clip = TEXT("w01"); Kind.Speaker = TEXT("Walter");
+            Shot(She + FVector(-84, 62, 0), She + FVector(-79, 59, 0), She - FVector(0, 0, 3), 28, 2.4f, 5.6f).Stops = -1.3f;
+            auto& Off = Shot({}, {1, 0, 0}, {100, 0, 0}, 50, 1.5f, 8);
+            Off.bBlack = true;
+            Off.Event = DvSwitch;
+        }
         auto& Court = Shot({-9900, -260, 210}, {-9200, -160, 330}, {6500, 0, 1500}, 44, 6.6f, 8);
         Court.Title = TEXT("D A Y   O N E");
         Court.Subtitle = TEXT("KILLIAN COURT     /     TEN PAST TWELVE");
         Court.FadeIn = 1.6f;
+        Court.Event = DvMorning;
         const AActor* Book = Somebody(TEXT("Mateo"));
         const FVector Page = (Book ? DayHomes.FindRef(TEXT("Mateo")).GetLocation() : FVector(-8860, 1208, 0)) + FVector(-90, -86, 0);
         Shot(Page + FVector(-60, -95, 78), Page + FVector(-46, -84, 64), Page + FVector(4, 26, 4), 34, 3.6f, 2);
         auto& Pair = Shot({-9100, 880, 60}, {-8990, 860, 72}, {}, 32, 4.2f, 2.8f);
-        Pair.LookFrom = Pair.LookTo = (Hero::HeadOf(Somebody(TEXT("Celeste"))) + Hero::HeadOf(Somebody(TEXT("Mateo")))) * .5;
+        Pair.LookFrom = Pair.LookTo = Reading;
         auto& High = Shot({-13200, -2100, 2500}, {-12500, -1400, 2150}, {-1500, 100, 1300}, 52, 5.2f, 11);
         High.LookTo = {0, 100, 1750};
         break;
@@ -295,6 +400,11 @@ void ACampusGameMode::DayEvent(uint8 Event)
     const FVector Fwd = Nina ? Nina->GetActorRotation().RotateVector(FVector(0, 1, 0)) : FVector::ForwardVector, Left = Nina ? Nina->GetActorRotation().RotateVector(FVector(1, 0, 0)) : FVector::RightVector;
     switch (Event)
     {
+    case DvSwitch:
+        if (USoundBase* S = Clip(TEXT("Key"))) UGameplayStatics::PlaySound2D(this, S, .9f, .7f);
+        if (EngineLoop) EngineLoop->SetVolumeMultiplier(.05f);
+        break;
+    case DvMorning: DayMorning(); break;
     case DvFold:
         if (auto* Body = Hero::BodyOf(Nina)) { Body->Take(EPose::Fallen, 1.1f); Body->Motion.Look = FRotator(8, -30, 14); }
         if (auto* Face = Hero::FaceOf(Nina)) { Face->Motion.Weight = 0; Face->Motion.Gaze = {.2f, -.9f}; }
@@ -473,6 +583,7 @@ void ACampusGameMode::DayCineOver(ECine Was)
 {
     auto* Player = Cast<AStudentCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
     StageAge = 0;
+    if (Was == ECine::DayOpen && bLab) DayMorning();       // skipped
     if (Was == ECine::DayTalk && Player) BeginRun(Player, false);
     if (Was == ECine::DayCards) Travel(false, ERun::Story);
 }

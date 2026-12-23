@@ -393,6 +393,9 @@ public:
     void TickDay(float Dt, AStudentCharacter* Player);
     void DayEvent(uint8 Event);
     void PlaceDayPeople();
+    void OpenLab();          // seven minutes past two, the night before
+    void DayMorning();       // and everybody back in the sun
+    bool bLab = false;
     void OpenDay();
     void BuildOffice();
     void Flee(FName Who, float Wait);
@@ -613,6 +616,7 @@ private:
         FName Clip, Speaker;                   // a line that starts with the shot
         float FadeIn = 0, FadeOut = 0;
         bool bBlack = false;
+        float Stops = 0;                       // darker or lighter than the world would have it
         uint8 Event = 0;                       // staging performed when the shot begins
     };
     ECine Cine = ECine::None;

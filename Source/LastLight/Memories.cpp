@@ -572,6 +572,7 @@ void ACampusGameMode::BuildMemShots(ECine Type)
             Faces.FadeIn = 0;
             auto& Coat = Shot(CoatSpot + FVector(250, -240, 122), CoatSpot + FVector(215, -190, 126), CoatSpot + FVector(0, 0, 128), 30, 4.2f, 2.2f);
             Coat.FadeOut = .5f;
+            Coat.Stops = .9f;
         }
         break;
     case ECine::MemClose:

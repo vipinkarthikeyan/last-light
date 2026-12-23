@@ -557,6 +557,8 @@ void ACampusGameMode::TickCinematic(float RealDt)
     PP.bOverride_MotionBlurMax = true;              PP.MotionBlurMax = 3.f;
     PP.bOverride_ColorGainShadows = true;           PP.ColorGainShadows = FVector4(.94f,.99f,1.055f,1.f);
     PP.bOverride_ColorGainHighlights = true;        PP.ColorGainHighlights = FVector4(1.04f,1.f,.94f,1.f);
+    PP.bOverride_AutoExposureBias = S.Stops != 0;
+    if (S.Stops != 0) PP.AutoExposureBias = S.Stops + (Weather && Weather->Post ? Weather->Post->Settings.AutoExposureBias : 0.f);
     Cam->PostProcessBlendWeight = 1.f;
 
     Black = S.bBlack ? 1.f : FMath::Max(S.FadeIn > 0 ? 1 - CineTime / S.FadeIn : 0.f, S.FadeOut > 0 ? 1 - (S.Duration - CineTime) / S.FadeOut : 0.f);
